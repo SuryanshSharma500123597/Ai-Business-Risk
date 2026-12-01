@@ -114,6 +114,8 @@ def _sensitivity_summary(sensitivity: SensitivityResult) -> dict[str, float]:
 
 def make_aggregator_node(
     engine: QuantitativeRiskEngine,
+    custom_weights: dict[str, float] | None = None,
+    weights_version: str | None = None,
 ) -> Callable[[GraphState], dict[str, Any]]:
     """Build the ``aggregator`` node (owner of ``dimension_scores``/``composite``).
 
@@ -121,6 +123,10 @@ def make_aggregator_node(
     dataset payload stored by ``validate_data`` under ``data.financials``.
     When validation failed, the node performs no computation — the linear
     topology runs every node, but a failed run never gains a fabricated score.
+
+    ``custom_weights`` (dimension -> weight, Σ=1) are passed to the engine's
+    composite; ``weights_version`` then labels them in ``composite``
+    (default: the registry version, i.e. the registry's default weights).
     """
 
     def aggregator(state: GraphState) -> dict[str, Any]:
@@ -128,7 +134,7 @@ def make_aggregator_node(
         if state.get("status") == "failed" or data is None or data.blocked:
             return {}
         dataset = CompanyDataset.model_validate(data.financials)
-        report = engine.evaluate_company(dataset)
+        report = engine.evaluate_company(dataset, custom_weights=custom_weights)
         engine_composite = report.composite
         if engine_composite.score is None:
             raise AppError(
@@ -143,7 +149,7 @@ def make_aggregator_node(
         composite = CompositeResult(
             score=engine_composite.score,
             weights={key: dim.weight for key, dim in engine_composite.dimensions.items()},
-            weights_version=engine_composite.registry_version,
+            weights_version=weights_version or engine_composite.registry_version,
             contributions={
                 key: dim.contribution for key, dim in engine_composite.dimensions.items()
             },

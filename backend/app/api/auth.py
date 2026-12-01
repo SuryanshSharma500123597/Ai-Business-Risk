@@ -13,6 +13,7 @@ from backend.app.api.deps import get_current_user
 from backend.app.rate_limit import login_throttle, register_throttle
 from backend.app.schemas.auth import TokenResponse, UserCreate, UserLogin, UserResponse
 from backend.app.security import access_token_ttl_seconds, create_access_token
+from backend.app.services.audit import record_audit
 from backend.app.services.auth import AuthService
 from backend.core.errors import AppError, ErrorCode
 from backend.database.models import User
@@ -43,6 +44,15 @@ def register(
             {"retry_after_seconds": retry_after},
         )
     user = service.register(email=payload.email, password=payload.password)
+    # Audit the new account (no email or password in the payload).
+    record_audit(
+        service.session,
+        actor=str(user.id),
+        action="user.register",
+        object_type="user",
+        object_id=str(user.id),
+    )
+    service.session.commit()
     token = create_access_token(subject=user.id)
     return TokenResponse(
         access_token=token,

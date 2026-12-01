@@ -1,0 +1,425 @@
+"""Analysis, results and scenario-confirmation routes (Phase E).
+
+- POST /api/v1/companies/{company_id}/analyses      202, run scheduled in the background
+- GET  /api/v1/companies/{company_id}/analyses      the company's analyses ({total, items})
+- GET  /api/v1/analyses/{id}                        status (+ pending_scenario_id)
+- GET  /api/v1/analyses/{id}/risks                  dimension + composite scores
+- GET  /api/v1/analyses/{id}/anomalies              Isolation Forest findings (include_ml)
+- GET  /api/v1/analyses/{id}/mitigations            library-grounded mitigation candidates
+- GET  /api/v1/analyses/{id}/report                 report + numeric verification + stress summary
+- GET  /api/v1/analyses/{id}/trace                  node steps and guardrail events
+- POST /api/v1/analyses/{id}/cancel                 while pending or awaiting confirmation
+- GET  /api/v1/scenarios/presets                    the frozen preset library
+- POST /api/v1/scenarios/{id}/confirm               confirm an AI scenario, resume the run
+- POST /api/v1/scenarios/{id}/cancel                drop an AI scenario, resume without it
+
+Ownership: an analysis or scenario belongs to the owner of its company; anything
+else is reported as 404. Result endpoints answer 409 ``RUN_STATE_INVALID`` until
+the run has stored a final state.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from backend.agents.state import RiskState
+from backend.app.api.deps import get_current_user
+from backend.app.schemas.analyses import (
+    AnalysisAccepted,
+    AnalysisCreate,
+    AnalysisList,
+    AnalysisStatus,
+    AnomaliesOut,
+    AnomalyOut,
+    CompositeOut,
+    DimensionOut,
+    MetricScore,
+    MitigationOut,
+    MitigationsOut,
+    PresetOut,
+    ReportOut,
+    RiskFactorOut,
+    RisksOut,
+    ScenarioCancelled,
+    ScenarioConfirmed,
+    SensitivityOut,
+    TraceOut,
+    WeightSensitivity,
+)
+from backend.app.services.analyses import AnalysisRunner, AnalysisService
+from backend.app.services.companies import CompanyService
+from backend.core.errors import AppError, ErrorCode
+from backend.database.models import Analysis, GuardrailEventRow, User
+from backend.database.session import get_db
+from backend.risk_engine.contracts import get_severity_label
+from backend.simulation.scenarios import list_presets
+
+company_router = APIRouter(tags=["analyses"])
+analysis_router = APIRouter(tags=["analyses"])
+scenario_router = APIRouter(tags=["scenarios"])
+
+
+def get_analysis_service(session: Session = Depends(get_db)) -> AnalysisService:
+    return AnalysisService(session)
+
+
+def get_runner(request: Request) -> AnalysisRunner:
+    runner: AnalysisRunner = request.app.state.analysis_runner
+    return runner
+
+
+def _session_factory(request: Request) -> Any:
+    return request.app.state.session_factory
+
+
+def _severity(score: float | None) -> str | None:
+    label = get_severity_label(score)
+    return str(label) if label is not None else None
+
+
+def _iso(value: Any) -> str | None:
+    return value.isoformat() if value is not None else None
+
+
+def _status(service: AnalysisService, analysis: Analysis) -> AnalysisStatus:
+    state = service.final_state(analysis)
+    composite = state.composite if state is not None else None
+    pending = service.pending_scenario(analysis)
+    return AnalysisStatus(
+        id=str(analysis.id),
+        company_id=str(analysis.company_id),
+        status=analysis.status,
+        composite_score=composite.score if composite is not None else None,
+        severity=_severity(composite.score) if composite is not None else None,
+        engine_version=analysis.engine_version,
+        registry_version=analysis.registry_version,
+        graph_version=analysis.graph_version,
+        started_at=_iso(analysis.started_at),
+        finished_at=_iso(analysis.finished_at),
+        error=analysis.error,
+        pending_scenario_id=str(pending.id) if pending is not None else None,
+    )
+
+
+def _require_state(service: AnalysisService, analysis: Analysis) -> RiskState:
+    state = service.final_state(analysis)
+    if state is None:
+        raise AppError(
+            ErrorCode.RUN_STATE_INVALID,
+            "results are not available yet",
+            {"status": analysis.status},
+        )
+    return state
+
+
+# --- company-scoped ----------------------------------------------------------------------------
+
+
+@company_router.post(
+    "/{company_id}/analyses",
+    response_model=AnalysisAccepted,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+def create_analysis(
+    company_id: str,
+    payload: AnalysisCreate,
+    request: Request,
+    background: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+    runner: AnalysisRunner = Depends(get_runner),
+) -> AnalysisAccepted:
+    company = CompanyService(service.session).get_company(company_id, owner_id=current_user.id)
+    if company is None:
+        raise AppError(ErrorCode.NOT_FOUND, "company not found")
+    analysis = service.create(company, payload, current_user.id)
+    background.add_task(runner.start, analysis.id, _session_factory(request))
+    return AnalysisAccepted(
+        analysis_id=str(analysis.id),
+        status=analysis.status,
+        scenario_confirmation_required=payload.scenario.mode == "text",
+    )
+
+
+@company_router.get("/{company_id}/analyses", response_model=AnalysisList)
+def list_analyses(
+    company_id: str,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> AnalysisList:
+    company = CompanyService(service.session).get_company(company_id, owner_id=current_user.id)
+    if company is None:
+        raise AppError(ErrorCode.NOT_FOUND, "company not found")
+    total, rows = service.list_for_company(company, limit=limit, offset=offset)
+    return AnalysisList(total=total, items=[_status(service, a) for a in rows])
+
+
+# --- analysis results --------------------------------------------------------------------------
+
+
+@analysis_router.get("/{analysis_id}", response_model=AnalysisStatus)
+def get_analysis(
+    analysis_id: str,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> AnalysisStatus:
+    return _status(service, service.owned_analysis(analysis_id, current_user.id))
+
+
+@analysis_router.get("/{analysis_id}/risks", response_model=RisksOut)
+def get_risks(
+    analysis_id: str,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> RisksOut:
+    analysis = service.owned_analysis(analysis_id, current_user.id)
+    state = _require_state(service, analysis)
+    composite = state.composite
+    if composite is None:
+        raise AppError(ErrorCode.RUN_STATE_INVALID, "the run produced no risk scores")
+    assessments = {row.dimension: row for row in service.risk_assessments(analysis)}
+    dimensions: dict[str, DimensionOut] = {}
+    per_weight: list[WeightSensitivity] = []
+    for name, dim in sorted(state.dimension_scores.items()):
+        stored = assessments.get(name)
+        detail = (stored.metric_scores or {}) if stored is not None else {}
+        by_id = {m["formula_id"]: m for m in detail.get("metrics", [])}
+        dimensions[name] = DimensionOut(
+            score=dim.score,
+            severity=_severity(dim.score) or "",
+            metrics=[
+                MetricScore(
+                    formula_id=formula_id,
+                    value=by_id.get(formula_id, {}).get("value"),
+                    score=score,
+                    band_source=by_id.get(formula_id, {}).get("band_source"),
+                    contribution=dim.contributions.get(formula_id),
+                )
+                for formula_id, score in sorted(dim.metric_scores.items())
+            ],
+        )
+        sensitivity = detail.get("weight_sensitivity")
+        if sensitivity:
+            per_weight.append(
+                WeightSensitivity(
+                    dimension=name,
+                    minus20=sensitivity.get("minus20"),
+                    plus20=sensitivity.get("plus20"),
+                )
+            )
+    factors = [
+        RiskFactorOut(
+            dimension=f.dimension,
+            factor=f.factor,
+            formula_id=f.formula_id,
+            value=f.value,
+            score=f.score,
+            severity=f.severity,
+            explanation=f.explanation,
+        )
+        for f in service.risk_factors(analysis)
+    ]
+    return RisksOut(
+        dimensions=dimensions,
+        composite=CompositeOut(
+            score=composite.score,
+            severity=_severity(composite.score) or "",
+            weights_used=composite.weights,
+            weights_version=composite.weights_version,
+            contributions=composite.contributions,
+            sensitivity=SensitivityOut(
+                per_weight=per_weight,
+                score_range=composite.sensitivity_summary.get("score_range"),
+            ),
+        ),
+        factors=factors,
+        detail_available=bool(assessments),
+    )
+
+
+@analysis_router.get("/{analysis_id}/anomalies", response_model=AnomaliesOut)
+def get_anomalies(
+    analysis_id: str,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> AnomaliesOut:
+    state = _require_state(service, service.owned_analysis(analysis_id, current_user.id))
+    if state.ml is None:
+        return AnomaliesOut(enabled=False, items=[])
+    return AnomaliesOut(
+        enabled=True,
+        items=[
+            AnomalyOut(
+                period=a.period,
+                score=a.score,
+                top_drivers=[d.model_dump() for d in a.top_drivers],
+            )
+            for a in state.ml.anomalies
+        ],
+    )
+
+
+@analysis_router.get("/{analysis_id}/mitigations", response_model=MitigationsOut)
+def get_mitigations(
+    analysis_id: str,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> MitigationsOut:
+    analysis = service.owned_analysis(analysis_id, current_user.id)
+    state = _require_state(service, analysis)
+    verified = state.verification is not None and state.verification.passed
+    return MitigationsOut(
+        items=[
+            MitigationOut(
+                id=f"{analysis.id}:{index}",
+                risk_addressed=m.risk_addressed,
+                library_id=m.library_id,
+                action=m.action,
+                expected_effect=m.expected_effect,
+                assumptions=list(m.assumptions),
+                trade_offs=list(m.trade_offs),
+                confidence=m.confidence,
+                verified_numbers=verified,
+            )
+            for index, m in enumerate(state.mitigations)
+        ]
+    )
+
+
+@analysis_router.get("/{analysis_id}/report", response_model=ReportOut)
+def get_report(
+    analysis_id: str,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> ReportOut:
+    state = _require_state(service, service.owned_analysis(analysis_id, current_user.id))
+    report = state.report
+    if report is None:
+        raise AppError(
+            ErrorCode.NOT_FOUND,
+            "this analysis has no report (reports are produced for scenario runs)",
+        )
+    verification = state.verification
+    stress = state.stress_comparison
+    return ReportOut(
+        status="verified" if verification is not None and verification.passed else "unverified",
+        summary=report.summary,
+        sections=[s.model_dump() for s in report.sections],
+        disclaimers=list(report.disclaimers),
+        result_pack_ref=report.result_pack_ref,
+        verification=verification.model_dump() if verification is not None else None,
+        stress=stress.model_dump() if stress is not None else None,
+    )
+
+
+@analysis_router.get("/{analysis_id}/trace", response_model=TraceOut)
+def get_trace(
+    analysis_id: str,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> TraceOut:
+    analysis = service.owned_analysis(analysis_id, current_user.id)
+    run = service.latest_run(analysis)
+    if run is None:
+        raise AppError(ErrorCode.RUN_STATE_INVALID, "the run has not started yet")
+    rows = service.session.scalars(
+        select(GuardrailEventRow)
+        .where(GuardrailEventRow.agent_run_id == run.id)
+        .order_by(GuardrailEventRow.seq)
+    ).all()
+    events = [
+        {
+            "seq": e.seq,
+            "rule": e.rule,
+            "severity": e.severity,
+            "action": e.action,
+            "detail": e.detail,
+        }
+        for e in rows
+    ]
+    prefix = "node '"
+    steps = [
+        {"seq": e["seq"], "node": str(e["detail"])[len(prefix):].split("'", 1)[0], "status": "ok"}
+        for e in events
+        if e["rule"] == "node_execution" and str(e["detail"]).startswith(prefix)
+    ]
+    return TraceOut(
+        run={
+            "id": str(run.id),
+            "graph_version": run.graph_version,
+            "status": run.status,
+            "started_at": _iso(run.started_at),
+            "ended_at": _iso(run.ended_at),
+        },
+        steps=steps,
+        llm_calls=[],
+        guardrail_events=events,
+    )
+
+
+@analysis_router.post("/{analysis_id}/cancel", response_model=AnalysisStatus)
+def cancel_analysis(
+    analysis_id: str,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+    runner: AnalysisRunner = Depends(get_runner),
+) -> AnalysisStatus:
+    analysis = service.owned_analysis(analysis_id, current_user.id)
+    return _status(service, service.cancel(analysis, runner, current_user.id))
+
+
+# --- scenarios ---------------------------------------------------------------------------------
+
+
+@scenario_router.get("/presets", response_model=list[PresetOut])
+def get_presets(current_user: User = Depends(get_current_user)) -> list[PresetOut]:
+    del current_user
+    return [
+        PresetOut(
+            preset_id=p["preset_id"],
+            name=p["name"],
+            params=p["params"],
+            description=p["description"],
+        )
+        for p in list_presets()
+    ]
+
+
+@scenario_router.post("/{scenario_id}/confirm", response_model=ScenarioConfirmed)
+def confirm_scenario(
+    scenario_id: str,
+    request: Request,
+    background: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+    runner: AnalysisRunner = Depends(get_runner),
+) -> ScenarioConfirmed:
+    scenario, analysis = service.owned_scenario(scenario_id, current_user.id)
+    decision = service.confirm(scenario, analysis, runner, current_user.id)
+    background.add_task(runner.resume, analysis.id, decision, _session_factory(request))
+    return ScenarioConfirmed(
+        scenario_id=str(scenario.id),
+        validated_params=decision["params"],
+        clamped=list(scenario.clamped or []),
+    )
+
+
+@scenario_router.post("/{scenario_id}/cancel", response_model=ScenarioCancelled)
+def cancel_scenario(
+    scenario_id: str,
+    request: Request,
+    background: BackgroundTasks,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+    runner: AnalysisRunner = Depends(get_runner),
+) -> ScenarioCancelled:
+    scenario, analysis = service.owned_scenario(scenario_id, current_user.id)
+    decision = service.cancel_scenario(scenario, analysis, runner, current_user.id)
+    background.add_task(runner.resume, analysis.id, decision, _session_factory(request))
+    return ScenarioCancelled(scenario_id=str(scenario.id), status="cancelled")

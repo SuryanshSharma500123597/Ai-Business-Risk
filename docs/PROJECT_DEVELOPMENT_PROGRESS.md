@@ -4,7 +4,7 @@ Resumable status log. Every number below was measured in this working tree unles
 Raw outputs: `.tmp/` (local scratch, git-ignored since the Phase A-C checkpoint); the reproducible subset is copied, with personal paths redacted, to `docs/evidence/phases-a-c/`.
 
 ## Current phase
-Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) in progress: verifier, escalation, routing and topology fixes done; the interrupt/resume design awaits a decision. Phases E-H not started.
+Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow implemented and verified, not yet committed. Phases F-H not started.
 
 ## Baseline (before any change)
 - Tests: 756 collected, 745 passed, 11 failed, 0 skipped. Coverage 87% (7792 statements, 1021 missed).
@@ -229,7 +229,7 @@ Created: `backend/tests/agents/test_ml_anomaly_node.py` (29 tests), `backend/ext
 Untouched: the simulation engine, database, API, and the engine's other metrics and weights.
 Agents used: ml-researcher (supervised work, reported Sonnet 5.5), project-explorer (engine inventory, reported Haiku 5.5, not verifiable). No model settings changed.
 
-## Phase D - LangGraph orchestration (in progress)
+## Phase D - LangGraph orchestration (complete, `56f3788`)
 Reproduced first on the real graph (`.tmp/phaseD_probe.py`), then fixed. Phase A-C commit `83164e7` is the baseline.
 
 ### Fixed
@@ -280,8 +280,138 @@ Not done in Phase D (candidates for later):
 - `agents.md` (frozen) still draws the interrupt after the bounds node, while the code pauses inside the translator. The difference is recorded here rather than by editing the frozen document.
 - No API endpoint uses `resume_graph_compact` yet (Phase E).
 
+## Phase E - FastAPI backend (core workflow; not yet committed)
+Your decisions:
+- **Scope:** core workflow first.
+- **Storage:** a run snapshot plus the key tables.
+- **Execution:** in-process background tasks.
+- **Companies:** minimal alignment.
+
+Everything was inspected before building: the API had 9 routes (health, auth, company CRUD) and only an `analyses` skeleton table for runs.
+
+### E1 - contract alignment and data ingestion
+- **One error envelope for every error** (`backend/app/errors.py`), with the api.md §1 code -> HTTP status table, covering `AppError`, `HTTPException` (headers such as `WWW-Authenticate` kept), request validation, and unexpected errors (500 `INTERNAL_ERROR` with a correlation id; the exception is logged, never returned).
+  - Before, 404s and 422s came back as `{detail}`.
+  - Validation errors no longer echo the submitted `input`, which for `/auth/register` could include the password.
+  - 405 maps to `NOT_FOUND` (no documented code).
+- **Company list** returns `{total, items}` with `limit` (1-200, default 50) and `offset`. This is a breaking change from the bare list; the Postman collection only covers auth, so it needed no update.
+- **Data ingestion.**
+  - A `synthetic` company created with a `generator_config` gets its periods generated (deterministic per seed) and stored through `save_company` (validation and coverage gate) in one transaction. Its sector and currency must match the company's.
+  - `POST /companies/{id}/financials` appends `manual` periods through the new `storage.append_periods`. The combined dataset must pass validation and the coverage gate before anything is written. Duplicate `(period_end, source)` is rejected; low coverage gives 409 `DATA_COVERAGE_LOW`.
+  - `generator_config` is accepted only for `synthetic` companies.
+  - Once periods exist, `sector`, `currency`, `data_origin` and `generator_config` can no longer change (422), because they describe the stored data.
+- **Company responses** add `period_count` and `coverage_report` (the api.md shape).
+- **Delete:** deleting a company now deletes its analyses and their runs, events and scenarios first. `analyses.company_id` has no `ON DELETE CASCADE`, so on PostgreSQL the delete would otherwise fail.
+
+### E2 - analyses, results, scenario confirmation
+- **Migration `0003`** adds `scenarios`, `agent_runs` (holding the validated final `RiskState` JSON), `guardrail_events` and `audit_log`, using the frozen names and columns. Child FKs use `ON DELETE CASCADE`; the downgrade drops only these four tables. **Deviation:** `guardrail_events.action` has no CHECK, because the graph's actions (`executed`, `denied`, `confirmed`, ...) are wider than the frozen `allow|clamp|degrade|block|human_review` list; they are stored unchanged.
+- **Runner** (`backend/app/services/analyses.py`):
+  - `POST /companies/{id}/analyses` validates the request and returns 202 `pending`; the Phase D graph then runs as a FastAPI background task: `pending -> running -> completed|failed|needs_review`.
+  - `params` and `preset` scenarios are validated before the run (out of bounds gives 422 `SCENARIO_OUT_OF_BOUNDS`) and stored as `validated` scenarios.
+  - A `text` scenario pauses: the translated candidate is stored as an `awaiting_confirmation` scenario, the analysis stays `running` with `pending_scenario_id`, and the compiled graph is kept in an in-process registry.
+  - `/scenarios/{id}/confirm` revalidates the stored (shown) params and resumes with exactly those params; `/cancel` resumes without a scenario.
+  - Graph crashes end the analysis as `failed` with `INTERNAL_ERROR` and a correlation id (details are not leaked). A company with no periods gets 409 `DATA_COVERAGE_LOW` up front.
+  - At startup, `pending`/`running` analyses left by a previous process are marked `failed` with `RUN_STATE_INVALID` (frozen: no cross-restart resume). The design is single-process only.
+- **Endpoints:**
+  - `GET /analyses/{id}` (status, composite score, severity, versions, error, `pending_scenario_id`);
+  - `/risks` (dimension and metric scores, composite with weights used, contributions and sensitivity; severity from the engine's `get_severity_label`);
+  - `/anomalies` (Isolation Forest findings when `include_ml`);
+  - `/mitigations` (`verified_numbers` = the numeric verification result);
+  - `/report` (report, verification and stress summary; 404 for runs without a scenario, which produce no report);
+  - `/trace` (node steps and guardrail events);
+  - `POST /analyses/{id}/cancel` (while `pending` or awaiting confirmation);
+  - `GET /companies/{id}/analyses`;
+  - `GET /scenarios/presets`, `POST /scenarios/{id}/confirm|cancel`.
+- **Ownership:** another user's company, analysis or scenario is reported as 404.
+- **Audit:** `analysis.create`/`cancel`, `scenario.confirm`/`cancel`, `weights.create`/`version`.
+
+### E3 - weights and audit
+- `GET/POST /weights` and `PUT /weights/{id}`.
+  - Weights must cover exactly the 7 dimensions, each 0..1, summing to 1 (±1e-6).
+  - `PUT` writes a new version row and keeps the old one for past analyses.
+  - Visibility: a user sees their own sets plus shared defaults; only the creator or an admin may version a set.
+- **Weights in analyses:** custom weights are now applied. `weights_id` was previously never used by the graph; the aggregator now passes `custom_weights` to the engine and labels them `weights:<id>`. Analyses can use only weights the user can see (another user's set gives 404).
+- `GET /audit`: admins see all entries; analysts see only their own. Filtered by `object_type`/`object_id`, paginated.
+
+### Deviations from the frozen api.md (justified, documented here)
+| Item | Frozen | Implemented | Why |
+|---|---|---|---|
+| Company create body | `{origin, generator}` / `{origin, financials}` | existing flat body + `generator_config`; manual periods via `POST /companies/{id}/financials` | your decision: keep the M8 endpoint, add ingestion |
+| Company `PUT`/`DELETE` | not in api.md | kept (pre-existing) | existing functionality |
+| Added endpoints | none | `GET /companies/{id}/analyses`, `/analyses/{id}/anomalies`, `/analyses/{id}/report`, `POST /companies/{id}/financials` | needed for the listed workflows (listing runs, ML results, reports, manual ingestion); api.md has no equivalent |
+| `pending_scenario_id` on analysis status | none | added | tells a client which scenario to confirm (api.md's `POST /analyses/{id}/scenarios` flow is deferred) |
+| Analysis cancel | while pending or running (cooperative) | while pending or awaiting confirmation; 409 otherwise | the graph has no cooperative-cancel hook; runs finish in seconds |
+| `/trace` `llm_calls` | per-call records | `[]` | LLM calls are not instrumented yet (no `llm_calls` table) |
+| `/trace` steps | agent, summaries, tool calls, latency | `{seq, node, status}` | no `agent_steps` instrumentation yet |
+| Mitigation `confidence` | database.md `mitigations.confidence`: low/medium/high | float 0..1 (api.md fixes no type) | the engine's library scores; the `mitigations` table is deferred |
+| `band_source` | named in api.md, never defined | `anchors` (frozen band anchors) or `edge_case` (frozen edge-case score) | the engine's two scoring paths |
+| `/risks.detail_available` | not in api.md | added (boolean) | marks the fallback explicitly: when false, metric `value`/`band_source` are null and `factors`/`per_weight` are empty because they are unknown, not absent |
+| `/risks` `sensitivity.score_range` | api.md shape has only `per_weight`; risk-engine.md §1 / spec §434 require the composite range | added | required by the frozen method; always available from the run |
+| **Dimension-rank stability: DEFERRED** | risk-engine.md §1 and spec §434/RQ4 require reporting it; the api.md `/risks` shape has no field for it (the documents conflict) | **not reported**; the engine still computes it and the run state keeps it | as implemented it ranks dimension *scores*, which do not depend on weights, so it is **always 1.0** (measured: 90/90 synthetic companies, 10 seeds x 3 health x 3 sectors; score range 1.19-2.38). Restoring it would mislead users. **Decision #1 stays open:** redesign (e.g. rank by contribution w'_d x S_d, which does change with weights) or drop it from the method. |
+
+**Deferred (agreed scope):**
+- SSE `/events`;
+- `/metrics` (needs the `prometheus_client` dependency);
+- `POST /analyses/{id}/scenarios`, `/scenarios/{id}/simulate`, `/stress-tests`, `/simulations`;
+- `/explanations` (SHAP layers);
+- `edgar-import`;
+- the normalized result tables (`risk_assessments`, `risk_factors`, `mitigations`, `simulation_runs`, `stress_comparisons`) - derivable later from `agent_runs.final_state`.
+
+The supervised HGB model gets no endpoint: it is research-only and not validated on application data (Phase C).
+
+### Verification
+- **Tests:** full suite (`.tmp/phaseE1_pytest.txt`) **1091 passed, 0 failed; coverage 90%** (9195 statements, 906 missed). New app code is covered at 92-100%. Ruff (`backend scripts`) and Mypy (200 files) are clean.
+- **New tests (54):**
+  - `test_api_companies_data.py` (17): envelope, pagination, synthetic and manual ingestion, coverage gate, ownership;
+  - `test_api_analyses.py` (25): plain, ML, params, preset and text+confirm/cancel runs; results; trace; validation; crash handling; ownership; restart recovery; audit; cascade delete;
+  - `test_api_weights_audit.py` (8);
+  - `test_api_openapi.py` (4): the exact operation list, bearer auth on every protected route, and every 4xx/5xx documented as the envelope (FastAPI's unused `{detail}` validation schema is gone).
+- **PostgreSQL 18.3** (throwaway cluster under `.tmp`, loopback port 55432, fresh scratch database dropped afterwards; `.tmp/pg_phaseE_check.py` -> **11/11**):
+  - migration to head;
+  - synthetic ingestion;
+  - plain run with ML;
+  - params scenario with a verified report;
+  - text scenario pause, then confirm;
+  - persisted runs, events, scenarios and audit rows;
+  - FK-safe company delete;
+  - `0003` downgrade/upgrade.
+
+  Offline DDL for 0003 (`.tmp/pg_offline_0003.sql`) uses JSONB, BIGSERIAL and the cascades.
+
+### P0 contract gaps closed after the M1-M8 audit (`docs/audits/M1-M8_PHASE_E_AUDIT.md`)
+- **`/risks` now matches api.md.**
+  - Metrics carry `{formula_id, value, score, band_source}` (+ `contribution`).
+  - The composite sensitivity is `{per_weight: [{dimension, minus20, plus20}]}`: the composite with that dimension's weight at -20% / +20%. The vacuous rank-stability value is no longer exposed.
+  - `factors` lists every scored metric, riskiest first (dimension, factor, formula_id, value, score, severity, explanation).
+- **Persistence:** these come from two frozen database.md tables added to the still-unreleased migration `0003`: `risk_assessments` (per dimension; metric details and weight sensitivity in `metric_scores`) and `risk_factors`.
+  - They are written when a run finishes, by re-evaluating the deterministic engine on the same input.
+  - Written only when the stored dataset still matches `input_snapshot.dataset_sha256` **and** the re-evaluation reproduces the run's composite exactly; otherwise nothing is written (logged), and `/risks` falls back to the run state (`value`/`band_source` null, no factors, empty `per_weight`). Both paths are tested.
+- **`GET /companies/{id}`** now returns the stored `periods` list (period metadata, oldest first) as api.md specifies, alongside `period_count` and `coverage_report`.
+- **Audit (FR9):** every mutating action now writes an `audit_log` row: `user.register`, `company.create` / `update` / `delete`, `company.financials.add`, plus the existing analysis, scenario and weights actions. Payloads hold no personal data or financial values. Rejected requests write nothing. `record_audit` moved to `backend/app/services/audit.py`.
+- **Remaining recorded deviations:** see the table above (trace steps, mitigation confidence type, `band_source` definition).
+
+### P0 verification follow-up (F1-F6, after a read-only review)
+- **F1 (blocking bug fixed).** Saving a finished run ran outside the error handling. A failure while saving left the analysis `running` forever: no error, `/risks` and `cancel` both answered 409 (reproduced). Now:
+  - the risk-detail writer builds every row before writing anything, and any exception there is logged and simply leaves the detail unstored (`detail_available: false`), without affecting the run's result;
+  - any other failure while saving marks the analysis `failed` with `INTERNAL_ERROR` and a correlation id (no internals leaked).
+- **F2.** `input_snapshot.dataset_sha256` used to be hashed when the request arrived, but the background run loads the data later. If data was appended in between, the snapshot described data the run never used. The snapshot is now replaced at run start with the dataset actually handed to the graph; a different request-time hash is kept as `requested_dataset_sha256`.
+- **F3.** `/risks.detail_available` makes the fallback explicit (see the deviation table).
+- **F4.** Before storing detail, the re-evaluation must match the run exactly (tolerance 1e-9) on the composite, the set of scored dimensions and every dimension score, and in each dimension the set of scored metrics and every metric score. Before, only the composite was compared.
+- **F5.** New tests for every safeguard path:
+  - composite mismatch, a single-metric mismatch with an equal composite, and a crash in the re-evaluation (each: nothing stored, run still `completed`, explicit fallback);
+  - weights missing at save time;
+  - a save failure (analysis ends `failed`, not stuck);
+  - data appended between the request and the run start (the snapshot records the real input, keeps the requested hash, and the detail matches).
+- **F6.** Rank stability is recorded above as an explicit **DEFERRED** deviation (decision #1 open); the required composite `score_range` is now reported.
+- **Verification:**
+  - `test_api_p0_contract.py` has 22 tests (it includes a unit test that drives every consistency check of the writer).
+  - Full suite (`.tmp/phaseE_f2_pytest.txt`): **1113 passed, 0 failed; coverage 90%** (9378 statements, 908 missed); `services/analyses.py` 93%.
+  - Ruff and Mypy (202 files) are clean.
+  - PostgreSQL re-check **12/12** (`.tmp/pg_phaseE_f_check.out`).
+- **Tests:** new `test_api_p0_contract.py` (10); the E3 audit test was updated for the registration row. Full suite (`.tmp/phaseE_p0_pytest.txt`): **1101 passed, 0 failed; coverage 90%** (9333 statements, 913 missed). Ruff and Mypy (202 files) clean. PostgreSQL re-check **12/12** (`.tmp/pg_phaseE_p0_check.out`, includes the `/risks` detail and FK-safe delete of the new tables).
+
 ## Blockers needing your decision
-1. **Rank-stability score is vacuous:** it ranks dimension scores under weight perturbations, and scores do not depend on weights, so it is always 1.0. Options: rank by contribution (weight x score), or drop the metric. (Spearman formula itself is now correct.)
+1. **Rank-stability score is vacuous:** it ranks dimension scores under weight perturbations, and scores do not depend on weights, so it is always 1.0 (re-measured: 90/90 companies). Options: rank by contribution (weight x score), or drop the metric. (Spearman formula itself is now correct.) Until decided, the API does not report it (explicit DEFERRED deviation, Phase E); the required score range is reported.
 2. **Other agent-reported engine issues (not verified, not changed):** silent imputations without a MISSING status (quick-ratio inventory -> 0, DSCR interest/short-term debt -> 0, missing operating cash flow scored "not constrained", empty commodity exposure -> 0), and the graph aggregator passing no market inputs so market/equity/rate metrics are never scored. Fixing them changes scores and goldens (another registry bump).
 3. **Concentration spec ambiguity:** keep customers/suppliers in the Concentration `hhi` average (current, literal section 7) or exclude them (literal "no double counting" in sections 5-6)?
 4. ~~Regenerate the stale Kaggle evaluation artifacts~~ and ~~the hard-coded cross-dataset matrix~~ - both done (section 2b).

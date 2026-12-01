@@ -1,0 +1,255 @@
+"""Request/response schemas for analyses, scenarios and results (Phase E).
+
+Field names follow docs/01_architecture/api.md §2. Documented additions:
+``AnalysisStatus.pending_scenario_id`` (which scenario awaits /confirm),
+``GET /analyses/{id}/anomalies`` and ``GET /analyses/{id}/report``.
+"""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class ScenarioSpec(BaseModel):
+    """``scenario`` of an analysis request: none | text | params | preset."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["none", "text", "params", "preset"] = "none"
+    text: str | None = Field(default=None, min_length=1, max_length=2000)
+    params: dict[str, Any] | None = None
+    preset_id: str | None = Field(default=None, min_length=1, max_length=64)
+
+    @model_validator(mode="after")
+    def _fields_match_mode(self) -> ScenarioSpec:
+        required = {"text": "text", "params": "params", "preset": "preset_id"}.get(self.mode)
+        supplied = {
+            name
+            for name in ("text", "params", "preset_id")
+            if getattr(self, name) is not None
+        }
+        expected = {required} if required else set()
+        if supplied != expected:
+            raise ValueError(
+                f"scenario mode '{self.mode}' requires exactly {sorted(expected) or 'no'} "
+                f"field(s); got {sorted(supplied)}"
+            )
+        return self
+
+
+class AnalysisCreate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    include_ml: bool = False
+    weights_id: str | None = None
+    seed: int | None = Field(default=None, ge=0)
+    scenario: ScenarioSpec = Field(default_factory=ScenarioSpec)
+
+
+class AnalysisAccepted(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    analysis_id: str
+    status: str
+    scenario_confirmation_required: bool
+
+
+class AnalysisStatus(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    company_id: str
+    status: str
+    composite_score: float | None
+    severity: str | None
+    engine_version: str | None
+    registry_version: str | None
+    graph_version: str | None
+    started_at: str | None
+    finished_at: str | None
+    error: dict[str, Any] | None
+    pending_scenario_id: str | None = None
+
+
+class AnalysisList(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    total: int
+    items: list[AnalysisStatus]
+
+
+class MetricScore(BaseModel):
+    """One scored metric: api.md ``{formula_id, value, score, band_source}`` + contribution.
+
+    ``band_source``: ``anchors`` (interpolated on the frozen band anchors) or
+    ``edge_case`` (frozen edge-case score applied verbatim). ``value`` and
+    ``band_source`` are ``null`` only for runs whose engine detail was not stored.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    formula_id: str
+    value: float | None
+    score: float
+    band_source: str | None
+    contribution: float | None = None
+
+
+class WeightSensitivity(BaseModel):
+    """Composite score with one dimension's weight at -20% and +20%."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    dimension: str
+    minus20: float | None
+    plus20: float | None
+
+
+class SensitivityOut(BaseModel):
+    """Weight sensitivity (risk-engine.md §1 frozen method: ±20% per weight).
+
+    ``per_weight`` is the frozen api.md shape. ``score_range`` (max - min of the
+    perturbed composites) is the "composite range" the frozen method requires
+    and is always available from the run. The method's dimension-rank stability
+    is **deliberately not reported**: as implemented it ranks dimension scores,
+    which do not depend on weights, so it is always 1.0 (measured on 90
+    companies). Its redesign is an open decision (see the progress report).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    per_weight: list[WeightSensitivity]
+    score_range: float | None
+
+
+class RiskFactorOut(BaseModel):
+    """A scored metric as a risk factor (database.md ``risk_factors``), riskiest first."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    dimension: str
+    factor: str
+    formula_id: str | None
+    value: float | None
+    score: float | None
+    severity: str | None
+    explanation: str | None
+
+
+class DimensionOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    score: float
+    severity: str
+    metrics: list[MetricScore]
+
+
+class CompositeOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    score: float
+    severity: str
+    weights_used: dict[str, float]
+    weights_version: str
+    contributions: dict[str, float]
+    sensitivity: SensitivityOut
+
+
+class RisksOut(BaseModel):
+    """api.md ``/risks`` plus ``detail_available``.
+
+    ``detail_available`` is ``false`` when the per-metric detail could not be
+    shown to match the run and was not stored: metric ``value``/``band_source``
+    are then ``null`` and ``factors``/``per_weight`` are empty *because they are
+    unknown*, not because there are none. Scores and contributions are always
+    the run's own values.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    detail_available: bool
+    dimensions: dict[str, DimensionOut]
+    composite: CompositeOut
+    factors: list[RiskFactorOut]
+
+
+class AnomalyOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    period: str
+    score: float
+    top_drivers: list[dict[str, Any]]
+
+
+class AnomaliesOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: bool
+    items: list[AnomalyOut]
+
+
+class MitigationOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    risk_addressed: str
+    library_id: str
+    action: str
+    expected_effect: str
+    assumptions: list[str]
+    trade_offs: list[str]
+    confidence: float
+    verified_numbers: bool
+
+
+class MitigationsOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    items: list[MitigationOut]
+
+
+class ReportOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    status: str
+    summary: str
+    sections: list[dict[str, Any]]
+    disclaimers: list[str]
+    result_pack_ref: str | None
+    verification: dict[str, Any] | None
+    stress: dict[str, Any] | None
+
+
+class TraceOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    run: dict[str, Any]
+    steps: list[dict[str, Any]]
+    llm_calls: list[dict[str, Any]]
+    guardrail_events: list[dict[str, Any]]
+
+
+class PresetOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    preset_id: str
+    name: str
+    params: dict[str, float]
+    description: str
+
+
+class ScenarioConfirmed(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scenario_id: str
+    validated_params: dict[str, Any]
+    clamped: list[str]
+
+
+class ScenarioCancelled(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scenario_id: str
+    status: Literal["cancelled"]

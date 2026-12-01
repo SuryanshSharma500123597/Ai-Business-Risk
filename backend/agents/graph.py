@@ -49,6 +49,10 @@ from backend.agents.nodes.scenario import (
 from backend.agents.nodes.stress_engine import make_stress_engine_node
 from backend.risk_engine.engine import QuantitativeRiskEngine
 
+#: Identifies the orchestration topology recorded with each persisted run
+#: (``analyses.graph_version`` / ``agent_runs.graph_version``).
+GRAPH_VERSION = "phase9-m5+phaseD"
+
 
 def build_deterministic_graph(
     dataset_factory: DatasetFactory,
@@ -83,6 +87,9 @@ def build_orchestration_graph(
     dataset_factory: DatasetFactory,
     engine: QuantitativeRiskEngine | None = None,
     model: ChatModel | None = None,
+    *,
+    custom_weights: dict[str, float] | None = None,
+    weights_version: str | None = None,
 ) -> Any:
     """Compile the M2 orchestration graph + the M4-C2 scenario segment.
 
@@ -118,8 +125,9 @@ def build_orchestration_graph(
 
     The compiled graph carries an in-memory checkpointer (frozen agents.md §2:
     per-run, no cross-restart resume); ``run_graph_compact`` supplies
-    ``thread_id = run_id``. Typed as ``Any`` for the same langgraph
-    generic-arity reason as M1b.
+    ``thread_id = run_id``. ``custom_weights``/``weights_version`` select the
+    composite weights (default: registry defaults). Typed as ``Any`` for the
+    same langgraph generic-arity reason as M1b.
     """
     resolved_engine = engine or QuantitativeRiskEngine()
     builder = StateGraph(GraphState)
@@ -139,7 +147,11 @@ def build_orchestration_graph(
     builder.add_node("ml_anomaly", make_ml_anomaly_node())
     builder.add_node(
         "aggregator",
-        guarded_node("aggregator", FIELD_OWNERS, make_aggregator_node(resolved_engine)),
+        guarded_node(
+            "aggregator",
+            FIELD_OWNERS,
+            make_aggregator_node(resolved_engine, custom_weights, weights_version),
+        ),
     )
     # supervisor_gate is a raw routing node: it returns a Command (atomic bounded
     # replan) and emits its own audit event through the system path, so it is

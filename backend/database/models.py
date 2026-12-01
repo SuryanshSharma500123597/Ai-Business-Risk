@@ -251,3 +251,125 @@ class User(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
     )
+
+
+# --- Phase E (migration 0003): run snapshot, scenarios, audit trail -----------------------
+# Frozen names/columns from database.md §3-§4. Deviation (documented in
+# PROJECT_DEVELOPMENT_PROGRESS.md): guardrail_events.action has no CHECK, because
+# the graph's audit vocabulary (executed, denied, confirmed, ...) is wider than the
+# frozen allow|clamp|degrade|block|human_review list; actions are stored unchanged.
+
+
+class Scenario(Base):
+    __tablename__ = "scenarios"
+    __table_args__ = (
+        CheckConstraint("type IN ('preset', 'form', 'ai')", name="type"),
+        CheckConstraint(
+            "status IN ('validated', 'awaiting_confirmation', 'cancelled')", name="status"
+        ),
+        Index("ix_scenarios_analysis_id", "analysis_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    analysis_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str | None] = mapped_column(Text)
+    type: Mapped[str] = mapped_column(Text, nullable=False)
+    source_text: Mapped[str | None] = mapped_column(Text)
+    params: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    translation: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    clamped: Mapped[list[str] | None] = mapped_column(JSONType)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+
+class AgentRun(Base):
+    __tablename__ = "agent_runs"
+    __table_args__ = (Index("ix_agent_runs_analysis_id", "analysis_id"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    analysis_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False
+    )
+    graph_version: Mapped[str | None] = mapped_column(Text)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    final_state: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
+    status: Mapped[str | None] = mapped_column(Text)
+
+
+class GuardrailEventRow(Base):
+    __tablename__ = "guardrail_events"
+    __table_args__ = (
+        CheckConstraint("severity IN ('info', 'degrade', 'block')", name="severity"),
+        Index("ix_guardrail_events_agent_run_id_seq", "agent_run_id", "seq"),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    agent_run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    rule: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(Text, nullable=False)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    detail: Mapped[Any] = mapped_column(JSONType)
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    __table_args__ = (Index("ix_audit_log_ts", "ts"),)
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    actor: Mapped[str | None] = mapped_column(Text)
+    action: Mapped[str] = mapped_column(Text, nullable=False)
+    object_type: Mapped[str | None] = mapped_column(Text)
+    object_id: Mapped[str | None] = mapped_column(Text)
+    payload: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
+
+
+class RiskAssessment(Base):
+    """Per-dimension result of an analysis (database.md §3 ``risk_assessments``).
+
+    ``metric_scores`` holds ``{"metrics": [...], "weight_sensitivity": {...}}``:
+    every metric of the dimension (value, score, severity, status, band_source,
+    contribution) and the composite under this dimension's weight -/+20%.
+    """
+
+    __tablename__ = "risk_assessments"
+    __table_args__ = (UniqueConstraint("analysis_id", "dimension"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    analysis_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False
+    )
+    dimension: Mapped[str] = mapped_column(Text, nullable=False)
+    score: Mapped[float] = mapped_column(Double, nullable=False)
+    metric_scores: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
+    method_version: Mapped[str | None] = mapped_column(Text)
+
+
+class RiskFactor(Base):
+    """One scored metric of an analysis (database.md §3 ``risk_factors``)."""
+
+    __tablename__ = "risk_factors"
+    __table_args__ = (Index("ix_risk_factors_analysis_id", "analysis_id"),)
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    analysis_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False
+    )
+    dimension: Mapped[str] = mapped_column(Text, nullable=False)
+    factor: Mapped[str] = mapped_column(Text, nullable=False)
+    value: Mapped[float | None] = mapped_column(Double)
+    score: Mapped[float | None] = mapped_column(Double)
+    severity: Mapped[str | None] = mapped_column(Text)
+    explanation: Mapped[str | None] = mapped_column(Text)
+    formula_id: Mapped[str | None] = mapped_column(Text)

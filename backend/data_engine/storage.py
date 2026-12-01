@@ -21,7 +21,13 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from backend.data_engine.contracts import CompanyDataset, CompanyProfile, PeriodFinancials
+from backend.core.errors import AppError, ErrorCode
+from backend.data_engine.contracts import (
+    CompanyDataset,
+    CompanyProfile,
+    PeriodFinancials,
+    ValidationReport,
+)
 from backend.data_engine.ingest.base import (
     MacroObservation,
     MacroSeries,
@@ -73,10 +79,56 @@ def save_company(
         row.id = company_id
     session.add(row)
     session.flush()
-    for period in dataset.periods:
+    _insert_periods(session, row.id, dataset.periods)
+    return row.id
+
+
+def append_periods(
+    session: Session, company_id: UUID, periods: list[PeriodFinancials]
+) -> ValidationReport:
+    """Add periods to an existing company after validating the COMBINED dataset.
+
+    The new periods must not repeat an existing ``(period_end, source)`` (the
+    table's unique key); the combined dataset must pass the same validation and
+    coverage gate as ``save_company``. Raises ``AppError`` (``NOT_FOUND``,
+    ``VALIDATION_ERROR`` or ``DATA_COVERAGE_LOW``) before any write. Flushes;
+    the caller commits. Returns the combined dataset's validation report.
+    """
+    existing = load_company(session, company_id)
+    if existing is None:
+        raise AppError(ErrorCode.NOT_FOUND, "company not found")
+    if not periods:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "no periods supplied")
+    taken = {(p.period_end, p.source) for p in existing.periods}
+    new_keys = [(p.period_end, p.source) for p in periods]
+    clashes = sorted({str(end) for end, source in new_keys if (end, source) in taken})
+    if clashes or len(set(new_keys)) != len(new_keys):
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "periods repeat an existing or supplied (period_end, source)",
+            details={"period_end": clashes},
+        )
+    combined = CompanyDataset.model_validate(
+        {
+            **existing.model_dump(mode="json"),
+            "periods": sorted(
+                [p.model_dump(mode="json") for p in existing.periods]
+                + [p.model_dump(mode="json") for p in periods],
+                key=lambda p: (p["period_end"], p["source"]),
+            ),
+        }
+    )
+    report = validate_dataset(combined)
+    enforce_coverage_gate(report)
+    _insert_periods(session, company_id, periods)
+    return report
+
+
+def _insert_periods(session: Session, company_id: UUID, periods: list[PeriodFinancials]) -> None:
+    for period in periods:
         values = period.model_dump()
         period_row = FinancialPeriod(
-            company_id=row.id, **{field: values[field] for field in PERIOD_FIELDS}
+            company_id=company_id, **{field: values[field] for field in PERIOD_FIELDS}
         )
         session.add(period_row)
         session.flush()
@@ -89,7 +141,6 @@ def save_company(
             )
         )
     session.flush()
-    return row.id
 
 
 def load_company(session: Session, company_id: UUID) -> CompanyDataset | None:

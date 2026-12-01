@@ -9,17 +9,19 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI
 from sqlalchemy import text
 
+from backend.app.api import analyses as analyses_module
 from backend.app.api import auth as auth_module
 from backend.app.api import companies as companies_module
+from backend.app.api import weights_audit as weights_audit_module
+from backend.app.errors import error_responses, install_error_handlers
 from backend.app.logging import configure_logging
 from backend.app.security import require_jwt_secret
+from backend.app.services.analyses import AnalysisRunner, recover_orphaned_analyses
 from backend.core.config import get_settings
-from backend.core.errors import AppError
-from backend.database.session import get_engine
+from backend.database.session import get_engine, get_session_factory
 
 
 @asynccontextmanager
@@ -27,6 +29,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging()
     # Fail fast: refuse to serve with no (or a too-short) JWT signing key.
     require_jwt_secret()
+    # In-process runs do not survive a restart (frozen: no cross-restart resume).
+    recover_orphaned_analyses(app.state.session_factory)
     yield
     get_engine().dispose()
 
@@ -35,32 +39,34 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title=settings.app_name, version=settings.app_version, lifespan=lifespan)
 
-    # --- Global AppError handler ---
-    @app.exception_handler(AppError)
-    async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
-        status_map = {
-            "VALIDATION_ERROR": 422,
-            "UNAUTHORIZED": 401,
-            "FORBIDDEN": 403,
-            "NOT_FOUND": 404,
-            "RATE_LIMITED": 429,
-        }
-        status_code = status_map.get(exc.code, 500)
-        headers: dict[str, str] = {}
-        retry_after = exc.details.get("retry_after_seconds")
-        if exc.code == "RATE_LIMITED" and retry_after is not None:
-            headers["Retry-After"] = str(retry_after)
-        return JSONResponse(
-            status_code=status_code,
-            content={"error": {"code": exc.code, "message": exc.message, "details": exc.details}},
-            headers=headers or None,
-        )
+    # --- One error envelope for every error (api.md §1) ---
+    install_error_handlers(app)
+    # Documented on every authenticated router (OpenAPI).
+    common = error_responses(401, 403, 404, 409, 422)
 
     # --- Authentication ---
-    app.include_router(auth_module.router, prefix="/api/v1/auth")
+    app.include_router(
+        auth_module.router, prefix="/api/v1/auth", responses=error_responses(401, 422, 429)
+    )
 
     # --- Companies ---
-    app.include_router(companies_module.router, prefix="/api/v1/companies")
+    app.include_router(companies_module.router, prefix="/api/v1/companies", responses=common)
+
+    # --- Analyses, results, scenarios (Phase E) ---
+    app.state.analysis_runner = AnalysisRunner()
+    # Resolved per call, so it always uses the currently configured engine.
+    app.state.session_factory = lambda: get_session_factory()()
+    app.include_router(analyses_module.company_router, prefix="/api/v1/companies", responses=common)
+    app.include_router(analyses_module.analysis_router, prefix="/api/v1/analyses", responses=common)
+    app.include_router(
+        analyses_module.scenario_router, prefix="/api/v1/scenarios", responses=common
+    )
+
+    # --- Weights and audit (Phase E3) ---
+    app.include_router(
+        weights_audit_module.weights_router, prefix="/api/v1/weights", responses=common
+    )
+    app.include_router(weights_audit_module.audit_router, prefix="/api/v1/audit", responses=common)
 
     # --- Health (unauthenticated, always available) ---
     @app.get("/api/v1/health")

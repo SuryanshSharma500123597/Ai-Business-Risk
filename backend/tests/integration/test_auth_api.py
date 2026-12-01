@@ -322,13 +322,14 @@ def test_users_cannot_read_modify_or_delete_each_others_companies(client: TestCl
         == 404
     )
     assert client.delete(f"/api/v1/companies/{company_id}", headers=bob).status_code == 404
-    assert client.get("/api/v1/companies", headers=bob).json() == []
+    assert client.get("/api/v1/companies", headers=bob).json() == {"total": 0, "items": []}
 
     # Alice's company is untouched and still hers.
     own = client.get(f"/api/v1/companies/{company_id}", headers=alice)
     assert own.status_code == 200
     assert own.json()["name"] == "Alice Co"
-    assert [c["id"] for c in client.get("/api/v1/companies", headers=alice).json()] == [company_id]
+    listed = client.get("/api/v1/companies", headers=alice).json()["items"]
+    assert [c["id"] for c in listed] == [company_id]
 
 
 def test_owner_can_update_and_delete_own_company(client: TestClient, db_session: Session) -> None:

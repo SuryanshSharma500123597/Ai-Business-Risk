@@ -78,8 +78,58 @@ class CompanySummary(BaseModel):
         )
 
 
+class CompanyList(BaseModel):
+    """Paginated company list (api.md §1: ``{total, items}``, limit/offset)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    total: int
+    items: list[CompanySummary]
+
+
+class CoverageReport(BaseModel):
+    """Required/optional concept coverage of the stored dataset (api.md companies)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    required_pct: float
+    optional_pct: float
+    missing_required: list[str]
+    warnings: list[str]
+
+
+class FinancialsIngest(BaseModel):
+    """Manual financial periods to add (canonical ``PeriodFinancials`` objects)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    periods: list[dict[str, Any]] = Field(min_length=1, max_length=120)
+
+
+class FinancialsIngestResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    company_id: str
+    periods_added: int
+    period_count: int
+    coverage_report: CoverageReport
+
+
+class PeriodSummary(BaseModel):
+    """One stored financial period (metadata; figures are not returned here)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    period_start: str
+    period_end: str
+    fiscal_year: int | None
+    quarter: int | None
+    frequency: str
+    source: str
+
+
 class CompanyDetail(BaseModel):
-    """Full company representation with latest financial coverage."""
+    """Full company representation: stored periods and their coverage (api.md)."""
 
     model_config = ConfigDict(extra="forbid", from_attributes=True)
 
@@ -92,10 +142,35 @@ class CompanyDetail(BaseModel):
     generator_config: dict[str, Any] | None
     created_at: str
     updated_at: str
+    period_count: int = 0
+    periods: list[PeriodSummary] = Field(default_factory=list)
+    coverage_report: CoverageReport | None = None
 
     @classmethod
-    def from_orm(cls, obj: Any) -> CompanyDetail:
+    def from_orm(
+        cls,
+        obj: Any,
+        *,
+        periods: list[Any] | None = None,
+        coverage_report: dict[str, Any] | None = None,
+    ) -> CompanyDetail:
+        rows = periods or []
         return cls(
+            period_count=len(rows),
+            periods=[
+                PeriodSummary(
+                    period_start=p.period_start.isoformat(),
+                    period_end=p.period_end.isoformat(),
+                    fiscal_year=p.fiscal_year,
+                    quarter=p.quarter,
+                    frequency=p.frequency,
+                    source=p.source,
+                )
+                for p in rows
+            ],
+            coverage_report=(
+                CoverageReport(**coverage_report) if coverage_report is not None else None
+            ),
             id=str(obj.id),
             name=obj.name,
             sector=obj.sector,
