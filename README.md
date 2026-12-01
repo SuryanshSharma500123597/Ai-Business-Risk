@@ -8,13 +8,13 @@
 
 [![Phases 0–8 complete](https://img.shields.io/badge/phases%200%E2%80%938-complete-blue)](#2-current-implementation-status)
 [![Stage 5 approved](https://img.shields.io/badge/stage%205-approved-blue)](#phase-4-quantitative-risk-engine-with-stage-5)
-[![Phase 9 planned](https://img.shields.io/badge/phase%209-planned-lightgrey)](#phase-9-multi-agent-orchestration)
-[![pytest](https://img.shields.io/badge/pytest-544%20tests-0A9EDC?logo=pytest&logoColor=white)](#11-testing-reproducibility-and-quality)
+[![Phase 9 implemented](https://img.shields.io/badge/phase%209-implemented%2C%20gaps%20documented-blue)](#phase-9-multi-agent-orchestration)
+[![pytest](https://img.shields.io/badge/pytest-1286%20tests-0A9EDC?logo=pytest&logoColor=white)](#11-testing-reproducibility-and-quality)
 [![Ruff check](https://img.shields.io/badge/Ruff%20check-clean-261230?logo=ruff&logoColor=white)](#11-testing-reproducibility-and-quality)
 [![Mypy](https://img.shields.io/badge/Mypy-clean-2A6DB2)](#11-testing-reproducibility-and-quality)
 ![Python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)
 ![Pydantic](https://img.shields.io/badge/pydantic-v2-E92063?logo=pydantic&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-foundation%20only-009688?logo=fastapi&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-35%20operations-009688?logo=fastapi&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 *A decision-support and research platform: fully auditable, deterministic quantitative engines — with a specified but not yet implemented LLM-agent orchestration layer above them.*
@@ -101,11 +101,14 @@ The system is split into two layers. The **deterministic layer** (implemented) c
 ratios from a versioned 40-formula registry, scores them into seven risk dimensions and a composite,
 detects anomalies, recurses a monthly financial twin, validates bounded scenarios and runs
 baseline-vs-stressed comparisons — all pure-function, seeded, offline-capable and covered by unit,
-property and golden tests. The **LLM/agent layer** (specified, frozen at Phase 1, *not implemented*)
-plans runs, routes to specialist agents, translates natural-language scenarios and writes narrative —
-under a tool-permission matrix, budgets, and a numeric verifier that rejects any generated number it
-cannot match to engine output. There is no LangGraph code, no `backend/agents/` package and no
-LangGraph dependency in this repository today.
+property and golden tests. The **LLM/agent layer** (frozen at Phase 1) is specified to plan runs,
+route to specialist agents, translate natural-language scenarios and write narrative under a
+tool-permission matrix, budgets and a numeric verifier that rejects any generated number it cannot
+match to engine output. It is implemented as a LangGraph workflow in `backend/agents/`
+(`langgraph==1.2.15`, execution phase D) with documented gaps: tools are not wired into the
+specialists, run budgets are not enforced, and mitigation and report text are deterministic
+templates ([§14](#14-limitations-and-open-questions)). Without a configured LLM a run degrades to
+the deterministic path.
 
 ### 1.5 What is demonstrably implemented today
 
@@ -121,8 +124,18 @@ LangGraph dependency in this repository today.
 - **Phases 6–8:** the Business Digital Twin (monthly recursion, six invariants), the bounded scenario
   engine (schema, eight presets, clamp/reject), and the stress engine (KPI deltas, breach policy,
   EBITDA waterfall, one-factor-at-a-time sweeps).
-- **Quality:** 544 tests pass locally; Ruff check and Mypy are clean over `backend` (re-run
-  2026-10-11).
+- **Spec Phase 9 (execution phase D):** LangGraph orchestration of the frozen topology —
+  supervisor, four specialists, ML anomaly node, aggregator, bounded replan, scenario translation
+  with a human confirmation pause, stress, mitigation, report and numeric verification — with
+  persisted run traces.
+- **Spec Phase 10 (execution phase E and M8 P1):** a FastAPI domain API with 35 operations (21 of
+  the 26 in the frozen api.md plus 14 documented extensions): JWT auth, companies and data
+  ingestion, background analyses, risks, anomalies, mitigations, report, scenarios, weights,
+  audit, breach policies, stress tests, run trace and layered explanations
+  ([§13.1](#131-api)); 21 database tables through migration `0005`.
+- **Quality (2026-12-01):** 1,286 tests pass with 91% coverage; Ruff check and Mypy are
+  clean (226 files); a Postman/Newman run passes 281/281 assertions on SQLite and PostgreSQL 18.3
+  ([docs/postman/README.md](docs/postman/README.md)).
 
 ### 1.6 Completed research
 
@@ -134,24 +147,25 @@ study is complete even when its conclusion is negative or inconclusive.
 
 ### 1.7 Major current integration gaps
 
-- **No orchestration:** the frozen `RiskState` contract and agent topology exist in documentation
-  only; no agent graph runs (Phase 9).
-- **No domain API:** only `/api/v1/health` exists; companies, analyses, scenarios, stress runs and
-  reports have no endpoints (Phase 10).
+- **Agent capabilities are incomplete:** the tool registry (`backend/agents/tools/`) is not wired
+  into the graph, so specialist findings carry no verified drivers; run budgets and timeouts,
+  guardrails 11 and 13 and provider retries are not implemented; mitigation and report text are
+  deterministic templates.
+- **Deferred API:** SSE progress events, `/metrics`, standalone simulations and EDGAR import (5 of
+  the 26 api.md operations).
 - **No frontend and no deployed service** (Phases 11–12); Docker assets are written but the stack has
   not been booted on this machine, and no CI exists.
-- **Engines have no production entry point:** twin, scenario, stress and ML engines are invoked
-  programmatically from tests and validation notebooks only.
-- **External research is not wired into the product:** benchmark models stay in the benchmark code
-  path; no research artifact is imported by any engine, API or agent.
+- **External research is not wired into the product:** benchmark models (including HGB) stay in the
+  offline benchmark path; no research artifact is imported by any engine, API or agent.
 
 ### 1.8 Next planned milestone
 
-**Phase 9 — Multi-Agent Orchestration**, implemented strictly against the frozen contracts in
-[docs/01_architecture/agents.md](docs/01_architecture/agents.md): a LangGraph workflow with typed
-state transitions, deterministic and LLM nodes, tool permissions, guardrails and recorded-LLM
-integration tests. See [§15](#15-future-roadmap) for the acceptance criteria and the rest of the
-roadmap.
+No next milestone has been approved yet. M8 P1 (backend completion) is done; the candidates — the
+frontend (spec Phase 11 / execution phase F), the remaining agent capabilities, the deferred APIs,
+CI and deployment — are listed with their open decisions in
+[docs/PROJECT_DEVELOPMENT_PROGRESS.md](docs/PROJECT_DEVELOPMENT_PROGRESS.md) ("Next recommended
+actions") and [docs/audits/M8_P1_FINAL_AUDIT.md](docs/audits/M8_P1_FINAL_AUDIT.md). See
+[§15](#15-future-roadmap) for the roadmap.
 
 ## 2. Current Implementation Status
 
@@ -164,21 +178,21 @@ benchmark) · **Planned** · **Written, unverified** (assets exist, not exercise
 | Component | Implemented capability | Evidence | Status | Remaining work |
 |---|---|---|---|---|
 | Data engineering | Deterministic synthetic generator (seeds 1001–1005), typed adapters for SEC EDGAR, FRED, World Bank, Stooq, Yahoo; validation (coverage gate, identities), period/currency normalization, offline cache with TTL + checksums, provenance records, storage, feature preparation | `backend/data_engine/`, [Phase 3 report](docs/03_data-engineering/phase-report.md) | Implemented &amp; tested | Annual→monthly decomposition for real filings (D-6-4); live-source verification |
-| Quantitative risk engine | 40 registry formulas, seven dimensions, piecewise 0–100 scoring with clamping, severity bands, exact additive contributions, ±20% weight sensitivity, `registry_version` stamping, Stage 5 market/macro routing | `backend/risk_engine/`, [risk-engine spec](docs/01_architecture/risk-engine.md), [Phase 4 report](docs/04_quantitative-risk/phase-report.md) | Implemented &amp; tested | Validation against audited real statements; weights persistence (Phase 10) |
-| ML anomaly engine | Feature contract, Isolation Forest, rolling z-score/IQR rule baseline, seeded training, synthetic-injected-anomaly evaluation, thresholding | `backend/ml_engine/`, [Phase 5 report](docs/05_ml_engine/phase-report.md) | Engineering-complete, not integrated | Production entry point; wiring to services/agents; model not retained on the pinned fixture (baseline wins — intended falsifiability) |
+| Quantitative risk engine | 40 registry formulas, seven dimensions, piecewise 0–100 scoring with clamping, severity bands, exact additive contributions, ±20% weight sensitivity, `registry_version` stamping, Stage 5 market/macro routing | `backend/risk_engine/`, [risk-engine spec](docs/01_architecture/risk-engine.md), [Phase 4 report](docs/04_quantitative-risk/phase-report.md) | Implemented &amp; tested | Validation against audited real statements (custom weights are persisted via `/api/v1/weights`) |
+| ML anomaly engine | Feature contract, Isolation Forest, rolling z-score/IQR rule baseline, seeded training, synthetic-injected-anomaly evaluation, thresholding | `backend/ml_engine/`, [Phase 5 report](docs/05_ml_engine/phase-report.md) | Implemented &amp; integrated (graph node, `/anomalies`, SHAP layer of `/explanations`) | Opt-in per analysis (`include_ml`); model not retained on the pinned fixture (baseline wins — intended falsifiability) |
 | Explanation pathway | `shap.Explainer` (permutation-family) over `decision_function` with additivity check, deterministic permutation fallback, causality disclaimer | `backend/ml_engine/explain.py`, [Phase 5 report §11](docs/05_ml_engine/phase-report.md) | Implemented (approximate, non-causal) | `shap_exact` label rename deferred (D-1, needs approval) |
 | Business Digital Twin | Monthly deterministic recursion, 18 derived assumptions with typed records, six invariant checks, KPI ledgers, provenance + fallback disclosure | `backend/simulation/twin.py`, [Phase 6 report](docs/06_digital_twin/phase-report.md) | Implemented &amp; tested (synthetic monthly data only) | Requires ≥12 monthly periods; no balance-sheet recursion; D-6-3 documentation reconciliation |
-| Scenario engine | Frozen scenario schema (`extra="forbid"`), clamp-within-1.25×/reject bounds, eight presets, translation-candidate validation, confirm/cancel, SHA-256 provenance | `backend/simulation/scenarios.py`, [Phase 7 report](docs/07_scenario_engine/phase-report.md) | Implemented &amp; tested | Live NL→JSON translation, prompts and transcripts (Phase 9) |
-| Stress testing | Baseline vs stressed runs on one path, KPI comparison, breach policy, EBITDA waterfall with 0.5% closure, OFAT sensitivity sweeps, result hashing | `backend/simulation/stress.py`, `sensitivity.py`, [Phase 8 report](docs/08_stress_testing/phase-report.md) | Implemented &amp; tested | Current-ratio breach rule stays `unevaluable` (B1); dimension deltas deferred (B2); policy persistence (Phase 10) |
+| Scenario engine | Frozen scenario schema (`extra="forbid"`), clamp-within-1.25×/reject bounds, eight presets, translation-candidate validation, confirm/cancel, SHA-256 provenance | `backend/simulation/scenarios.py`, [Phase 7 report](docs/07_scenario_engine/phase-report.md) | Implemented &amp; tested | NL→JSON translation runs in the agent graph when an LLM is configured (confirmation pause); no live-provider smoke test recorded |
+| Stress testing | Baseline vs stressed runs on one path, KPI comparison, breach policy, EBITDA waterfall with 0.5% closure, OFAT sensitivity sweeps, result hashing | `backend/simulation/stress.py`, `sensitivity.py`, [Phase 8 report](docs/08_stress_testing/phase-report.md) | Implemented &amp; tested | Current-ratio breach rule stays `unevaluable` (B1); dimension deltas deferred (B2); breach policies and stress results are persisted and served by the API (M8 P1) |
 | External financial-data evaluation | Kaggle dataset audits, preprocessing, Isolation Forest run, risk-engine mapping, cross-dataset comparison, 19 deterministic figures | [Evaluation report](docs/external-evaluation/external-financial-dataset-evaluation.md), [figure index](docs/assets/external-evaluation/README.md) | Completed research | No labels exist → no supervised metrics possible; not wired to any engine |
 | UCI supervised benchmark | Fixed-seed stratified split, four classifiers, out-of-fold threshold selection, held-out evaluation, leakage checks | [Plan](docs/external-evaluation/uci-bankruptcy-benchmark-plan.md), [report](docs/external-evaluation/uci-bankruptcy-benchmark-report.md), `data/processed/uci-bankruptcy/benchmark_results.json` | Completed research · Benchmark-only models | No temporal validation; models not integrated into the product |
 | Dataset provenance &amp; licensing | Three-way separation of download location, original source and license; ratings and redistribution rules | [Provenance audit](docs/external-evaluation/dataset-provenance-and-licensing.md) | Completed research | Kaggle source/license applicability remains UNVERIFIED |
-| LangGraph orchestration | Frozen `RiskState` schema, graph topology, eight LLM agents + deterministic nodes, 15-tool registry with permission matrix, LLM call policy, numeric-verification algorithm, degraded modes | [agents.md](docs/01_architecture/agents.md); no `backend/agents/`, no `langgraph` dependency | Frozen specification only | Entire Phase 9 implementation and its integration tests |
-| FastAPI | App factory, `/api/v1/health` (status/db/llm/version), structlog JSON logging, frozen error envelope, request-scoped DB dependency | `backend/app/main.py`, `backend/tests/integration/test_api_health.py` | Implemented foundation · Domain API absent | Routers, services, SSE, audit endpoints (Phase 10) |
-| Database and migrations | Nine tables (companies, financial_periods, financials, market_cache, macro_cache, source_fetch_log, aggregation_weights, analyses, users), hand-written Alembic `0001` with model-agreement test, SQLite dev fallback, psycopg ready | `backend/database/`, [Phase 2 report](docs/02_foundation/phase-report.md) | Implemented &amp; tested (SQLite; live PostgreSQL unverified) | Domain persistence flows; live Postgres + CI verification (Phase 12) |
+| LangGraph orchestration | Frozen topology implemented in `backend/agents/graph.py`: supervisor, four specialists, ML anomaly, aggregator, gate with one bounded replan, scenario translation with a `scenario_confirm` pause/resume, stress, mitigation, report, numeric verifier; persisted agent steps and LLM calls | `backend/agents/`, [agents.md](docs/01_architecture/agents.md), [progress record](docs/PROJECT_DEVELOPMENT_PROGRESS.md) | Implemented &amp; tested, with documented gaps | Tool wiring (D3) and verified drivers; run budgets; guardrails 11 and 13; provider retries; mitigation/report are templates |
+| FastAPI | App factory, health, JWT auth and 35 operations (21 of 26 api.md + 14 extensions): companies, ingestion, analyses, results, scenarios, weights, audit, breach policies, stress tests, trace, explanations | `backend/app/`, [§13.1](#131-api), [Postman guide](docs/postman/README.md) | Implemented &amp; tested | SSE, `/metrics`, simulations, EDGAR import (deferred) |
+| Database and migrations | 21 tables, Alembic chain `0001`→`0005` with a model-agreement test, SQLite for tests, PostgreSQL via psycopg | `backend/database/`, [§13.2](#132-database-scaffolding) | Implemented &amp; tested (SQLite; PostgreSQL 18.3 verified locally) | PostgreSQL 16 / compose unverified; CI |
 | Frontend | None — no `frontend/` directory exists | Repository tree; approved stack in spec §32 | Planned | Phase 11 (React + Vite + TypeScript per locked decision D3) |
 | Deployment | `Dockerfile` (python:3.12-slim, uvicorn) and `docker-compose.yml` (Postgres 16 + backend + healthchecks) written to the frozen topology | `Dockerfile`, `docker-compose.yml` | Written, unverified | Stack not booted here (no Docker on this machine); no CI (`.github/` absent) |
-| End-to-end integration | None — no orchestrator connects ingestion → engines → report | No agent graph; health-only API | Not implemented | Phases 9–11; guardrail validation runs inside them |
+| End-to-end integration | Over the API: ingestion (company creation or financials upload), then one analysis request runs validation → agents → risk engine → ML → scenario → stress → report over the stored data, with a persisted trace | `backend/tests/integration/`, Postman/Newman run | Implemented (backend only) | Frontend (Phase 11); acceptance matrix; CI |
 
 ---
 
@@ -286,11 +300,12 @@ flowchart TB
     class F7 planned
 ```
 
-### 3.3 Diagram C — Phase 9 planned agent workflow
+### 3.3 Diagram C — Phase 9 agent workflow (frozen design)
 
-**Planned Phase 9 architecture — frozen design contract; orchestration not yet implemented.**
-Source of truth: [docs/01_architecture/agents.md](docs/01_architecture/agents.md) (frozen at Phase 1).
-No node below exists as running code.
+**Frozen design contract** ([docs/01_architecture/agents.md](docs/01_architecture/agents.md)). It is
+implemented in `backend/agents/graph.py` with documented deviations: specialists run in a fixed order
+(not the plan's order), the `scenario_confirm` interrupt lives inside `scenario_translator`, tools are
+not wired in, run budgets are not enforced, and mitigation and report are deterministic templates.
 
 ```mermaid
 flowchart TD
@@ -526,14 +541,14 @@ Phases are executed strictly one at a time; each ends with a report and an expli
 | Field | Content |
 |---|---|
 | Purpose | Connect the deterministic engines to an LLM-orchestrated workflow under guardrails |
-| Current status | **Frozen design contract; M1a orchestration foundation implemented (24-field state contract + sequential proof graph + minimal deterministic validate-to-finalize path); full production topology not started.** Evidence: [docs/01_architecture/agents.md](docs/01_architecture/agents.md) remains marked "Frozen at Phase 1" as the authoritative contract; `backend/agents/` now provides the `RiskState` contract, ownership/audit wrapper, proof graph, runner, and the M1b deterministic graph (validate_data, aggregator, finalize); `langgraph==1.2.15` and `langchain-core==1.6.10` are pinned in `pyproject.toml`/`requirements-lock.txt` |
+| Current status | **Implemented in execution phase D (`56f3788`), extended in Phase E and M8 P1; documented gaps remain.** The production graph (`backend/agents/graph.py`) runs the frozen topology; [docs/01_architecture/agents.md](docs/01_architecture/agents.md) remains the authoritative contract |
 | Key design decisions (frozen) | `RiskState`: 24 typed fields (`run_id` … `status`), optional-until-filled, persisted at node boundaries; topology `validate_data → supervisor → specialists (plan order) → ml_anomaly → aggregator → supervisor_gate → scenario_translator → guardrail_scenario_bounds → interrupt(scenario_confirm) → stress_engine → mitigation → report → numeric_verifier → finalize`; eight LLM agents (supervisor, financial, market, operational, macro, scenario_translator, mitigation, report) plus deterministic aggregator / numeric_verifier / finalize; 15 tools behind a permission matrix (anything unlisted is denied and logged as `guardrail_events`); structured steps at temperature 0, narrative ≤ 0.3; retries 2× with backoff; numeric verification tolerance 0.5% relative / 0.05 absolute, regenerate ≤ 2 then terminal `needs_review`; degraded modes keep deterministic output flowing when the LLM is unavailable |
-| Modules / files | **M1a + M1b foundation implemented** (state contract, sequential proof graph, and the deterministic validate→finalize path — no production topology, no specialist agents, no persistence): `backend/agents/state.py` (24-field `RiskState` + nested models), `backend/agents/graph_state.py` (graph channels + pure audit reducers), `backend/agents/nodes/_wrapper.py` (field-ownership wrapper + system-managed audit events), `backend/agents/proof_graph.py` (2-node sequential echo proof graph), `backend/agents/runner.py` (`RunOutcome` + `run_graph_compact`); tests: `backend/tests/agents/test_state_contract.py`, `backend/tests/agents/test_m1a_proof_graph.py`. **M1b deterministic graph**: `backend/agents/graph.py` (linear `START → validate_data → aggregator → finalize → END`), `backend/agents/nodes/__init__.py`, `backend/agents/nodes/deterministic.py` (validate_data / aggregator / finalize), test `backend/tests/agents/test_m1b_deterministic_path.py`. Still planned under spec §36 (separately gated milestones): supervisor, specialists, tools, prompts, guardrail wiring, LLM adapters, production graph |
-| Verification evidence | M1a+M1b closure (commands actually run this session): **16/16 focused agent tests passed** (9 state-contract/ownership + 4 M1a proof-graph + 3 M1b deterministic-path); full suite **563 passed** (544 baseline + 3 architecture + 13 M1a + 3 M1b) with 5 warnings, all third-party (starlette/shap/SQLAlchemy); **Ruff clean** (`ruff check backend`); **Mypy clean — no issues in 145 source files**; `git diff --check` clean. Durable checkpoint resume and persisted audit events are **not** implemented or claimed |
+| Modules / files | `backend/agents/`: `state.py` (24-field `RiskState`), `graph_state.py` (reducers), `graph.py` (orchestration graph), `runner.py` (run, pause, resume), `llm.py` (OpenAI-compatible adapter), `nodes/` (deterministic, orchestration, scenario, stress_engine, mitigation, report, numeric_verifier), `tools/` (registry and executor, not wired into the graph); `backend/observability/run_trace.py` (per-run agent steps and LLM calls) |
+| Verification evidence | Agent tests in `backend/tests/agents/`, API runs in `backend/tests/integration/`; full suite **1,286 passed** on 2026-12-01; per-phase evidence in [docs/PROJECT_DEVELOPMENT_PROGRESS.md](docs/PROJECT_DEVELOPMENT_PROGRESS.md) (Phase D, Phase E, M8 P1 steps 6–8) |
 | Dependencies | Phases 0–8 (engines to call), provider-agnostic LLM adapter (D1/R7), recorded/mock-LLM test harness |
 | Acceptance criteria (spec §36 + contracts) | Agent integration tests with recorded/mock LLM **plus** a live smoke test; approval gate; typed state-transition tests; permission-matrix tests; numeric-verifier mismatch tests; budget/timeout enforcement; trace persistence |
-| Known limitations | Documentation existence is not implementation; nothing in this README may read as "agents are running". Current M1a/M1b boundaries (tests document them, not endorse them): validation/coverage **domain** failures become a structured `failed` outcome, whereas a missing-score **engine-invariant** violation propagates as `AppError(RUN_STATE_INVALID)` (never swallowed — swallowing it would hide a defect); `data.financials` retains the full validated dataset in memory (minimization deferred to a separately approved persistence/state milestone); the proof graph's cumulative `counters` are correct only under the enforced sequential single-writer model — merge semantics must be defined and tested before any parallel fan-out |
-| Status | ⏳ Planned — next milestone |
+| Known limitations | Tools not wired (specialist `drivers[]` stay empty); fixed specialist order; run budgets/timeouts, guardrails 11 and 13 and provider retry/backoff not implemented; mitigation and report are deterministic templates; single-worker execution with an in-memory checkpointer (a paused run does not survive a restart) |
+| Status | ✅ Implemented with documented gaps |
 
 ---
 
@@ -552,8 +567,9 @@ for its numbers and caveats. A study is complete even when its result is negativ
 | Rolling z-score/IQR rule baseline | **Implemented** — deterministic baseline (Phase 5) |
 | DummyClassifier, Logistic Regression, Random Forest, HistGradientBoosting | **Benchmark-only** — evaluated solely inside the UCI study; **not** part of any product engine |
 | Explainability | Permutation-family Shapley estimator (`shap.Explainer` → `PermutationExplainer` at SHAP 0.52.0) — descriptive attribution of the model, **not causal** |
-| LangGraph multi-agent orchestration (Phase 9) | **Planned, not implemented** |
-| FastAPI | App factory + `/api/v1/health` only — no domain API, no frontend integration |
+| XGBoost | **Not installed, not evaluated** |
+| LangGraph multi-agent orchestration (Phase 9) | **Implemented with documented gaps** (execution phase D) — see [§2](#2-current-implementation-status) |
+| FastAPI | **Domain API implemented** — 35 operations ([§13.1](#131-api)); no frontend |
 
 ### Workstream A: Ground-truth recovery feasibility
 
@@ -983,9 +999,11 @@ feature importance.*
 ```text
 AI-Business-Risk/
 ├── backend/
-│   ├── app/                  # FastAPI app factory + /api/v1/health · structlog setup   (Phase 2)
+│   ├── app/                  # FastAPI app: api/ routers · schemas/ · services/ · auth · errors
+│   ├── agents/               # LangGraph orchestration: state · graph · runner · llm · nodes/ · tools/
+│   ├── observability/        # per-run trace collection (agent steps, LLM calls)
 │   ├── core/                 # frozen settings contract · typed error envelope
-│   ├── database/             # SQLAlchemy 2.0 models (9 tables) · Alembic migration 0001
+│   ├── database/             # SQLAlchemy 2.0 models (21 tables) · Alembic migrations 0001–0005
 │   ├── data_engine/          # contracts · synthetic generator · validation · normalization
 │   │                         #   EDGAR/FRED/World Bank/Stooq/Yahoo adapters · cache ·
 │   │                         #   provenance · storage · features · Stage 5 market/macro inputs
@@ -1001,10 +1019,17 @@ AI-Business-Risk/
 │   ├── external-evaluation/  # 7 research reports
 │   ├── assets/external-evaluation/           # 19 figures + figure index
 │   ├── development/          # project artifact protocol
+│   ├── audits/               # milestone audits (Phase E, post-Phase E, M8 P1 final)
+│   ├── evidence/             # reproducible evidence subset (phases A–C)
+│   ├── ml-engine/            # HGB inference, model comparison, feature compatibility
+│   ├── postman/              # Postman collection, environment template, guide
 │   ├── development-log.md    # phase + workstream log
+│   ├── PROJECT_DEVELOPMENT_PROGRESS.md  # resumable status log (phases A–E, M8 P1)
+│   ├── SECURITY_AND_DATABASE_NOTES.md   # security and database notes (Phase B)
 │   └── master-project-specification.md
 ├── notebooks/                # per-phase validation notebooks + external evaluation notebook
-├── scripts/                  # generate_company.py · seed_db.py
+├── scripts/                  # generate_company · seed_db · create_admin · Postman builder/runner ·
+│                             #   TEST-ONLY fake LLM for the Newman run
 ├── data/                     # raw/ (git-ignored) · processed/ (22 tracked JSON) · synthetic/ (ignored)
 ├── pyproject.toml · requirements-lock.txt · alembic.ini · .env.example
 ├── Dockerfile · docker-compose.yml · LICENSE · README.md
@@ -1029,11 +1054,11 @@ Only paths that exist are listed; `.github/` (CI) and `frontend/` do **not** exi
 | pytest / pytest-cov / Ruff / Mypy | dev extras (locked: pytest 9.1.1, ruff 0.16.8, mypy 2.3.1) | Test, lint, type gates | Implemented (local only — no CI) |
 | yfinance | optional `market` extra | Throttled Yahoo fallback adapter | Implemented, optional |
 | Jupyter / nbclient / matplotlib | optional `notebook` extra | Validation-notebook execution, research figures | Implemented (research tooling) |
-| PostgreSQL 16 | compose image | Dev-stack target database | Written, unverified here |
+| PostgreSQL 16 | compose image | Dev-stack target database | Written, unverified (local checks used PostgreSQL 18.3, [§13.2](#132-database-scaffolding)) |
 | Docker / compose | — | `Dockerfile` + `db`/`backend` services with healthchecks | Written, unverified here |
-| LangGraph | — | Phase 9 orchestration | **Planned — not installed, not imported** |
+| LangGraph | `langgraph==1.2.15` | Phase 9 orchestration (`backend/agents/`) | **Implemented** |
 | React + Vite + TypeScript | — | Phase 11 frontend (locked decision D3) | **Planned — no frontend code exists** |
-| LLM provider (GLM-5.3-Flash default) | via `.env` | Provider-agnostic adapter per D1/R7; health endpoint reports `configured`/`not_configured` | Config surface only — no LLM call in any test or engine |
+| LLM provider (GLM-5.3-Flash default) | via `.env` | OpenAI-compatible adapter (`backend/agents/llm.py`: GLM, OpenAI, Ollama); health reports `configured`/`not_configured` | Implemented; tests use fakes (no live-provider smoke test recorded) |
 
 ---
 
@@ -1058,21 +1083,23 @@ Only paths that exist are listed; `.github/` (CI) and `frontend/` do **not** exi
 - **Independent validation** — Workstream F re-derives expected values by hand; notebooks are
   re-executed from fresh kernels per phase.
 
-### 11.2 Current results (re-run 2026-10-11 on this machine)
+### 11.2 Current results (re-run 2026-12-01 on this machine)
 
 | Gate | Result |
 |---|---|
-| `python -m pytest -q` | **544 passed, 6 warnings** (77.9 s) |
+| `python -m pytest -q --cov=backend` | **1,286 passed**, coverage **91%** |
 | `python -m ruff check backend scripts` | **All checks passed** |
-| `python -m mypy backend` | **Success: no issues found in 132 source files** |
-| `python -m ruff format --check backend scripts` | **Not clean under the locked ruff 0.16.8:** 11 files would be reformatted (earlier phase closures recorded format-clean under older ruff versions — recorded here as a current condition, not hidden) |
-| `python -m ruff check .` (repo-wide) | 56 findings, **all inside the 8 research/validation notebooks** (E402/I001/E501 from intentional `sys.path` bootstrap cells) — a recorded, accepted condition; zero findings in `backend/` or `scripts/` |
+| `python -m mypy` (project configuration: `backend/`) | **Success: no issues found in 226 source files** |
+| `python -m ruff format --check backend scripts` | **Not clean under the locked ruff 0.16.8:** 69 files would be reformatted, 168 already formatted (check only; nothing was reformatted) |
+| `python -m ruff check .` (repo-wide) | Not re-run; on 2026-10-11 it reported 56 findings, all inside the research/validation notebooks |
+| Postman/Newman (`scripts/run_postman.ps1`) | 281/281 assertions on SQLite and on PostgreSQL 18.3 (machine-local logs; [docs/postman/README.md](docs/postman/README.md)) |
 | CI | **None configured** (`.github/` absent) — all results are local runs |
 
 Historical coverage numbers (labelled as recorded at their phase closures, not re-measured today):
 `risk_engine` 94%, `ml_engine` 99%, `simulation` 97–100%, `scenarios.py` 100%. Test-count history:
 23 (Phase 2) → 105 (Phase 3) → 223 (Phase 4) → 270 (Phase 5) → 388 (Phase 6) → 444 (Phase 7) →
-498 (Phase 8) → **544 today** (external-evaluation test suites added).
+498 (Phase 8) → 544 (external-evaluation suites, 2026-10-11) → **1,286** (2026-12-01: agents,
+domain API, M8 P1).
 
 ### 11.3 What is *not* claimed
 
@@ -1195,10 +1222,22 @@ counterfactual and narrative explanation layers (`/explanations` lists them as `
 
 ### 13.2 Database scaffolding
 
-SQLAlchemy 2.0 models for nine tables, Alembic migration `0001` (hand-written, guarded by a
-column-agreement test that asserts model ↔ migration equality in both directions), SQLite
-dev/test fallback, PostgreSQL + psycopg configured for compose. Verified on SQLite (upgrade →
-downgrade → re-upgrade); **no live PostgreSQL connection was exercised on this machine.**
+SQLAlchemy 2.0 models for **21 tables** (`agent_runs`, `agent_steps`, `aggregation_weights`,
+`analyses`, `audit_log`, `breach_policies`, `companies`, `explanations`, `financial_periods`,
+`financials`, `guardrail_events`, `llm_calls`, `macro_cache`, `market_cache`, `risk_assessments`,
+`risk_factors`, `scenarios`, `simulation_runs`, `source_fetch_log`, `stress_comparisons`, `users`)
+and the hand-written Alembic chain `0001` → `0005`; `backend/tests/integration/test_migrations.py`
+asserts model ↔ migration column agreement and upgrade → downgrade → re-upgrade, also over existing
+data. SQLite serves the test suite.
+
+- **PostgreSQL 18.3 — verified locally:** every migration and the API end to end were checked on a
+  throwaway cluster (127.0.0.1:55432). Results are recorded in
+  [docs/PROJECT_DEVELOPMENT_PROGRESS.md](docs/PROJECT_DEVELOPMENT_PROGRESS.md); the raw logs are
+  machine-local (git-ignored `.tmp/`).
+- **PostgreSQL 16 — unverified:** it is the version pinned by `docker-compose.yml`, but the compose
+  stack has never been booted on this machine.
+- Schema contract: [docs/01_architecture/database.md](docs/01_architecture/database.md); deviations
+  are recorded in the progress document.
 
 ### 13.3 Frontend
 
@@ -1220,14 +1259,17 @@ TypeScript, locked decision D3 / spec §32) is a Phase 11 plan.
 
 ## 14. Limitations and Open Questions
 
-1. **LangGraph orchestration is unimplemented.** The Phase 9 architecture is a frozen documentation
-   contract; no agent graph, tool executor or prompt file exists in code.
-2. **Frozen agent contracts are not running agents.** `RiskState`, the topology and the permission
-   matrix describe intent; nothing executes them.
-3. **FastAPI is a foundation, not a domain API.** Only `/api/v1/health` is served; every business
-   endpoint is Phase 10.
-4. **No frontend and no verified deployment.** Docker assets are written but unbooted here; there is
-   no CI and no live PostgreSQL verification.
+1. **Agent capabilities are incomplete.** The LangGraph workflow runs, but the tool registry is not
+   wired into the specialists, run budgets/timeouts, guardrails 11 and 13 and provider retries are
+   not implemented, and mitigation and report text are deterministic templates.
+2. **Agent findings are not tool-verified.** Without wired tools, specialist `drivers[]` stay empty
+   and their narratives are unverified LLM text (or `degraded` without an LLM); every number still
+   comes from the deterministic engines.
+3. **The domain API is partial against the frozen spec.** 21 of 26 api.md operations are
+   implemented; SSE events, `/metrics`, standalone simulations and EDGAR import are deferred.
+   Execution is single-worker and in-process (paused runs live in memory).
+4. **No frontend and no verified deployment.** Docker assets are written but unbooted here
+   (PostgreSQL 16 unverified; PostgreSQL 18.3 verified locally); there is no CI.
 5. **The Kaggle anomaly datasets have no genuine outcome labels.** No precision, recall, F1, ROC-AUC,
    PR-AUC, accuracy or confusion matrix can exist for them; Workstream A failed to recover labels by
    the design of the data (anonymized).
@@ -1248,8 +1290,9 @@ TypeScript, locked decision D3 / spec §32) is a Phase 11 plan.
 12. **The working-capital-release behavior limits the monotonicity claim** (D-6-3): a contraction can
     raise trough cash while EBITDA falls; the naive invariant is resolved-as-documented, not silently
     amended.
-13. **End-to-end integration and guardrail validation are future work** — engines exist but no
-    orchestrator, API or UI connects them; numeric verification exists only as a frozen algorithm.
+13. **End-to-end integration is backend-only.** After ingestion, one analysis request drives the full
+    analysis run with a persisted trace and guardrail events, but no UI connects to it and no acceptance matrix against
+    FR1–FR14/NFR1–NFR10 exists.
 14. **The ML engine does not currently beat its own baseline** on the pinned synthetic fixture
     (PR-AUC 0.5250 vs 0.8304, verdict `baseline_wins_or_tie`) and its metrics are in-sample on one
     synthetic company; scores are batch-dependent.
@@ -1257,10 +1300,9 @@ TypeScript, locked decision D3 / spec §32) is a Phase 11 plan.
     current-ratio breach rule `unevaluable` (B1); dimension deltas deferred (B2); market/macro metrics
     need caller-supplied caches; recorded interpretation items Q-M1/Q-M2/Q-C1 await explicit approval
     to change.
-16. **Formatting/lint drift:** `ruff format --check` flags 11 files under the locked ruff 0.16.8
-    (earlier closures were format-clean under older versions), and repo-wide `ruff check .` reports 56
-    accepted notebook-cell findings. Neither affects `backend/` correctness, but both are open hygiene
-    items.
+16. **Formatting/lint drift:** `ruff format --check` flags 69 files under the locked ruff 0.16.8
+    (2026-12-01), and repo-wide `ruff check .` last reported 56 accepted notebook-cell findings
+    (2026-10-11). Neither affects `backend/` correctness, but both are open hygiene items.
 17. **This is a B.Tech engineering/research decision-support project** — not professional financial
     advice, not a regulatory-certified risk system, not a live trading/treasury system, and not a
     replacement for professional risk teams.
@@ -1268,10 +1310,13 @@ TypeScript, locked decision D3 / spec §32) is a Phase 11 plan.
 ## 15. Future Roadmap
 
 The roadmap starts here, **after** all completed engineering and research. Numbering follows the
-master specification §36 (phases 0–14); no phase numbers are invented. Every item below is **planned**
-until its approval gate passes.
+master specification §36 (phases 0–14); no phase numbers are invented. Status lines record what has been implemented since this roadmap
+was written; everything else stays **planned** until its approval gate passes.
 
-### Milestone 1 — Phase 9 agent orchestration *(status: planned, next)*
+### Milestone 1 — Phase 9 agent orchestration *(status: implemented with documented gaps)*
+
+- **Status:** implemented in execution phase D (`56f3788`) and extended in M8 P1; remaining: tool
+  wiring, run budgets, guardrails 11 and 13, provider retries and a live-provider smoke test.
 
 - **Objective:** implement the frozen LangGraph workflow exactly as specified in
   [agents.md](docs/01_architecture/agents.md).
@@ -1288,7 +1333,9 @@ until its approval gate passes.
 
 ### Milestone 2 — Phase 10 domain API integration
 
-- **Status:** planned. **Objective:** expose verified engine capabilities over the frozen REST/SSE
+- **Status:** implemented in execution phase E (`ee613b4`) and M8 P1 (`029109f`, `e31c3a9`,
+  `9d77759`, `028b38b`): 21 of 26 api.md operations plus 14 documented extensions; SSE,
+  `/metrics`, simulations and EDGAR import deferred. **Objective:** expose verified engine capabilities over the frozen REST/SSE
   contract ([api.md](docs/01_architecture/api.md)) — that frozen spec, not invention, defines the
   endpoints; any endpoint beyond it requires change-control approval first.
 - **Dependencies:** Phase 9 for agent execution routes; Phase 2 foundation (done).
@@ -1310,7 +1357,9 @@ until its approval gate passes.
 
 ### Milestone 4 — End-to-end workflow integration
 
-- **Status:** cross-phase objective (realized across Phases 10–12; not a new phase number).
+- **Status:** cross-phase objective (realized across Phases 10–12; not a new phase number). The
+  backend part is done: after ingestion, one analysis request runs the analysis lifecycle with a
+  persisted trace; the UI and acceptance evidence remain.
 - **Objective:** connect ingestion → risk analysis → anomaly findings → scenario → Digital Twin →
   stress testing → report into one observable run, with LLM layers only where the frozen contracts
   place them.
@@ -1323,7 +1372,9 @@ until its approval gate passes.
 
 ### Milestone 5 — Observability and auditability (Phase 12)
 
-- **Status:** planned. **Objective:** structured execution tracing, tool-invocation records, model and
+- **Status:** partially implemented — auth, persisted agent steps, LLM calls, guardrail events,
+  the audit log and version stamps exist (Phase E, M8 P1 step 6); `/metrics` and CI do not.
+  **Objective:** structured execution tracing, tool-invocation records, model and
   contract versions, provenance trails, failure diagnostics and audit views; plus auth, hardening and
   CI (currently absent).
 - **Dependencies:** Phase 10 persistence; Phase 9 traces to record.
@@ -1395,6 +1446,21 @@ until its approval gate passes.
 | [docs/external-evaluation/digital-twin-stress-validation-report.md](docs/external-evaluation/digital-twin-stress-validation-report.md) | Workstream F: independent twin/stress audit (G1–G4, D-6-3) |
 | [docs/assets/external-evaluation/README.md](docs/assets/external-evaluation/README.md) | Figure index for all 19 committed charts + generation commands |
 | [docs/development/project-artifact-protocol.md](docs/development/project-artifact-protocol.md) | Artifact rules: regenerate don't hand-edit, raw read-only, no fabricated results, verify-before-claiming |
+
+### Status, audits and guides
+
+| Document | Contents |
+|---|---|
+| [docs/PROJECT_DEVELOPMENT_PROGRESS.md](docs/PROJECT_DEVELOPMENT_PROGRESS.md) | Resumable status log: execution phases A–E, M8 P1 steps, deviation register, open decisions |
+| [docs/audits/M8_P1_FINAL_AUDIT.md](docs/audits/M8_P1_FINAL_AUDIT.md) | Final M8 P1 audit: M1–M8, eight-phase roadmap, A–H plan, API coverage, evidence |
+| [docs/audits/POST_PHASE_E_M1-M8_REASSESSMENT.md](docs/audits/POST_PHASE_E_M1-M8_REASSESSMENT.md) | Post-Phase E reassessment (dated record) |
+| [docs/audits/M1-M8_PHASE_E_AUDIT.md](docs/audits/M1-M8_PHASE_E_AUDIT.md) | Phase E audit (dated record) |
+| [docs/SECURITY_AND_DATABASE_NOTES.md](docs/SECURITY_AND_DATABASE_NOTES.md) | Security and database notes (Phase B) |
+| [docs/ml-engine/model-comparison.md](docs/ml-engine/model-comparison.md) | Supervised model comparison; HGB kept research-only |
+| [docs/ml-engine/hgb-inference.md](docs/ml-engine/hgb-inference.md) | HGB offline inference (research/benchmark only) |
+| [docs/ml-engine/feature-compatibility.md](docs/ml-engine/feature-compatibility.md) | UCI versus application feature spaces |
+| [docs/postman/README.md](docs/postman/README.md) | Postman collection, isolated Newman runner, TEST-ONLY fake LLM |
+| [docs/evidence/phases-a-c/README.md](docs/evidence/phases-a-c/README.md) | Reproducible evidence for phases A–C |
 
 ### Notebooks (validation evidence)
 

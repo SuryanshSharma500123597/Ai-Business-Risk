@@ -4,7 +4,7 @@ Resumable status log. Every number below was measured in this working tree unles
 Raw outputs: `.tmp/` (local scratch, git-ignored since the Phase A-C checkpoint); the reproducible subset is copied, with personal paths redacted, to `docs/evidence/phases-a-c/`.
 
 ## Current phase
-Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 in progress: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) committed and pushed (`029109f`); step 6 (migration 0005 and run instrumentation) committed and pushed (`e31c3a9`); step 7 (explanations) committed and pushed (`9d77759`); step 8 (Postman and HTTP integration tests) implemented and verified, not committed; step 9 (docs) not started. Phases F-H not started.
+Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 (the approved D2 scope) complete: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) committed and pushed (`029109f`); step 6 (migration 0005 and run instrumentation) committed and pushed (`e31c3a9`); step 7 (explanations) committed and pushed (`9d77759`); step 8 (Postman and HTTP integration tests) committed and pushed (`028b38b`); step 9 (documentation and final audit) done, not committed - see `docs/audits/M8_P1_FINAL_AUDIT.md`. M8 as a whole stays partially complete (21 of 26 api.md operations; SSE, `/metrics`, simulations and EDGAR import deferred). Phases F-H not started.
 
 ## Baseline (before any change)
 - Tests: 756 collected, 745 passed, 11 failed, 0 skipped. Coverage 87% (7792 statements, 1021 missed).
@@ -360,10 +360,10 @@ Everything was inspected before building: the API had 9 routes (health, auth, co
 **Deferred (agreed scope):**
 - SSE `/events`;
 - `/metrics` (needs the `prometheus_client` dependency);
-- `POST /analyses/{id}/scenarios`, `/scenarios/{id}/simulate`, `/stress-tests`, `/simulations`;
+- `POST /analyses/{id}/scenarios`, `/scenarios/{id}/simulate`, `/stress-tests`, `/simulations`; **later:** `POST /analyses/{id}/scenarios` implemented in M8 P1 step 4 and `/stress-tests` in step 5; `/scenarios/{id}/simulate` and `/simulations` remain deferred;
 - `/explanations` (SHAP layers) - **implemented in M8 P1 step 7** (deterministic and SHAP layers);
 - `edgar-import`;
-- the normalized result tables (`risk_assessments`, `risk_factors`, `mitigations`, `simulation_runs`, `stress_comparisons`) - derivable later from `agent_runs.final_state`.
+- the normalized result tables (`risk_assessments`, `risk_factors`, `mitigations`, `simulation_runs`, `stress_comparisons`) - derivable later from `agent_runs.final_state`. **Later:** `risk_assessments`/`risk_factors` were added in the P0 follow-up (migration 0003) and `simulation_runs`/`stress_comparisons` in M8 P1 step 2 (migration 0004); `mitigations` remains deferred.
 
 The supervised HGB model gets no endpoint: it is research-only and not validated on application data (Phase C).
 
@@ -776,7 +776,7 @@ used as is.
   - full suite **1270 passed, 0 failed; coverage 91%** (10376 statements, 899 missed); the
     three new modules 100%; Ruff and Mypy clean (223 files).
 
-### Step 8 - Postman and HTTP integration tests (implemented, not committed)
+### Step 8 - Postman and HTTP integration tests (committed, `028b38b`)
 Files (11; no API, business-logic, schema or migration change):
 - modified: `docs/postman/AI_Business_Risk_M8.postman_collection.json` and
   `docs/postman/AI_Business_Risk_M8.postman_environment.json` (rewritten; they held 2 untested
@@ -862,6 +862,39 @@ Files (11; no API, business-logic, schema or migration change):
     git-ignored, each run's JWT secret was random and never saved, and the databases were
     scratch databases; they were left untouched.
 
+### Step 9 - documentation and final audit (done, not committed)
+Files: `README.md` (targeted corrections), this document, and the new
+`docs/audits/M8_P1_FINAL_AUDIT.md`. No code, test, schema, migration, frozen-specification,
+phase-report, earlier-audit or development-log change.
+- **Final audit** (`docs/audits/M8_P1_FINAL_AUDIT.md`): M8 P1 steps 1-9 with evidence; M1-M8
+  status; the eight-phase roadmap; the A-H plan (kept as three separate structures); API
+  coverage; test and database evidence; deployment and CI limits; deferred work and open
+  decisions. Evidence is labelled [code], [run], [log] (machine-local `.tmp/`, not
+  version-controlled) or [record].
+- **Measured during this step (2026-12-01):**
+  - api.md coverage, computed from the frozen document and the registered OpenAPI operations:
+    **21 of 26** api.md operations implemented, **14** extensions, **35** registered. Not
+    implemented: SSE `/analyses/{id}/events`, `/metrics`, `/scenarios/{id}/simulate`,
+    `/simulations/{id}`, `/companies/{id}/edgar-import`. (The read-only Step 9 inspection had
+    estimated 21/25 by omitting `GET /metrics`, which is outside `/api/v1`.)
+  - full suite **1286 passed, 0 failed; coverage 91%** (re-run during this step); `ruff check
+    backend scripts` clean; Mypy clean (226 files);
+  - `ruff format --check backend scripts` (ruff 0.16.8, check only): **not clean, 69 files would
+    be reformatted** (168 already formatted). Nothing was reformatted; README section 11.2 had
+    recorded 11 files on 2026-10-11;
+  - database: 21 ORM tables (plus `alembic_version`), migration chain `0001` -> `0005`;
+    PostgreSQL 18.3 verified locally on the throwaway cluster (machine-local logs); the compose
+    file's PostgreSQL 16 is unverified (no Docker on this machine); no CI (`.github/` absent);
+  - XGBoost is not installed; HGB is used only by the offline pipeline
+    (`backend/external_data/hgb_uci_pipeline.py`); `backend/agents/tools/` is not imported by any
+    production module; no run-budget enforcement, guardrail 11 or provider retry exists.
+- **README corrections:** badges; sections 1.4-1.8 and the section 2 table (orchestration, domain
+  API, ML integration, database and end-to-end rows); section 3.3 heading; the Phase 9 entry in
+  section 4; the model-status table in section 5; sections 10.1-10.2; section 11.2 test figures;
+  section 13.2; limitations in section 14; milestones in section 15; the index in section 16.
+  Spec phase numbers (0-14) are kept and cross-referenced to execution phases D/E and M8 P1, not
+  renamed.
+
 ## Blockers needing your decision
 1. ~~**Rank-stability score is vacuous**~~ - **decided (D1, Option A extended) and implemented** in M8 P1 step 1.
 2. **Other agent-reported engine issues (not verified, not changed):** silent imputations without a MISSING status (quick-ratio inventory -> 0, DSCR interest/short-term debt -> 0, missing operating cash flow scored "not constrained", empty commodity exposure -> 0), and the graph aggregator passing no market inputs so market/equity/rate metrics are never scored. Fixing them changes scores and goldens (another registry bump).
@@ -910,6 +943,19 @@ Git state when prepared: branch `main`, 3 commits ahead of `origin/main`, 0 behi
 - **Proposed staging, explicit paths only:** 49 modified tracked files and 86 new files (optionally `cv.log` with `-f`). 8 untracked files are held back. Nothing is staged until approved.
 
 ## Next recommended actions
-1. Review the checkpoint diff and staging list, then approve `git add` / `git commit` / `git push` separately.
-2. Phase D (agents): fix the numeric-verifier tokenizer (identifier digits read as claims), escalate failed verification to `needs_review` (`MAX_REGEN_ATTEMPTS` unused), fix the interrupt payload and the runner's interrupt handling, and correct the graph comments. Then turn the 3 strict xfails into passing tests.
-3. Answer the pending decisions above (rank stability, unverified engine imputations and market inputs, concentration spec, `include_ml` default, XGBoost, labelled dataset, migration 0002 design, deleting `.tmp/pg_throwaway_data`).
+(Updated in M8 P1 step 9; the earlier Phase A-C list is superseded: its checkpoint was committed in
+`83164e7`, the Phase D agent fixes in `56f3788`, and the rank-stability decision was made as D1.)
+1. Review and approve the Step 9 documentation changes for commit (`README.md`, this document,
+   `docs/audits/M8_P1_FINAL_AUDIT.md`).
+2. Answer the open decisions in "Blockers needing your decision" (engine imputations and market
+   inputs, Concentration specification, `include_ml` default, XGBoost, labelled dataset, migration
+   0002 design, deleting `.tmp/pg_throwaway_data`) and decide D3 (wiring tools into the
+   specialists).
+3. Remaining M8 scope, each needing its own approval: SSE `/analyses/{id}/events` (FR10, Must),
+   `/metrics` (new `prometheus_client` dependency), standalone simulations, EDGAR import.
+4. Agent capabilities (M2-M4): implement and wire the tools, run budgets and timeouts, guardrails
+   11 and 13, provider retry and backoff.
+5. Execution phases F (frontend), G (testing and integration, including CI and an acceptance
+   matrix) and H (documentation and deployment), per the A-H plan.
+6. Hygiene: `ruff format` drift (69 files; a format-only change, best done as its own commit) and
+   multi-worker safety before any multi-worker deployment.
