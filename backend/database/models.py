@@ -23,6 +23,7 @@ from sqlalchemy import (
     Index,
     Integer,
     MetaData,
+    Numeric,
     Text,
     UniqueConstraint,
     Uuid,
@@ -501,4 +502,95 @@ class StressComparison(Base):
     created_by: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
+    created_at: Mapped[datetime] = created_at_column()
+
+
+# --- M8 P1 step 6 (migration 0005): run instrumentation, explanations ---------------------
+
+
+class AgentStep(Base):
+    """One node execution of a run (database.md §4), append-only.
+
+    ``(agent_run_id, seq)`` is unique (database.md asks only for an index): a step is
+    written once, and a resumed run continues the same sequence. Summaries hold names
+    and counts only, never state values, prompts or model output.
+    """
+
+    __tablename__ = "agent_steps"
+    __table_args__ = (
+        CheckConstraint("status IN ('ok', 'error', 'interrupted')", name="status"),
+        Index("ix_agent_steps_agent_run_id_seq", "agent_run_id", "seq", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    agent_run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    node: Mapped[str] = mapped_column(Text, nullable=False)
+    agent: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    input_summary: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
+    output_summary: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
+    tool_calls: Mapped[list[Any] | None] = mapped_column(JSONType)
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    error: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class LLMCall(Base):
+    """One provider request of a run (database.md §4), append-only.
+
+    Prompts and responses are stored only as SHA-256 hashes. Token counts are NULL
+    when the provider reported none (never estimated). Extensions: ``status``
+    (``ok``/``error``) and ``error_type`` (exception class name only).
+    ``cost_estimate`` stays NULL: no pricing source is configured.
+    """
+
+    __tablename__ = "llm_calls"
+    __table_args__ = (
+        CheckConstraint("status IN ('ok', 'error')", name="status"),
+        Index("ix_llm_calls_agent_run_id_seq", "agent_run_id", "seq", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    agent_run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    provider: Mapped[str | None] = mapped_column(Text)
+    model: Mapped[str | None] = mapped_column(Text)
+    purpose: Mapped[str | None] = mapped_column(Text)
+    prompt_sha: Mapped[str] = mapped_column(Text, nullable=False)
+    response_sha: Mapped[str | None] = mapped_column(Text)
+    tokens_in: Mapped[int | None] = mapped_column(Integer)
+    tokens_out: Mapped[int | None] = mapped_column(Integer)
+    latency_ms: Mapped[int | None] = mapped_column(Integer)
+    cost_estimate: Mapped[float | None] = mapped_column(Numeric(10, 6, asdecimal=False))
+    status: Mapped[str] = mapped_column(Text, nullable=False)
+    error_type: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class Explanation(Base):
+    """One explanation layer of an analysis (database.md §3).
+
+    Persistence foundation only: the explanations API arrives in M8 P1 step 7.
+    """
+
+    __tablename__ = "explanations"
+    __table_args__ = (
+        CheckConstraint(
+            "layer IN ('deterministic', 'shap', 'counterfactual', 'narrative')", name="layer"
+        ),
+        Index("ix_explanations_analysis_id_layer", "analysis_id", "layer"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    analysis_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False
+    )
+    layer: Mapped[str] = mapped_column(Text, nullable=False)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    caveats: Mapped[list[str]] = mapped_column(JSONType, nullable=False)
     created_at: Mapped[datetime] = created_at_column()

@@ -300,3 +300,138 @@ def test_every_foreign_key_of_the_new_tables_is_indexed(tmp_path: Path) -> None:
     finally:
         engine.dispose()
     assert found == expected_ondelete
+
+
+# --- 0005: agent_steps, llm_calls, explanations ---------------------------------------------
+
+_0005_TABLES = ("agent_steps", "llm_calls", "explanations")
+_EXISTING = (
+    "users",
+    "companies",
+    "analyses",
+    "agent_runs",
+    "guardrail_events",
+    "risk_assessments",
+    "risk_factors",
+    "scenarios",
+)
+
+
+def _counts(db_url: str) -> dict[str, object]:
+    return {table: _scalar(db_url, f"SELECT COUNT(*) FROM {table}") for table in _EXISTING}
+
+
+def _insert_0005_rows(db_url: str, ids: dict[str, str]) -> None:
+    statements = [
+        "INSERT INTO agent_steps (agent_run_id, seq, node, status, tool_calls) VALUES "
+        f"('{ids['run']}', 0, 'validate_data', 'ok', '[]')",
+        "INSERT INTO llm_calls (agent_run_id, seq, prompt_sha, status) VALUES "
+        f"('{ids['run']}', 0, '{'a' * 64}', 'ok')",
+        "INSERT INTO explanations (id, analysis_id, layer, payload, caveats) VALUES "
+        f"('{uuid.uuid4().hex}', '{ids['analysis']}', 'deterministic', '{{}}', '[]')",
+    ]
+    engine = create_engine(db_url)
+    try:
+        with engine.begin() as conn:
+            for statement in statements:
+                conn.exec_driver_sql(statement)
+    finally:
+        engine.dispose()
+
+
+def test_0005_adds_three_empty_tables_and_keeps_existing_data(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm0005.db'}"
+    cfg = _alembic_config(db_url)
+    command.upgrade(cfg, "0003")
+    ids = _populate_at_0003(db_url)
+    command.upgrade(cfg, "0004")
+    before = _counts(db_url)
+    command.upgrade(cfg, "head")
+    assert _counts(db_url) == before
+    for table in _0005_TABLES:
+        assert _scalar(db_url, f"SELECT COUNT(*) FROM {table}") == 0
+    _insert_0005_rows(db_url, ids)  # created_at comes from the server default
+    for table in _0005_TABLES:
+        assert _scalar(db_url, f"SELECT COUNT(*) FROM {table} WHERE created_at IS NULL") == 0
+
+    command.downgrade(cfg, "0004")
+    engine = create_engine(db_url)
+    try:
+        assert not set(_0005_TABLES) & set(inspect(engine).get_table_names())
+    finally:
+        engine.dispose()
+    assert _counts(db_url) == before  # the downgrade drops only the new tables
+    command.upgrade(cfg, "head")  # re-upgrade over the same data
+    assert _counts(db_url) == before
+
+
+def test_0005_constraints_reject_bad_rows(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm0005_ck.db'}"
+    cfg = _alembic_config(db_url)
+    command.upgrade(cfg, "0003")
+    ids = _populate_at_0003(db_url)
+    command.upgrade(cfg, "head")
+    _insert_0005_rows(db_url, ids)
+    rejected = [
+        # (agent_run_id, seq) is unique: a step or call is written once
+        "INSERT INTO agent_steps (agent_run_id, seq, node, status) VALUES "
+        f"('{ids['run']}', 0, 'again', 'ok')",
+        "INSERT INTO llm_calls (agent_run_id, seq, prompt_sha, status) VALUES "
+        f"('{ids['run']}', 0, 'b', 'ok')",
+        "INSERT INTO agent_steps (agent_run_id, seq, node, status) VALUES "
+        f"('{ids['run']}', 1, 'n', 'skipped')",
+        "INSERT INTO llm_calls (agent_run_id, seq, prompt_sha, status) VALUES "
+        f"('{ids['run']}', 1, 'b', 'timeout')",
+        "INSERT INTO llm_calls (agent_run_id, seq, status) VALUES "
+        f"('{ids['run']}', 2, 'ok')",  # prompt_sha is required
+        "INSERT INTO explanations (id, analysis_id, layer, payload, caveats) VALUES "
+        f"('{uuid.uuid4().hex}', '{ids['analysis']}', 'vibes', '{{}}', '[]')",
+    ]
+    engine = create_engine(db_url)
+    try:
+        for statement in rejected:
+            with engine.begin() as conn:
+                try:
+                    conn.exec_driver_sql(statement)
+                except sa.exc.IntegrityError:
+                    continue
+                raise AssertionError(f"not rejected: {statement}")  # pragma: no cover
+        with engine.begin() as conn:  # the run's next step is accepted
+            conn.exec_driver_sql(
+                "INSERT INTO agent_steps (agent_run_id, seq, node, status) VALUES "
+                f"('{ids['run']}', 1, 'supervisor', 'interrupted')"
+            )
+    finally:
+        engine.dispose()
+
+
+def test_0005_foreign_keys_are_indexed_and_cascade(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm0005_fk.db'}"
+    command.upgrade(_alembic_config(db_url), "head")
+    engine = create_engine(db_url)
+    try:
+        inspector = inspect(engine)
+        found = {}
+        for table in _0005_TABLES:
+            leading = {ix["column_names"][0] for ix in inspector.get_indexes(table)}
+            for fk in inspector.get_foreign_keys(table):
+                column = fk["constrained_columns"][0]
+                assert column in leading, f"{table}.{column} has no index"
+                found[(table, column, fk["referred_table"])] = (fk["options"] or {}).get(
+                    "ondelete"
+                )
+        unique = {
+            table: [ix["column_names"] for ix in inspector.get_indexes(table) if ix["unique"]]
+            for table in ("agent_steps", "llm_calls")
+        }
+    finally:
+        engine.dispose()
+    assert found == {
+        ("agent_steps", "agent_run_id", "agent_runs"): "CASCADE",
+        ("llm_calls", "agent_run_id", "agent_runs"): "CASCADE",
+        ("explanations", "analysis_id", "analyses"): "CASCADE",
+    }
+    assert unique == {
+        "agent_steps": [["agent_run_id", "seq"]],
+        "llm_calls": [["agent_run_id", "seq"]],
+    }

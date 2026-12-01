@@ -7,7 +7,7 @@
 - GET  /api/v1/analyses/{id}/anomalies              Isolation Forest findings (include_ml)
 - GET  /api/v1/analyses/{id}/mitigations            library-grounded mitigation candidates
 - GET  /api/v1/analyses/{id}/report                 report + numeric verification + stress summary
-- GET  /api/v1/analyses/{id}/trace                  node steps and guardrail events
+- GET  /api/v1/analyses/{id}/trace                  agent steps, LLM calls, usage, guardrail events
 - POST /api/v1/analyses/{id}/cancel                 while pending or awaiting confirmation
 - POST /api/v1/analyses/{id}/scenarios              add a scenario to a finished analysis
 - GET  /api/v1/scenarios/presets                    the frozen preset library
@@ -24,7 +24,6 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from backend.agents.state import RiskState
@@ -55,11 +54,11 @@ from backend.app.schemas.analyses import (
     TraceOut,
     WeightSensitivity,
 )
-from backend.app.services.analyses import AnalysisRunner, AnalysisService
+from backend.app.services.analyses import AnalysisRunner, AnalysisService, build_trace
 from backend.app.services.companies import CompanyService
 from backend.app.timestamps import iso_utc_or_none
 from backend.core.errors import AppError, ErrorCode
-from backend.database.models import Analysis, GuardrailEventRow, User
+from backend.database.models import Analysis, User
 from backend.database.session import get_db
 from backend.risk_engine.contracts import get_severity_label
 from backend.risk_engine.sensitivity import top_driver_group
@@ -367,43 +366,11 @@ def get_trace(
     current_user: User = Depends(get_current_user),
     service: AnalysisService = Depends(get_analysis_service),
 ) -> TraceOut:
-    analysis = service.owned_analysis(analysis_id, current_user.id)
+    analysis = service.owned_analysis(analysis_id, current_user.id)  # 404 unless owned
     run = service.latest_run(analysis)
     if run is None:
         raise AppError(ErrorCode.RUN_STATE_INVALID, "the run has not started yet")
-    rows = service.session.scalars(
-        select(GuardrailEventRow)
-        .where(GuardrailEventRow.agent_run_id == run.id)
-        .order_by(GuardrailEventRow.seq)
-    ).all()
-    events = [
-        {
-            "seq": e.seq,
-            "rule": e.rule,
-            "severity": e.severity,
-            "action": e.action,
-            "detail": e.detail,
-        }
-        for e in rows
-    ]
-    prefix = "node '"
-    steps = [
-        {"seq": e["seq"], "node": str(e["detail"])[len(prefix):].split("'", 1)[0], "status": "ok"}
-        for e in events
-        if e["rule"] == "node_execution" and str(e["detail"]).startswith(prefix)
-    ]
-    return TraceOut(
-        run={
-            "id": str(run.id),
-            "graph_version": run.graph_version,
-            "status": run.status,
-            "started_at": _iso(run.started_at),
-            "ended_at": _iso(run.ended_at),
-        },
-        steps=steps,
-        llm_calls=[],
-        guardrail_events=events,
-    )
+    return TraceOut.model_validate(build_trace(service.session, run))
 
 
 @analysis_router.post("/{analysis_id}/cancel", response_model=AnalysisStatus)

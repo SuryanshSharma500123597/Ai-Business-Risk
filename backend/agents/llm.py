@@ -18,7 +18,7 @@ credentials, so callers degrade to a deterministic path instead of failing.
 
 from __future__ import annotations
 
-from typing import Any, Protocol
+from typing import Any, NamedTuple, Protocol
 
 import httpx
 
@@ -40,19 +40,68 @@ class ChatModel(Protocol):
     def complete(self, *, system: str, user: str) -> str: ...
 
 
+class ChatCompletion(NamedTuple):
+    """A completion plus the token usage the provider reported (M8 P1 step 6).
+
+    ``tokens_in``/``tokens_out`` are ``None`` when the provider reported no usable
+    count; they are never estimated.
+    """
+
+    text: str
+    tokens_in: int | None
+    tokens_out: int | None
+
+
+#: Largest value of a PostgreSQL ``INTEGER`` (``llm_calls.tokens_in``/``tokens_out``).
+MAX_TOKEN_COUNT = 2_147_483_647
+
+
+def usage_count(value: Any) -> int | None:
+    """A reported token count, or ``None`` unless it is an integer in ``[0, MAX_TOKEN_COUNT]``.
+
+    Out-of-range values are rejected, never clamped: a count the column cannot hold
+    would otherwise fail the run's save.
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        return None
+    if value < 0 or value > MAX_TOKEN_COUNT:
+        return None
+    return value
+
+
+def model_label(model: Any) -> str:
+    """The class name of the underlying chat model (instrumentation wrappers unwrapped)."""
+    return type(getattr(model, "wrapped_model", model)).__name__
+
+
 class OpenAICompatChatModel:
     """OpenAI-compatible chat client over ``httpx`` (no provider SDK)."""
 
-    def __init__(self, *, base_url: str, api_key: str, model: str, timeout: float = 30.0) -> None:
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        api_key: str,
+        model: str,
+        timeout: float = 30.0,
+        provider: str | None = None,
+    ) -> None:
         self._base_url = base_url.rstrip("/")
         self._api_key = api_key
         self._model = model
         self._timeout = timeout
+        #: Recorded with each LLM call (never the key or the endpoint).
+        self.provider = provider
+        self.model_name = model
 
     def _endpoint(self) -> str:
         return f"{self._base_url}/chat/completions"
 
     def complete(self, *, system: str, user: str) -> str:
+        return self.complete_with_usage(system=system, user=user).text
+
+    def complete_with_usage(self, *, system: str, user: str) -> ChatCompletion:
+        """Complete and return the provider's ``usage`` token counts when present."""
         headers = {"Authorization": f"Bearer {self._api_key}"}
         payload: dict[str, Any] = {
             "model": self._model,
@@ -74,9 +123,17 @@ class OpenAICompatChatModel:
             )
         try:
             body = response.json()
-            return str(body["choices"][0]["message"]["content"])
+            text = str(body["choices"][0]["message"]["content"])
         except (ValueError, KeyError, IndexError, TypeError) as exc:
             raise ProviderUnavailable(f"malformed provider response: {exc}") from exc
+        usage = body.get("usage") if isinstance(body, dict) else None
+        if not isinstance(usage, dict):
+            return ChatCompletion(text, None, None)
+        return ChatCompletion(
+            text,
+            usage_count(usage.get("prompt_tokens")),
+            usage_count(usage.get("completion_tokens")),
+        )
 
 
 def get_chat_model(settings: Settings | None = None) -> ChatModel | None:
@@ -94,18 +151,21 @@ def get_chat_model(settings: Settings | None = None) -> ChatModel | None:
             base_url=resolved.glm_base_url,
             api_key=resolved.glm_api_key,
             model=resolved.glm_model,
+            provider="glm",
         )
     if provider == "openai":
         return OpenAICompatChatModel(
             base_url="https://api.openai.com/v1",
             api_key=resolved.openai_api_key,
             model="gpt-4o-mini",
+            provider="openai",
         )
     if provider == "ollama":
         return OpenAICompatChatModel(
             base_url=resolved.ollama_base_url,
             api_key="ollama",
             model="llama3.1",
+            provider="ollama",
         )
     # gemini / anthropic have no OpenAI-compatible endpoint here; treat as
     # unavailable rather than importing a provider SDK (out of M2 scope).

@@ -47,6 +47,7 @@ from backend.agents.nodes.scenario import (
     route_after_bounds,
 )
 from backend.agents.nodes.stress_engine import make_stress_engine_node
+from backend.observability.run_trace import RunRecorder, instrument_node
 from backend.risk_engine.engine import QuantitativeRiskEngine
 
 #: Identifies the orchestration topology recorded with each persisted run
@@ -90,6 +91,7 @@ def build_orchestration_graph(
     *,
     custom_weights: dict[str, float] | None = None,
     weights_version: str | None = None,
+    recorder: RunRecorder | None = None,
 ) -> Any:
     """Compile the M2 orchestration graph + the M4-C2 scenario segment.
 
@@ -128,29 +130,50 @@ def build_orchestration_graph(
     ``thread_id = run_id``. ``custom_weights``/``weights_version`` select the
     composite weights (default: registry defaults). Typed as ``Any`` for the
     same langgraph generic-arity reason as M1b.
+
+    ``recorder`` (M8 P1 step 6): when given, every node is wrapped by
+    ``instrument_node`` so each execution is recorded as one step of that run
+    (the run's chat model must be instrumented with the same recorder). Without
+    it the graph is exactly as before.
     """
     resolved_engine = engine or QuantitativeRiskEngine()
     builder = StateGraph(GraphState)
+
+    def traced(name: str, fn: Any) -> Any:
+        return fn if recorder is None else instrument_node(name, fn, recorder)
+
     builder.add_node(
         "validate_data",
-        guarded_node("validate_data", FIELD_OWNERS, make_validate_data_node(dataset_factory)),
+        traced(
+            "validate_data",
+            guarded_node(
+                "validate_data", FIELD_OWNERS, make_validate_data_node(dataset_factory)
+            ),
+        ),
     )
     builder.add_node(
-        "supervisor", guarded_node("supervisor", FIELD_OWNERS, make_supervisor_node(model))
+        "supervisor",
+        traced(
+            "supervisor", guarded_node("supervisor", FIELD_OWNERS, make_supervisor_node(model))
+        ),
     )
     for agent in SPECIALIST_AGENTS:
         builder.add_node(
-            agent, guarded_node(agent, FIELD_OWNERS, make_specialist_node(agent, model))
+            agent,
+            traced(agent, guarded_node(agent, FIELD_OWNERS, make_specialist_node(agent, model))),
         )
     # ml_anomaly is a raw self-auditing node (like supervisor_gate and the scenario/M5 nodes):
     # guarded_node would strip its degrade/partial domain events. It writes only ``ml``.
-    builder.add_node("ml_anomaly", make_ml_anomaly_node())
+    builder.add_node("ml_anomaly", traced("ml_anomaly", make_ml_anomaly_node()))
     builder.add_node(
         "aggregator",
-        guarded_node(
+        traced(
             "aggregator",
-            FIELD_OWNERS,
-            make_aggregator_node(resolved_engine, custom_weights, weights_version),
+            guarded_node(
+                "aggregator",
+                FIELD_OWNERS,
+                make_aggregator_node(resolved_engine, custom_weights, weights_version),
+            ),
         ),
     )
     # supervisor_gate is a raw routing node: it returns a Command (atomic bounded
@@ -160,7 +183,7 @@ def build_orchestration_graph(
     # (``get_graph()``) only; routing itself is decided by the returned Command.
     builder.add_node(
         "supervisor_gate",
-        supervisor_gate,
+        traced("supervisor_gate", supervisor_gate),
         destinations=("supervisor", "scenario_translator", "finalize"),
     )
     # M4-C2 scenario nodes are raw control nodes for the same reason as
@@ -169,18 +192,30 @@ def build_orchestration_graph(
     # ordinary state writes stay inside the frozen FIELD_OWNERS contract by
     # construction (translator owns 'scenario'; the bounds node writes only
     # guardrail_events).
-    builder.add_node("scenario_translator", make_scenario_translator_node(model))
-    builder.add_node("guardrail_scenario_bounds", guardrail_scenario_bounds)
+    builder.add_node(
+        "scenario_translator",
+        traced("scenario_translator", make_scenario_translator_node(model)),
+    )
+    builder.add_node(
+        "guardrail_scenario_bounds",
+        traced("guardrail_scenario_bounds", guardrail_scenario_bounds),
+    )
     # M5 nodes are raw control nodes (self-auditing; same convention as
     # supervisor_gate and the scenario nodes): they emit domain audit records
     # through the trusted system path, which guarded_node would strip. Their
     # ordinary state writes stay inside the frozen FIELD_OWNERS contract by
     # construction.
-    builder.add_node("stress_engine", make_stress_engine_node(dataset_factory))
-    builder.add_node("mitigation", make_mitigation_node())
-    builder.add_node("report", make_report_node())
-    builder.add_node("numeric_verifier", make_numeric_verifier_node())
-    builder.add_node("finalize", guarded_node("finalize", FIELD_OWNERS, _finalize_impl))
+    builder.add_node(
+        "stress_engine", traced("stress_engine", make_stress_engine_node(dataset_factory))
+    )
+    builder.add_node("mitigation", traced("mitigation", make_mitigation_node()))
+    builder.add_node("report", traced("report", make_report_node()))
+    builder.add_node(
+        "numeric_verifier", traced("numeric_verifier", make_numeric_verifier_node())
+    )
+    builder.add_node(
+        "finalize", traced("finalize", guarded_node("finalize", FIELD_OWNERS, _finalize_impl))
+    )
     builder.add_edge(START, "validate_data")
     builder.add_edge("validate_data", "supervisor")
     builder.add_edge("supervisor", "financial")

@@ -58,7 +58,7 @@ from pydantic import ValidationError
 
 from backend.agents import prompts
 from backend.agents.graph_state import GraphState
-from backend.agents.llm import ChatModel, ProviderUnavailable
+from backend.agents.llm import ChatModel, ProviderUnavailable, model_label
 from backend.agents.state import (
     GuardrailEvent,
     RunConfig,
@@ -239,7 +239,7 @@ def _run_text(
     source_text = request.text or ""
     system = prompts.scenario_translator_system()
     user = prompts.scenario_translator_user(text=source_text)
-    model_id = type(model).__name__
+    model_id = model_label(model)  # the provider model's class, never the instrumentation
     attempts = 0
     while True:
         attempts += 1

@@ -16,7 +16,7 @@ and each specialist tag is its agent name. Responses are scripted per tag:
 
 from __future__ import annotations
 
-from backend.agents.llm import ChatModel, ProviderUnavailable
+from backend.agents.llm import ChatCompletion, ChatModel, ProviderUnavailable
 
 _TAG_PREFIX = "you are the "
 
@@ -88,4 +88,37 @@ def _default_response(tag: str) -> str:
     )
 
 
-__all__ = ["ChatModel", "FakeChatModel", "ProviderUnavailable", "tag_from_system"]
+class UsageFakeChatModel(FakeChatModel):
+    """``FakeChatModel`` that also reports token usage (M8 P1 step 6).
+
+    ``usage`` is ``(tokens_in, tokens_out)`` returned for every call; any value is
+    passed through unchanged, so tests can feed invalid counts to the adapter.
+    """
+
+    def __init__(
+        self,
+        responses: dict[str, object] | None = None,
+        *,
+        fail_for: set[str] | None = None,
+        usage: tuple[object, object] = (11, 7),
+        provider: str = "fake-provider",
+        model_name: str = "fake-model-1",
+    ) -> None:
+        super().__init__(responses, fail_for=fail_for)
+        self.usage = usage
+        self.provider = provider
+        self.model_name = model_name
+
+    def complete_with_usage(self, *, system: str, user: str) -> ChatCompletion:
+        text = self.complete(system=system, user=user)
+        tokens_in, tokens_out = self.usage
+        return ChatCompletion(text, tokens_in, tokens_out)  # type: ignore[arg-type]
+
+
+__all__ = [
+    "ChatModel",
+    "FakeChatModel",
+    "ProviderUnavailable",
+    "UsageFakeChatModel",
+    "tag_from_system",
+]

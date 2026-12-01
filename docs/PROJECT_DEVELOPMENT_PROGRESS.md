@@ -4,7 +4,7 @@ Resumable status log. Every number below was measured in this working tree unles
 Raw outputs: `.tmp/` (local scratch, git-ignored since the Phase A-C checkpoint); the reproducible subset is copied, with personal paths redacted, to `docs/evidence/phases-a-c/`.
 
 ## Current phase
-Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 in progress: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) implemented and verified; steps 6-9 (instrumentation and migration 0005, explanations, Postman, docs) not started. Phases F-H not started.
+Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 in progress: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) committed and pushed (`029109f`); step 6 (migration 0005 and run instrumentation) implemented and verified, not committed; steps 7-9 (explanations, Postman, docs) not started. Phases F-H not started.
 
 ## Baseline (before any change)
 - Tests: 756 collected, 745 passed, 11 failed, 0 skipped. Coverage 87% (7792 statements, 1021 missed).
@@ -341,8 +341,12 @@ Everything was inspected before building: the API had 9 routes (health, auth, co
 | Added endpoints | none | `GET /companies/{id}/analyses`, `/analyses/{id}/anomalies`, `/analyses/{id}/report`, `POST /companies/{id}/financials` | needed for the listed workflows (listing runs, ML results, reports, manual ingestion); api.md has no equivalent |
 | `pending_scenario_id` on analysis status | none | added | tells a client which scenario to confirm (api.md's `POST /analyses/{id}/scenarios` flow is deferred) |
 | Analysis cancel | while pending or running (cooperative) | while pending or awaiting confirmation; 409 otherwise | the graph has no cooperative-cancel hook; runs finish in seconds |
-| `/trace` `llm_calls` | per-call records | `[]` | LLM calls are not instrumented yet (no `llm_calls` table) |
-| `/trace` steps | agent, summaries, tool calls, latency | `{seq, node, status}` | no `agent_steps` instrumentation yet |
+| `/trace` `llm_calls` | per-call records | **RESOLVED in M8 P1 step 6**: per-call records from `llm_calls`, plus additive `seq` and `status` | — |
+| `/trace` steps | agent, summaries, tool calls, latency | **RESOLVED in M8 P1 step 6**: from `agent_steps`, plus additive `error`; `tool_calls` is always `[]` | no tools are wired into the graph's nodes yet, so there is nothing to record |
+| `/trace` `usage` (step 6) | not in api.md | additive object: step and call counts, failed counts, `calls_without_usage`, token sums over calls that reported usage, LLM latency, `instrumented` | per-run usage summary (FR9); token totals never include estimates |
+| `llm_calls.status`, `llm_calls.error_type` (step 6) | not in database.md | added | a failed provider request is recorded as a call (`error`, exception class name only) |
+| `agent_steps`/`llm_calls` `(agent_run_id, seq)` (step 6) | INDEX | UNIQUE index | a step or call is written exactly once; a resumed run continues the sequence |
+| `llm_calls.cost_estimate` (step 6) | NUMERIC(10,6) | always NULL | no pricing source is configured; a cost is never invented |
 | Mitigation `confidence` | database.md `mitigations.confidence`: low/medium/high | float 0..1 (api.md fixes no type) | the engine's library scores; the `mitigations` table is deferred |
 | `band_source` | named in api.md, never defined | `anchors` (frozen band anchors) or `edge_case` (frozen edge-case score) | the engine's two scoring paths |
 | `/risks.detail_available` | not in api.md | added (boolean) | marks the fallback explicitly: when false, metric `value`/`band_source` are null and `factors`/`per_weight` are empty because they are unknown, not absent |
@@ -418,7 +422,7 @@ instrumentation, full Postman coverage). Deferred: standalone simulations, SSE (
 outstanding Must requirement), `/metrics`, EDGAR import, counterfactual and narrative
 explanations, stress dimension deltas. Single-worker, in-process execution is kept (no queue).
 
-### Step 1 - D1 rank stability (implemented, not committed)
+### Step 1 - D1 rank stability (committed, `029109f`)
 - **Method** (`backend/risk_engine/sensitivity.py`): each available dimension with weight > 0
   is perturbed x1.2 and x0.8, one at a time, other weights renormalized; non-renormalizable
   scenarios are excluded and counted (the old code silently kept stale weights). Rankings use
@@ -461,7 +465,7 @@ explanations, stress dimension deltas. Single-worker, in-process execution is ke
   null/exclusion/zero-weight cases, a band flip at composite 49.8, real companies vary) and
   three `/risks` tests.
 
-### Step 2 - migration 0004 (implemented, not committed)
+### Step 2 - migration 0004 (committed, `029109f`)
 `backend/database/migrations/versions/0004_stress_policies.py`, models in `backend/database/models.py`.
 - **New tables:**
   - `breach_policies`: user-owned, versioned through `previous_id` (a plain version chain, no
@@ -501,7 +505,7 @@ explanations, stress dimension deltas. Single-worker, in-process execution is ke
     analysis cascade.
   - Full suite: 1133 passed, 0 failed; coverage 90%; Ruff and Mypy clean.
 
-### Step 3 - breach-policy API (implemented, not committed)
+### Step 3 - breach-policy API (committed, `029109f`)
 Files: `backend/app/{api,schemas,services}/breach_policies.py`; router registered in
 `backend/app/main.py`. **Extension:** api.md and database.md have no breach-policy contract.
 - **Endpoints:**
@@ -541,7 +545,7 @@ Files: `backend/app/{api,schemas,services}/breach_policies.py`; router registere
   - the OpenAPI operation list includes the 5 new operations;
   - full suite **1155 passed, 0 failed; coverage 91%**; Ruff and Mypy clean.
 
-### Step 4 - scenarios on an existing analysis; safe confirm/cancel (implemented, not committed)
+### Step 4 - scenarios on an existing analysis; safe confirm/cancel (committed, `029109f`)
 - **`POST /api/v1/analyses/{id}/scenarios`** (api.md shapes; `text` or `params` only, so `preset`
   is not accepted):
   - `params`: validated now; 201 `{scenario_id, validated_params, clamped}`.
@@ -584,7 +588,7 @@ Files: `backend/app/{api,schemas,services}/breach_policies.py`; router registere
 
   Full suite **1170 passed, 0 failed; coverage 91%**; Ruff and Mypy clean.
 
-### Step 5 - stress-test API (implemented, not committed)
+### Step 5 - stress-test API (committed, `029109f`)
 Files: `backend/app/{api,schemas,services}/stress_tests.py`; routes registered in `main.py`;
 `delete_company_analyses` extended.
 - **Endpoints:**
@@ -650,6 +654,75 @@ Files: `backend/app/{api,schemas,services}/stress_tests.py`; routes registered i
   - D1's API-visible effects documented under step 1 and in the deviation table;
   - full suite **1190 passed, 0 failed; coverage 91%**; `services/stress_tests.py` 100%;
     Ruff and Mypy clean (213 files).
+
+### Step 6 - migration 0005 and run instrumentation (implemented, not committed)
+Files: `backend/observability/run_trace.py` (new); migration `0005_instrumentation.py`;
+`models.py` (`AgentStep`, `LLMCall`, `Explanation`); `agents/llm.py` (usage-aware adapter);
+`agents/graph.py` (optional `recorder`); `agents/nodes/scenario.py` (one line, below);
+`services/analyses.py` (runner, `save_trace`, `build_trace`, company deletion);
+`api/analyses.py` and `schemas/analyses.py` (`/trace`).
+- **Migration 0005** adds only new tables; existing tables and rows are untouched, and the
+  downgrade drops just the three tables:
+  - `agent_steps` and `llm_calls`: database.md §4 columns plus `created_at`; BIGINT identity
+    ids; run FK `ON DELETE CASCADE`; `(agent_run_id, seq)` UNIQUE; `status` CHECKs;
+  - `explanations`: database.md §3 columns plus `created_at`; analysis FK cascades; `layer`
+    CHECK; index `(analysis_id, layer)`. Persistence foundation only (API in step 7).
+  - `delete_company_analyses` deletes rows from all three explicitly (SQLite does not
+    enforce FKs).
+- **Per-run collector** (`RunRecorder`): `AnalysisRunner.start` creates one recorder, one
+  instrumented chat model and one compiled graph per run and keeps the recorder with the paused
+  run. Nothing is global, thread-local or shared, so concurrent runs cannot mix records
+  (tested with two runs forced to interleave).
+- **Steps:** with a recorder, every orchestration node is wrapped; each execution is one step
+  (`ok`, `error` with exception type and error code only, or `interrupted` at the
+  `scenario_confirm` pause). Summaries hold names and counts only (state status, number of
+  events, keys written, routing target, LLM calls in the step), never values. Without a
+  recorder the graph is unchanged.
+- **LLM calls:** the OpenAI-compatible adapter gained `complete_with_usage`, which reads
+  `usage.prompt_tokens`/`completion_tokens` and keeps only non-negative integers (otherwise
+  `None`). `InstrumentedChatModel` records provider, model, purpose (the calling node), SHA-256
+  hashes of the prompt and the response, tokens, latency and `ok`/`error` (exception class name
+  only); provider errors are re-raised unchanged. Prompts, responses, scenario text, keys and
+  endpoints are never stored (tested by scanning every stored row and the `/trace` body).
+  `scenario.py` now names the model class through `model_label`, so scenario provenance still
+  records the real model class, not the wrapper.
+- **Counters:** after each node, the run's totals (`llm_calls`, `retries` = further attempts
+  inside one node execution, `tokens_in`/`tokens_out` over calls that reported usage) are
+  written to `counters`; `replans` and `tool_calls` are kept. Previously only `replans` was ever
+  set. The final state is otherwise identical with and without instrumentation (tested).
+- **Pause/resume:** at each save point (pause, end, failure) only records not yet saved are
+  inserted, in the same transaction as the run's state. The recorder lives in `_PausedRun`, so
+  sequences continue after confirmation: rows saved at the pause are never rewritten, and the
+  translator appears twice (`interrupted`, then `ok`) because LangGraph re-executes it on
+  resume, which really calls the model again (both calls recorded).
+- **Failure path:** a crashing node is recorded as an `error` step before the exception
+  propagates. `_fail` commits the analysis failure first and saves the partial trace second
+  (best effort), so a trace write can never leave a run `running` (tested by making the trace
+  write fail).
+- **`/trace`** reads the stored rows behind the same ownership check (another user's analysis,
+  an unknown or a malformed id: 404; no token: 401). Additive fields: step `error`, call `seq`
+  and `status`, and `usage`. Runs stored before 0005 fall back to steps derived from their
+  lifecycle events (`usage.instrumented: false`).
+- **Not recorded / limitations:**
+  - standalone text-scenario translations (`POST /analyses/{id}/scenarios`) are not recorded:
+    they belong to no `agent_run`;
+  - `cost_estimate` is always NULL (no pricing source);
+  - `tool_calls` is always `[]`: no tools are wired into the graph's nodes;
+  - token budgets (`RUN_BUDGET_TOKENS`) are not enforced (out of scope);
+  - a process restart still loses a paused run, but its trace up to the pause is already saved.
+- **Verification:**
+  - new tests: `test_run_trace.py` (unit: usage parsing, adapter, recorder, wrappers, no prompt
+    or key stored), `test_instrumented_graph.py` (steps match node executions, counters,
+    unchanged behaviour, pause/resume, concurrency, crash), `test_api_trace.py` (persisted
+    trace, missing usage, no LLM, provider errors, pause/resume continuity, crash, trace-write
+    failure, privacy scan with the real adapter, ownership, legacy runs, company deletion),
+    and three 0005 tests in `test_migrations.py` (data kept, downgrade, constraints, FK
+    indexes and cascades);
+  - live PostgreSQL **10/10** (`.tmp/pg_m8_s6_check.out`; offline DDL in
+    `.tmp/pg_offline_0005.sql`);
+  - full suite **1245 passed, 0 failed; coverage 91%** (10239 statements, 899 missed);
+    `observability/run_trace.py` 98%, `agents/graph.py` 100%; Ruff and Mypy clean
+    (218 files).
 
 ## Blockers needing your decision
 1. ~~**Rank-stability score is vacuous**~~ - **decided (D1, Option A extended) and implemented** in M8 P1 step 1.

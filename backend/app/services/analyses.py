@@ -16,6 +16,12 @@ Execution model (approved): in-process background work.
   ``AnalysisRunner`` registry (the checkpointer is in memory). ``/confirm``
   revalidates the stored params and resumes the run with exactly those params;
   ``/cancel`` resumes it without a scenario.
+- Instrumentation (M8 P1 step 6): each run gets its own ``RunRecorder``, its own
+  instrumented chat model and its own compiled graph. Its agent steps and LLM
+  calls are inserted at every save point (pause, end, failure), only the records
+  not saved yet, so a resumed run continues the same sequence without loss or
+  duplication. On failure the analysis status is committed first and the trace
+  second, so a trace write can never leave a run ``running``.
 - Single-process only: a restart loses paused runs (frozen: no cross-restart
   resume). ``recover_orphaned_analyses`` marks ``pending``/``running`` rows
   left by a previous process as ``failed`` (``RUN_STATE_INVALID``) at startup.
@@ -47,22 +53,27 @@ from backend.agents.nodes.scenario import translate_text
 from backend.agents.runner import RunOutcome, resume_graph_compact, run_graph_compact
 from backend.agents.state import RiskState, RunConfig, ScenarioRequest
 from backend.app.services.audit import record_audit
+from backend.app.timestamps import iso_utc_or_none
 from backend.core.errors import AppError, ErrorCode
 from backend.data_engine.contracts import CompanyDataset
 from backend.data_engine.storage import load_company
 from backend.database.models import (
     AgentRun,
+    AgentStep,
     AggregationWeights,
     Analysis,
     Company,
+    Explanation,
     FinancialPeriod,
     GuardrailEventRow,
+    LLMCall,
     RiskAssessment,
     RiskFactor,
     Scenario,
     SimulationRun,
     StressComparison,
 )
+from backend.observability.run_trace import RunRecorder, instrument_model
 from backend.risk_engine.contracts import REGISTRY_VERSION, MetricResult, SensitivityResult
 from backend.risk_engine.engine import QuantitativeRiskEngine
 from backend.simulation.scenarios import (
@@ -95,6 +106,7 @@ class _PausedRun:
     run_id: UUID
     company_id: UUID
     config: RunConfig
+    recorder: RunRecorder | None = None
 
 
 class AnalysisRunner:
@@ -158,11 +170,13 @@ class AnalysisRunner:
                 session_factory, analysis_id, run_id, ErrorCode.NOT_FOUND, "company not found"
             )
             return
+        recorder = RunRecorder()
         graph = build_orchestration_graph(
             _dataset_factory(dataset),
-            model=get_chat_model(),
+            model=instrument_model(get_chat_model(), recorder),
             custom_weights=custom_weights,
             weights_version=weights_version,
+            recorder=recorder,
         )
         self._invoke(
             session_factory,
@@ -175,7 +189,13 @@ class AnalysisRunner:
                 company_id=company_id,
                 config=config,
             ),
-            _PausedRun(graph=graph, run_id=run_id, company_id=company_id, config=config),
+            _PausedRun(
+                graph=graph,
+                run_id=run_id,
+                company_id=company_id,
+                config=config,
+                recorder=recorder,
+            ),
         )
 
     def resume(
@@ -208,10 +228,19 @@ class AnalysisRunner:
         call: Callable[[], RunOutcome],
         paused: _PausedRun,
     ) -> None:
+        recorder = paused.recorder
         try:
             outcome = call()
         except AppError as exc:
-            self._fail(session_factory, analysis_id, run_id, exc.code, exc.message, exc.details)
+            self._fail(
+                session_factory,
+                analysis_id,
+                run_id,
+                exc.code,
+                exc.message,
+                exc.details,
+                recorder=recorder,
+            )
             return
         except Exception:  # noqa: BLE001 - any graph crash must end the analysis, not hang it
             correlation_id = uuid.uuid4().hex
@@ -223,6 +252,7 @@ class AnalysisRunner:
                 ErrorCode.INTERNAL_ERROR,
                 "analysis run failed unexpectedly",
                 {"correlation_id": correlation_id},
+                recorder=recorder,
             )
             return
         try:
@@ -241,6 +271,7 @@ class AnalysisRunner:
                 ErrorCode.INTERNAL_ERROR,
                 "the run finished but its results could not be saved",
                 {"correlation_id": correlation_id},
+                recorder=recorder,
             )
 
     # persistence ------------------------------------------------------------------------
@@ -262,6 +293,7 @@ class AnalysisRunner:
             run.final_state = state.model_dump(mode="json") if state is not None else None
             run.status = outcome.status
             _replace_events(session, run_id, state)
+            saved = save_trace(session, run_id, paused.recorder)
             if outcome.status == "awaiting_confirmation":
                 payload = outcome.pending_confirmation or {}
                 session.add(
@@ -279,6 +311,7 @@ class AnalysisRunner:
                 )
                 analysis.status = "running"
                 session.commit()
+                _mark_saved(paused.recorder, saved)
                 self._keep(analysis_id, paused)
                 return
             ended = _now()
@@ -289,6 +322,7 @@ class AnalysisRunner:
             if state is not None and state.composite is not None:
                 write_risk_results(session, analysis, state)
             session.commit()
+            _mark_saved(paused.recorder, saved)
 
     def _fail(
         self,
@@ -298,6 +332,8 @@ class AnalysisRunner:
         code: str,
         message: str,
         details: dict[str, Any] | None = None,
+        *,
+        recorder: RunRecorder | None = None,
     ) -> None:
         self.discard(analysis_id)
         with session_factory() as session:
@@ -312,6 +348,156 @@ class AnalysisRunner:
                 analysis.finished_at = ended
                 analysis.error = {"code": code, "message": message, "details": details or {}}
             session.commit()
+            if run is None or recorder is None:
+                return
+            # The failure is committed first; saving the partial trace is best effort.
+            try:
+                saved = save_trace(session, run_id, recorder)
+                session.commit()
+                _mark_saved(recorder, saved)
+            except Exception:  # noqa: BLE001 - the run is already marked failed
+                session.rollback()
+                logger.exception("analysis %s: partial trace could not be saved", analysis_id)
+
+
+def save_trace(
+    session: Session, run_id: UUID, recorder: RunRecorder | None
+) -> tuple[int, int]:
+    """Add the recorder's unsaved steps and LLM calls (no commit); return their counts."""
+    if recorder is None:
+        return 0, 0
+    steps, calls = recorder.pending()
+    for step in steps:
+        session.add(
+            AgentStep(
+                agent_run_id=run_id,
+                seq=step.seq,
+                node=step.node,
+                agent=step.agent,
+                status=step.status,
+                input_summary=step.input_summary,
+                output_summary=step.output_summary,
+                tool_calls=list(step.tool_calls),
+                latency_ms=step.latency_ms,
+                error=step.error,
+            )
+        )
+    for call in calls:
+        session.add(
+            LLMCall(
+                agent_run_id=run_id,
+                seq=call.seq,
+                provider=call.provider,
+                model=call.model,
+                purpose=call.purpose,
+                prompt_sha=call.prompt_sha,
+                response_sha=call.response_sha,
+                tokens_in=call.tokens_in,
+                tokens_out=call.tokens_out,
+                latency_ms=call.latency_ms,
+                cost_estimate=None,  # no pricing source: never estimated
+                status=call.status,
+                error_type=call.error_type,
+            )
+        )
+    return len(steps), len(calls)
+
+
+def _mark_saved(recorder: RunRecorder | None, saved: tuple[int, int]) -> None:
+    if recorder is not None:
+        recorder.mark_saved(*saved)
+
+
+def _legacy_steps(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Steps of a run stored before migration 0005, derived from its lifecycle events."""
+    prefix = "node '"
+    return [
+        {
+            "seq": e["seq"],
+            "node": str(e["detail"])[len(prefix) :].split("'", 1)[0],
+            "agent": None,
+            "status": "ok",
+            "input_summary": None,
+            "output_summary": None,
+            "tool_calls": [],
+            "latency_ms": None,
+            "error": None,
+        }
+        for e in events
+        if e["rule"] == "node_execution" and str(e["detail"]).startswith(prefix)
+    ]
+
+
+def build_trace(session: Session, run: AgentRun) -> dict[str, Any]:
+    """The ``/trace`` payload of ``run`` (the caller has checked ownership)."""
+    events = [
+        {"seq": e.seq, "rule": e.rule, "severity": e.severity, "action": e.action,
+         "detail": e.detail}
+        for e in session.scalars(
+            select(GuardrailEventRow)
+            .where(GuardrailEventRow.agent_run_id == run.id)
+            .order_by(GuardrailEventRow.seq)
+        )
+    ]
+    step_rows = session.scalars(
+        select(AgentStep).where(AgentStep.agent_run_id == run.id).order_by(AgentStep.seq)
+    ).all()
+    call_rows = session.scalars(
+        select(LLMCall).where(LLMCall.agent_run_id == run.id).order_by(LLMCall.seq)
+    ).all()
+    steps = [
+        {
+            "seq": s.seq,
+            "node": s.node,
+            "agent": s.agent,
+            "status": s.status,
+            "input_summary": s.input_summary,
+            "output_summary": s.output_summary,
+            "tool_calls": list(s.tool_calls or []),
+            "latency_ms": s.latency_ms,
+            "error": s.error,
+        }
+        for s in step_rows
+    ]
+    calls = [
+        {
+            "seq": c.seq,
+            "provider": c.provider,
+            "model": c.model,
+            "purpose": c.purpose,
+            "status": c.status,
+            "tokens_in": c.tokens_in,
+            "tokens_out": c.tokens_out,
+            "latency_ms": c.latency_ms,
+        }
+        for c in call_rows
+    ]
+    reported = [c for c in call_rows if c.tokens_in is not None or c.tokens_out is not None]
+    usage = {
+        "instrumented": bool(step_rows),
+        "steps": len(step_rows),
+        "steps_failed": sum(1 for s in step_rows if s.status == "error"),
+        "llm_calls": len(call_rows),
+        "llm_calls_failed": sum(1 for c in call_rows if c.status == "error"),
+        "calls_without_usage": len(call_rows) - len(reported),
+        "tokens_in": sum(c.tokens_in or 0 for c in reported),
+        "tokens_out": sum(c.tokens_out or 0 for c in reported),
+        "llm_latency_ms": sum(c.latency_ms or 0 for c in call_rows),
+    }
+    return {
+        "run": {
+            "id": str(run.id),
+            "graph_version": run.graph_version,
+            "status": run.status,
+            "started_at": iso_utc_or_none(run.started_at),
+            "ended_at": iso_utc_or_none(run.ended_at),
+        },
+        # Runs stored before migration 0005 have no agent_steps rows.
+        "steps": steps if step_rows else _legacy_steps(events),
+        "llm_calls": calls,
+        "guardrail_events": events,
+        "usage": usage,
+    }
 
 
 def dataset_sha256(dataset: CompanyDataset) -> str:
@@ -975,7 +1161,10 @@ def delete_company_analyses(session: Session, company_id: UUID) -> None:
     analysis_ids = select(Analysis.id).where(Analysis.company_id == company_id)
     run_ids = select(AgentRun.id).where(AgentRun.analysis_id.in_(analysis_ids))
     session.execute(delete(GuardrailEventRow).where(GuardrailEventRow.agent_run_id.in_(run_ids)))
+    session.execute(delete(AgentStep).where(AgentStep.agent_run_id.in_(run_ids)))
+    session.execute(delete(LLMCall).where(LLMCall.agent_run_id.in_(run_ids)))
     session.execute(delete(AgentRun).where(AgentRun.analysis_id.in_(analysis_ids)))
+    session.execute(delete(Explanation).where(Explanation.analysis_id.in_(analysis_ids)))
     session.execute(
         delete(StressComparison).where(StressComparison.analysis_id.in_(analysis_ids))
     )

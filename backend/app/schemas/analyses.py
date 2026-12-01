@@ -247,12 +247,17 @@ class ReportOut(BaseModel):
 
 
 class TraceOut(BaseModel):
+    """api.md ``/trace`` plus additive fields (M8 P1 step 6): step ``error``, LLM-call
+    ``seq``/``status``, and the run's ``usage`` summary. Token totals cover only calls
+    that reported usage; ``calls_without_usage`` counts the rest (never estimated)."""
+
     model_config = ConfigDict(extra="forbid")
 
     run: dict[str, Any]
     steps: list[dict[str, Any]]
     llm_calls: list[dict[str, Any]]
     guardrail_events: list[dict[str, Any]]
+    usage: dict[str, Any]
 
 
 class PresetOut(BaseModel):
