@@ -8,7 +8,7 @@
 
 ## 1. Overview
 
-The HistGradientBoosting (HGB) module provides a complete inference lifecycle for a scikit-learn `HistGradientBoostingClassifier` trained on the UCI Taiwanese Bankruptcy Prediction benchmark dataset (95 features, `random_state=42`).
+The HistGradientBoosting (HGB) module provides a complete inference lifecycle for a scikit-learn `HistGradientBoostingClassifier` trained on the UCI Taiwanese Bankruptcy Prediction benchmark dataset (94 usable features: the CSV has 95 feature columns and the constant ` Net Income Flag` is excluded; `random_state=42`).
 
 **Semantic boundary:** HGB produces a `bankruptcy_probability` — it is **separate from** the Phase 4 `financial_risk_score` and Phase 5 `anomaly_score`. These three outputs must never be combined into an arbitrary weighted score.
 
@@ -44,13 +44,16 @@ HIST_GRADIENT_BOOSTING_CONFIG = {"random_state": 42}
 
 ### 4.1 Model Training (benchmark only)
 
-Training is performed via the UCI benchmark pipeline:
+Two separate commands are involved:
 
 ```bash
-python -m backend.external_data.uci_benchmark
+python -m backend.external_data.uci_benchmark     # benchmark results only
+python -m backend.external_data.hgb_uci_pipeline  # persisted model artifact and metadata
 ```
 
-This trains and evaluates four models (DummyClassifier, LogisticRegression, RandomForest, HistGradientBoosting) on the UCI 572 dataset and persists results to `data/processed/uci-bankruptcy/benchmark_results.json`.
+`uci_benchmark` trains and evaluates four models (DummyClassifier, LogisticRegression, RandomForest, HistGradientBoosting) on the UCI 572 dataset and persists results to `data/processed/uci-bankruptcy/benchmark_results.json`. It does not write a model artifact.
+
+`hgb_uci_pipeline` trains the HGB model on the stratified 80% split (seed 42), selects the threshold by cross-validation inside the training split, evaluates once on the held-out 20%, and writes the two artifact files described in 4.2 to `data/models/hgb_uci/`. It needs `data/raw/uci/data.csv`.
 
 ### 4.2 Artifact Persistence
 
@@ -64,9 +67,9 @@ A fitted HGB model is persisted as two files:
 **Metadata fields:**
 - `model_type`: `"hist_gradient_boosting"`
 - `model_version`: `"1.0.0"`
-- `feature_schema_version`: `"1.0.0"`
+- `feature_schema_version`: `"uci572-94-v1"` for the UCI artifact (set by `hgb_uci_pipeline`). The literal `"1.0.0"` is the Phase 5 (27-feature) schema version: it is the `ModelMetadata` default and the fallback that inference reports only when no artifact metadata exists. Inference does not currently check the schema version.
 - `feature_names`: List of expected feature names (94 for the UCI model, whitespace-stripped)
-- `config`: `{"random_state": 42}`
+- `config`: training record with the keys `estimator`, `hyperparameters` (the scikit-learn parameters as fitted, defaults included), `random_state` (42), `split` (stratified, `test_size` 0.2, seed 42), `cv_folds` (5), `threshold_rule`, and `heldout_single_split` (single-split held-out metrics, noted as one split with 44 positives). The code constant in section 3 is only `{"random_state": 42}`.
 - `random_state`: 42
 - `threshold`: Selected classification threshold (0.0415 from UCI benchmark)
 - `training_fingerprint`: SHA-256 of training data + config
@@ -112,7 +115,7 @@ Returns `HistGradientBoostingArtifact | None`.
 | `classification` | `bool` | `True` if probability >= threshold |
 | `threshold` | `float` | Classification threshold from validated metadata |
 | `model_type` | `str` | `"hist_gradient_boosting"` |
-| `feature_schema_version` | `str` | `"1.0.0"` |
+| `feature_schema_version` | `str` | Artifact metadata value (`uci572-94-v1` for the UCI artifact); `"1.0.0"` only when no metadata exists |
 | `model_version` | `str` | `"1.0.0"` |
 | `missing_features` | `list[str] \| bool` | List of missing feature names, or `True` if artifact unavailable |
 | `unavailable` | `bool` | `True` if inference could not run |
@@ -130,21 +133,17 @@ Returns `HistGradientBoostingArtifact | None`.
 | Missing required feature | Inference returns `status: "insufficient_features"`, `probability: None` |
 | NaN / ±inf feature value | Treated as missing; inference returns `status: "insufficient_features"` |
 | Extra unexpected features | Ignored; only expected features are used |
-| Wrong model version | Metadata is accepted as-is; no version enforcement (deferred) |
+| Wrong model or feature-schema version | Metadata is accepted as-is; neither the model version nor the feature-schema version is enforced (deferred) |
 
 ---
 
 ## 7. Tests
 
-Dedicated HGB tests: `backend/tests/agents/test_hgb_basic.py`
+HGB tests live in three files (41 test functions in total; some are parametrized):
 
-Tests cover:
-- Unavailable artifact (None)
-- Mock artifact structure
-- Required keys present
-- Threshold boundary validation: -1.0, 1.1, NaN, +inf, -inf, 0.0, 1.0
-
-Additional comprehensive tests should be added at `backend/tests/unit/test_hgb_inference.py` (see M7-D).
+- `backend/tests/agents/test_hgb_basic.py` (6 test functions; the pytest form of a former collection-time script): unavailable artifact, artifact with missing files, required result keys, rejection of invalid thresholds (-1.0, 1.1, NaN, +inf, -inf), acceptance of boundary thresholds (0.0, 1.0), and artifact versions reported in available results.
+- `backend/tests/unit/test_hgb_inference.py` (26 test functions): model configuration and the 94-feature constant, artifact persist/reload round trip and determinism, inference statuses (available, unavailable, insufficient features for missing, empty, None, NaN and infinite inputs), extra and reordered features, and loader errors (missing model file, corrupted metadata, invalid and boundary thresholds).
+- `backend/tests/unit/test_hgb_uci_pipeline.py` (9 test functions, synthetic data): feature-name cleaning, dropping the target and the constant column, threshold selection, pipeline determinism, the artifact files and metadata contract, reloaded inference matching `predict_proba`, missing-feature handling, rejection of a wrong feature count, and reproduction of the benchmark split on the real CSV (skipped when the raw CSV is absent).
 
 ---
 
