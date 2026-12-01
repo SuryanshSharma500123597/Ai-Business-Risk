@@ -107,21 +107,45 @@ class WeightSensitivity(BaseModel):
     plus20: float | None
 
 
+class RankStabilityOut(BaseModel):
+    """Dimension-rank stability under the frozen ±20% weight perturbation (D1).
+
+    Four **independent** measures, never combined into one score, computed on
+    weighted dimension contributions (effective weight x dimension score). Each
+    is ``null`` when undefined: fewer than two available dimensions, no valid
+    perturbation, an all-tied ranking (Spearman) or an indistinguishable top
+    group (top driver). ``top_drivers_baseline`` lists the dimensions tied for
+    the largest baseline contribution.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    method: Literal["spearman_of_weighted_contributions"]
+    perturbation: str
+    scenarios_evaluated: int
+    scenarios_excluded: int
+    spearman_mean: float | None
+    spearman_min: float | None
+    top_driver_consistency: float | None
+    severity_band_consistency: float | None
+    top_drivers_baseline: list[str] | None
+    caveats: list[str]
+
+
 class SensitivityOut(BaseModel):
     """Weight sensitivity (risk-engine.md §1 frozen method: ±20% per weight).
 
     ``per_weight`` is the frozen api.md shape. ``score_range`` (max - min of the
-    perturbed composites) is the "composite range" the frozen method requires
-    and is always available from the run. The method's dimension-rank stability
-    is **deliberately not reported**: as implemented it ranks dimension scores,
-    which do not depend on weights, so it is always 1.0 (measured on 90
-    companies). Its redesign is an open decision (see the progress report).
+    perturbed composites) and ``rank_stability`` are the composite range and
+    dimension-rank stability the frozen method requires (additive fields; api.md
+    has none). ``rank_stability`` is ``null`` for runs stored before D1.
     """
 
     model_config = ConfigDict(extra="forbid")
 
     per_weight: list[WeightSensitivity]
     score_range: float | None
+    rank_stability: RankStabilityOut | None
 
 
 class RiskFactorOut(BaseModel):
@@ -253,3 +277,45 @@ class ScenarioCancelled(BaseModel):
 
     scenario_id: str
     status: Literal["cancelled"]
+
+
+class AnalysisScenarioCreate(BaseModel):
+    """``POST /analyses/{id}/scenarios`` (api.md: ``text`` or ``params`` only)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["text", "params"]
+    text: str | None = Field(default=None, min_length=1, max_length=2000)
+    params: dict[str, Any] | None = None
+
+    @model_validator(mode="after")
+    def _fields_match_mode(self) -> AnalysisScenarioCreate:
+        required = "text" if self.mode == "text" else "params"
+        supplied = {name for name in ("text", "params") if getattr(self, name) is not None}
+        if supplied != {required}:
+            raise ValueError(
+                f"scenario mode '{self.mode}' requires exactly ['{required}']; "
+                f"got {sorted(supplied)}"
+            )
+        return self
+
+
+class ScenarioValidatedOut(BaseModel):
+    """api.md: params scenario created (``201 {scenario_id, validated_params, clamped}``)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scenario_id: str
+    validated_params: dict[str, Any]
+    clamped: list[str]
+
+
+class ScenarioTranslatedOut(BaseModel):
+    """api.md: text scenario created, awaiting ``/confirm``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scenario_id: str
+    translated_params: dict[str, Any]
+    mapping_notes: list[str]
+    status: Literal["awaiting_confirmation"]

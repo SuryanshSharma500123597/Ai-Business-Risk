@@ -103,6 +103,8 @@ class _Domain(NamedTuple):
     severity: DomainSeverity
     action: str
     detail: str
+    #: Engine error code behind a ``block`` (e.g. SCENARIO_OUT_OF_BOUNDS); not audited.
+    code: str | None = None
 
 
 # --- raw-node audit helpers (supervisor_gate pattern) ----------------------
@@ -194,6 +196,7 @@ def _rejected(exc: AppError, *, after_retries: bool) -> _Domain:
         severity="block",
         action="denied",
         detail=f"scenario validation failed{suffix} ({exc.code}); no scenario committed",
+        code=exc.code,
     )
 
 
@@ -268,6 +271,36 @@ def _run_text(
             if attempts > _MAX_OUTPUT_RETRIES:
                 return None, _rejected(exc, after_retries=True)
             continue
+
+
+class TextTranslation(NamedTuple):
+    """Outcome of translating free text into a validated AI scenario (no graph)."""
+
+    validated: EngineValidatedScenario | None
+    #: ``None`` on success; otherwise ``"unavailable"`` (provider unavailable or
+    #: malformed output after the bounded retries) or ``"rejected"`` (the candidate
+    #: failed deterministic validation after the bounded retries).
+    failure: Literal["unavailable", "rejected"] | None
+    detail: str
+    code: str | None
+
+
+def translate_text(text: str, model: ChatModel) -> TextTranslation:
+    """Translate ``text`` with the same bounded retries and validation as the node.
+
+    Used for scenarios added to an existing analysis (M8 P1): no graph runs, so
+    there is no interrupt; an AI-origin result is ``awaiting_confirmation`` and
+    must be confirmed explicitly before use.
+    """
+    validated, domain = _run_text(ScenarioRequest(kind="text", text=text), model)
+    if validated is not None:
+        return TextTranslation(validated, None, "", None)
+    if domain is None:  # pragma: no cover - _run_text returns exactly one of the two
+        raise RuntimeError("translation returned neither a scenario nor a reason")
+    failure: Literal["unavailable", "rejected"] = (
+        "rejected" if domain.severity == "block" else "unavailable"
+    )
+    return TextTranslation(None, failure, domain.detail, domain.code)
 
 
 # --- nodes -----------------------------------------------------------------

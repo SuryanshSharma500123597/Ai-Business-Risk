@@ -26,6 +26,9 @@ EXPECTED_OPERATIONS = {
     ("get", "/api/v1/analyses/{analysis_id}/report"),
     ("get", "/api/v1/analyses/{analysis_id}/trace"),
     ("post", "/api/v1/analyses/{analysis_id}/cancel"),
+    ("post", "/api/v1/analyses/{analysis_id}/scenarios"),
+    ("post", "/api/v1/analyses/{analysis_id}/stress-tests"),
+    ("get", "/api/v1/stress-tests/{stress_test_id}"),
     ("get", "/api/v1/scenarios/presets"),
     ("post", "/api/v1/scenarios/{scenario_id}/confirm"),
     ("post", "/api/v1/scenarios/{scenario_id}/cancel"),
@@ -33,6 +36,11 @@ EXPECTED_OPERATIONS = {
     ("post", "/api/v1/weights"),
     ("put", "/api/v1/weights/{weights_id}"),
     ("get", "/api/v1/audit"),
+    ("get", "/api/v1/breach-policies"),
+    ("post", "/api/v1/breach-policies"),
+    ("get", "/api/v1/breach-policies/{policy_id}"),
+    ("put", "/api/v1/breach-policies/{policy_id}"),
+    ("delete", "/api/v1/breach-policies/{policy_id}"),
 }
 PUBLIC = {
     ("post", "/api/v1/auth/register"),

@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.api.deps import get_current_user
 from backend.app.services.analyses import record_audit
+from backend.app.timestamps import iso_utc
 from backend.core.errors import AppError, ErrorCode
 from backend.database.models import AggregationWeights, AuditLog, User
 from backend.database.session import get_db
@@ -105,7 +106,7 @@ def _out(row: AggregationWeights) -> WeightsOut:
         weights={k: float(v) for k, v in row.weights.items()},
         is_default=row.is_default,
         created_by=str(row.created_by) if row.created_by is not None else None,
-        created_at=row.created_at.isoformat(),
+        created_at=iso_utc(row.created_at),
     )
 
 
@@ -217,7 +218,7 @@ def list_audit(
         items=[
             AuditEntry(
                 id=r.id,
-                ts=r.ts.isoformat(),
+                ts=iso_utc(r.ts),
                 actor=r.actor,
                 action=r.action,
                 object_type=r.object_type,

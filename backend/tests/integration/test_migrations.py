@@ -151,3 +151,152 @@ def test_0002_empty_database_creates_no_legacy_owner(tmp_path: Path) -> None:
             assert conn.execute(sa.text("SELECT COUNT(*) FROM users")).scalar_one() == 0
     finally:
         engine.dispose()
+
+
+# --- 0004: created_at backfill, scenario origin, new tables ------------------------------------
+
+_TS_ANALYSIS_CREATED = "2026-01-01 08:00:00.000000"
+_TS_ANALYSIS_FINISHED = "2026-01-01 09:30:00.000000"
+_TS_RUN_STARTED = "2026-01-01 09:00:00.000000"
+
+
+def _populate_at_0003(db_url: str) -> dict[str, str]:
+    """Rows written by the Phase E API before 0004 (raw SQL, timestamps as stored)."""
+    ids = {k: uuid.uuid4().hex for k in ("user", "company", "analysis", "run", "run2", "scen")}
+    created, finished, started = _TS_ANALYSIS_CREATED, _TS_ANALYSIS_FINISHED, _TS_RUN_STARTED
+    statements = [
+        "INSERT INTO users (id, email, password_hash, role, created_at, updated_at) VALUES "
+        f"('{ids['user']}', 'm@example.com', '!unusable', 'analyst', '{created}', '{created}')",
+        "INSERT INTO companies (id, name, sector, currency, data_origin, user_id, created_at, "
+        f"updated_at) VALUES ('{ids['company']}', 'Co', 'retail', 'INR', 'manual', "
+        f"'{ids['user']}', '{created}', '{created}')",
+        "INSERT INTO analyses (id, company_id, status, config, created_at, updated_at, "
+        f"finished_at) VALUES ('{ids['analysis']}', '{ids['company']}', 'completed', '{{}}', "
+        f"'{created}', '{created}', '{finished}')",
+        "INSERT INTO agent_runs (id, analysis_id, started_at, status) VALUES "
+        f"('{ids['run']}', '{ids['analysis']}', '{started}', 'completed')",
+        "INSERT INTO agent_runs (id, analysis_id, started_at, status) VALUES "
+        f"('{ids['run2']}', '{ids['analysis']}', NULL, 'failed')",
+        "INSERT INTO guardrail_events (agent_run_id, seq, rule, severity, action, detail) "
+        f"VALUES ('{ids['run']}', 0, 'node_execution', 'info', 'executed', '\"x\"')",
+        "INSERT INTO risk_assessments (id, analysis_id, dimension, score) VALUES "
+        f"('{uuid.uuid4().hex}', '{ids['analysis']}', 'liquidity', 40.0)",
+        "INSERT INTO risk_factors (analysis_id, dimension, factor, score) VALUES "
+        f"('{ids['analysis']}', 'liquidity', 'Current ratio', 40.0)",
+        "INSERT INTO scenarios (id, analysis_id, type, params, status, created_at, updated_at) "
+        f"VALUES ('{ids['scen']}', '{ids['analysis']}', 'form', '{{}}', 'validated', "
+        f"'{created}', '{created}')",
+    ]
+    engine = create_engine(db_url)
+    try:
+        with engine.begin() as conn:
+            for statement in statements:
+                conn.exec_driver_sql(statement)
+    finally:
+        engine.dispose()
+    return ids
+
+
+def _scalar(db_url: str, sql: str) -> object:
+    engine = create_engine(db_url)
+    try:
+        with engine.connect() as conn:
+            return conn.exec_driver_sql(sql).scalar()
+    finally:
+        engine.dispose()
+
+
+def test_0004_backfills_created_at_and_origin_on_populated_database(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm0004.db'}"
+    cfg = _alembic_config(db_url)
+    command.upgrade(cfg, "0003")
+    ids = _populate_at_0003(db_url)
+    command.upgrade(cfg, "head")
+
+    run = _scalar(db_url, f"SELECT created_at FROM agent_runs WHERE id = '{ids['run']}'")
+    assert run == _TS_RUN_STARTED  # from started_at
+    run2 = _scalar(db_url, f"SELECT created_at FROM agent_runs WHERE id = '{ids['run2']}'")
+    assert run2 is not None  # no started_at: CURRENT_TIMESTAMP
+    assert _scalar(db_url, "SELECT created_at FROM guardrail_events") == _TS_RUN_STARTED
+    assert _scalar(db_url, "SELECT created_at FROM risk_assessments") == _TS_ANALYSIS_FINISHED
+    assert _scalar(db_url, "SELECT created_at FROM risk_factors") == _TS_ANALYSIS_FINISHED
+    assert _scalar(db_url, "SELECT origin FROM scenarios") == "run"
+
+    engine = create_engine(db_url)
+    try:
+        inspector = inspect(engine)
+        for table in ("agent_runs", "guardrail_events", "risk_assessments", "risk_factors"):
+            column = next(c for c in inspector.get_columns(table) if c["name"] == "created_at")
+            assert column["nullable"] is False, table
+            assert column["default"] is not None, table  # server default for raw inserts
+        with engine.begin() as conn:
+            conn.exec_driver_sql(
+                "INSERT INTO guardrail_events (agent_run_id, seq, rule, severity, action) "
+                f"VALUES ('{ids['run']}', 1, 'r', 'info', 'executed')"
+            )
+            new_row = conn.exec_driver_sql(
+                "SELECT created_at FROM guardrail_events WHERE seq = 1"
+            ).scalar()
+            assert new_row is not None
+        bad_origin = f"UPDATE scenarios SET origin = 'bogus' WHERE id = '{ids['scen']}'"
+        with engine.begin() as conn:
+            try:
+                conn.exec_driver_sql(bad_origin)
+            except sa.exc.IntegrityError:
+                pass
+            else:  # pragma: no cover - the CHECK constraint must reject it
+                raise AssertionError("origin CHECK constraint not enforced")
+    finally:
+        engine.dispose()
+
+
+def test_0004_downgrade_keeps_phase_e_data(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm0004_down.db'}"
+    cfg = _alembic_config(db_url)
+    command.upgrade(cfg, "0003")
+    _populate_at_0003(db_url)
+    command.upgrade(cfg, "head")
+    command.downgrade(cfg, "0003")
+    engine = create_engine(db_url)
+    try:
+        inspector = inspect(engine)
+        tables = set(inspector.get_table_names())
+        assert not {"breach_policies", "simulation_runs", "stress_comparisons"} & tables
+        for table in ("agent_runs", "guardrail_events", "risk_assessments", "risk_factors"):
+            assert "created_at" not in {c["name"] for c in inspector.get_columns(table)}
+        assert "origin" not in {c["name"] for c in inspector.get_columns("scenarios")}
+    finally:
+        engine.dispose()
+    assert _scalar(db_url, "SELECT COUNT(*) FROM agent_runs") == 2
+    assert _scalar(db_url, "SELECT COUNT(*) FROM scenarios") == 1
+    command.upgrade(cfg, "head")  # re-upgrade over the same data
+    assert _scalar(db_url, "SELECT COUNT(*) FROM agent_runs WHERE created_at IS NULL") == 0
+
+
+def test_every_foreign_key_of_the_new_tables_is_indexed(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm0004_idx.db'}"
+    command.upgrade(_alembic_config(db_url), "head")
+    expected_ondelete = {
+        ("breach_policies", "created_by"): "CASCADE",
+        ("simulation_runs", "analysis_id"): "CASCADE",
+        ("simulation_runs", "scenario_id"): "CASCADE",
+        ("stress_comparisons", "analysis_id"): "CASCADE",
+        ("stress_comparisons", "scenario_id"): "CASCADE",
+        ("stress_comparisons", "baseline_run_id"): "NO ACTION",
+        ("stress_comparisons", "stressed_run_id"): "NO ACTION",
+        ("stress_comparisons", "breach_policy_id"): "SET NULL",
+        ("stress_comparisons", "created_by"): "CASCADE",
+    }
+    engine = create_engine(db_url)
+    try:
+        inspector = inspect(engine)
+        found = {}
+        for table in ("breach_policies", "simulation_runs", "stress_comparisons"):
+            leading = {ix["column_names"][0] for ix in inspector.get_indexes(table)}
+            for fk in inspector.get_foreign_keys(table):
+                column = fk["constrained_columns"][0]
+                assert column in leading, f"{table}.{column} has no index"
+                found[(table, column)] = (fk["options"] or {}).get("ondelete", "NO ACTION")
+    finally:
+        engine.dispose()
+    assert found == expected_ondelete

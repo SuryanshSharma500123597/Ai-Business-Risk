@@ -98,11 +98,24 @@ def _map_dimension_result(dimension: DimensionResult) -> DimensionScore:
 
 
 def _sensitivity_summary(sensitivity: SensitivityResult) -> dict[str, float]:
-    """Map the engine sensitivity result onto the state summary fields."""
+    """Map the engine sensitivity result onto the state summary fields.
+
+    The frozen state type is ``dict[str, float]``: an undefined rank-stability
+    measure is an **omitted key** (never a placeholder value). The scenario counts
+    are always present; their presence marks the contribution-based method (D1).
+    """
     summary: dict[str, float] = {
         "score_range": sensitivity.score_range,
-        "rank_stability_score": sensitivity.rank_stability_score,
+        "scenarios_evaluated": float(sensitivity.scenarios_evaluated),
+        "scenarios_excluded": float(sensitivity.scenarios_excluded),
     }
+    measures = {
+        "rank_spearman_mean": sensitivity.rank_spearman_mean,
+        "rank_spearman_min": sensitivity.rank_spearman_min,
+        "top_driver_consistency": sensitivity.top_driver_consistency,
+        "severity_band_consistency": sensitivity.severity_band_consistency,
+    }
+    summary.update({key: value for key, value in measures.items() if value is not None})
     if sensitivity.baseline_score is not None:
         summary["baseline_score"] = sensitivity.baseline_score
     if sensitivity.min_score is not None:

@@ -9,6 +9,7 @@
 - GET  /api/v1/analyses/{id}/report                 report + numeric verification + stress summary
 - GET  /api/v1/analyses/{id}/trace                  node steps and guardrail events
 - POST /api/v1/analyses/{id}/cancel                 while pending or awaiting confirmation
+- POST /api/v1/analyses/{id}/scenarios              add a scenario to a finished analysis
 - GET  /api/v1/scenarios/presets                    the frozen preset library
 - POST /api/v1/scenarios/{id}/confirm               confirm an AI scenario, resume the run
 - POST /api/v1/scenarios/{id}/cancel                drop an AI scenario, resume without it
@@ -32,6 +33,7 @@ from backend.app.schemas.analyses import (
     AnalysisAccepted,
     AnalysisCreate,
     AnalysisList,
+    AnalysisScenarioCreate,
     AnalysisStatus,
     AnomaliesOut,
     AnomalyOut,
@@ -41,21 +43,26 @@ from backend.app.schemas.analyses import (
     MitigationOut,
     MitigationsOut,
     PresetOut,
+    RankStabilityOut,
     ReportOut,
     RiskFactorOut,
     RisksOut,
     ScenarioCancelled,
     ScenarioConfirmed,
+    ScenarioTranslatedOut,
+    ScenarioValidatedOut,
     SensitivityOut,
     TraceOut,
     WeightSensitivity,
 )
 from backend.app.services.analyses import AnalysisRunner, AnalysisService
 from backend.app.services.companies import CompanyService
+from backend.app.timestamps import iso_utc_or_none
 from backend.core.errors import AppError, ErrorCode
 from backend.database.models import Analysis, GuardrailEventRow, User
 from backend.database.session import get_db
 from backend.risk_engine.contracts import get_severity_label
+from backend.risk_engine.sensitivity import top_driver_group
 from backend.simulation.scenarios import list_presets
 
 company_router = APIRouter(tags=["analyses"])
@@ -82,7 +89,7 @@ def _severity(score: float | None) -> str | None:
 
 
 def _iso(value: Any) -> str | None:
-    return value.isoformat() if value is not None else None
+    return iso_utc_or_none(value)
 
 
 def _status(service: AnalysisService, analysis: Analysis) -> AnalysisStatus:
@@ -102,6 +109,41 @@ def _status(service: AnalysisService, analysis: Analysis) -> AnalysisStatus:
         finished_at=_iso(analysis.finished_at),
         error=analysis.error,
         pending_scenario_id=str(pending.id) if pending is not None else None,
+    )
+
+
+RANK_STABILITY_CAVEATS = [
+    "measures sensitivity to the weight choice, not to data uncertainty",
+    "one dimension weight perturbed at a time (+/-20%, others renormalized); "
+    "joint perturbations are not covered",
+    "+/-20% is the frozen perturbation size, not a calibrated uncertainty",
+    "with at most 7 ranked dimensions the correlation moves in coarse steps",
+]
+
+
+def _rank_stability(state: RiskState) -> RankStabilityOut | None:
+    """The four D1 measures from the run's sensitivity summary (omitted key = null)."""
+    composite = state.composite
+    if composite is None:
+        return None
+    summary = composite.sensitivity_summary
+    if "scenarios_evaluated" not in summary:
+        return None  # run stored before D1: the old measure is not reported
+    available = {
+        key: composite.contributions.get(key, 0.0) for key in state.dimension_scores
+    }
+    return RankStabilityOut(
+        method="spearman_of_weighted_contributions",
+        perturbation="each available dimension weight x1.2 and x0.8, one at a time, "
+        "other weights renormalized",
+        scenarios_evaluated=int(summary["scenarios_evaluated"]),
+        scenarios_excluded=int(summary.get("scenarios_excluded", 0.0)),
+        spearman_mean=summary.get("rank_spearman_mean"),
+        spearman_min=summary.get("rank_spearman_min"),
+        top_driver_consistency=summary.get("top_driver_consistency"),
+        severity_band_consistency=summary.get("severity_band_consistency"),
+        top_drivers_baseline=top_driver_group(available),
+        caveats=list(RANK_STABILITY_CAVEATS),
     )
 
 
@@ -236,6 +278,7 @@ def get_risks(
             sensitivity=SensitivityOut(
                 per_weight=per_weight,
                 score_range=composite.sensitivity_summary.get("score_range"),
+                rank_stability=_rank_stability(state),
             ),
         ),
         factors=factors,
@@ -402,10 +445,11 @@ def confirm_scenario(
 ) -> ScenarioConfirmed:
     scenario, analysis = service.owned_scenario(scenario_id, current_user.id)
     decision = service.confirm(scenario, analysis, runner, current_user.id)
-    background.add_task(runner.resume, analysis.id, decision, _session_factory(request))
+    if decision is not None:  # run-origin: resume the paused run with these params
+        background.add_task(runner.resume, analysis.id, decision, _session_factory(request))
     return ScenarioConfirmed(
         scenario_id=str(scenario.id),
-        validated_params=decision["params"],
+        validated_params=dict(scenario.params),
         clamped=list(scenario.clamped or []),
     )
 
@@ -421,5 +465,39 @@ def cancel_scenario(
 ) -> ScenarioCancelled:
     scenario, analysis = service.owned_scenario(scenario_id, current_user.id)
     decision = service.cancel_scenario(scenario, analysis, runner, current_user.id)
-    background.add_task(runner.resume, analysis.id, decision, _session_factory(request))
+    if decision is not None:  # run-origin: resume the paused run without a scenario
+        background.add_task(runner.resume, analysis.id, decision, _session_factory(request))
     return ScenarioCancelled(scenario_id=str(scenario.id), status="cancelled")
+
+
+@analysis_router.post(
+    "/{analysis_id}/scenarios",
+    response_model=ScenarioValidatedOut | ScenarioTranslatedOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def create_scenario(
+    analysis_id: str,
+    payload: AnalysisScenarioCreate,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> ScenarioValidatedOut | ScenarioTranslatedOut:
+    """Add a scenario to a completed analysis (api.md shapes; nothing is re-run).
+
+    ``params`` returns ``{scenario_id, validated_params, clamped}``; ``text`` returns
+    ``{scenario_id, translated_params, mapping_notes, status: awaiting_confirmation}``
+    and needs ``POST /scenarios/{id}/confirm`` before a stress test can use it.
+    """
+    analysis = service.owned_analysis(analysis_id, current_user.id)
+    row = service.create_standalone_scenario(analysis, payload, current_user.id)
+    if row.status == "validated":
+        return ScenarioValidatedOut(
+            scenario_id=str(row.id),
+            validated_params=dict(row.params),
+            clamped=list(row.clamped or []),
+        )
+    return ScenarioTranslatedOut(
+        scenario_id=str(row.id),
+        translated_params=dict(row.params),
+        mapping_notes=list((row.translation or {}).get("mapping_notes") or []),
+        status="awaiting_confirmation",
+    )

@@ -275,7 +275,8 @@ def test_full_risk_engine_execution():
     assert 0.0 <= composite_score <= 100.0
     assert len(report.composite.dimensions) == 7
     assert pytest.approx(report.composite.total_contributions, abs=1e-4) == composite_score
-    assert report.sensitivity.rank_stability_score >= -1.0
+    rank_mean = report.sensitivity.rank_spearman_mean
+    assert rank_mean is None or -1.0 <= rank_mean <= 1.0
 
 
 def test_sensitivity_does_not_corrupt_composite_contributions():

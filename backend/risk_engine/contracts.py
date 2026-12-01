@@ -16,7 +16,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # Single source of truth for the formula-registry version. Every formula output
 # stamps this value (requirements.md FR2) and it bumps on any formula/band change
 # (risk-engine.md §1). ``registry`` re-exports it for backwards compatibility.
-REGISTRY_VERSION = "1.1.0"
+# 1.2.0: the sensitivity method changed (decision D1: contribution-based rank
+# stability). No formula or band changed; the bump follows the frozen golden
+# policy (testing.md §4: a golden change requires a registry/twin version bump).
+REGISTRY_VERSION = "1.2.0"
 
 # Stage 5 frozen minimums (approved Stage 5 design; metric formulas unchanged).
 MIN_BETA_ALIGNED_OBS = 120  # risk-engine.md §4: beta min 120 obs, 252d window target
@@ -135,11 +138,20 @@ class SensitivityScenario(BaseModel):
     direction: float  # e.g., +0.2 or -0.2
     weights: dict[str, float]
     composite_score: float = Field(ge=0.0, le=100.0)
-    dimension_ranks: list[str]  # ordered dimension IDs highest risk to lowest
+    # Available dimension IDs ordered by weighted contribution, highest first
+    # (ties broken by name for a deterministic listing).
+    dimension_ranks: list[str]
 
 
 class SensitivityResult(BaseModel):
-    """Results of weight sensitivity analysis across dimensions."""
+    """Results of weight sensitivity analysis across dimensions.
+
+    Rank stability is measured on **weighted contributions** (effective weight x
+    dimension score), because dimension scores themselves do not depend on the
+    weights. Four independent measures are reported and never combined; each is
+    ``None`` when it is undefined (fewer than two available dimensions, no valid
+    perturbation, or no distinguishable ranking). See ``sensitivity.py``.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -148,7 +160,12 @@ class SensitivityResult(BaseModel):
     max_score: float | None = Field(default=None, ge=0.0, le=100.0)
     score_range: float = Field(default=0.0, ge=0.0)
     scenarios: list[SensitivityScenario] = Field(default_factory=list)
-    rank_stability_score: float = Field(ge=-1.0, le=1.0)  # Spearman correlation average vs baseline
+    rank_spearman_mean: float | None = Field(default=None, ge=-1.0, le=1.0)
+    rank_spearman_min: float | None = Field(default=None, ge=-1.0, le=1.0)
+    top_driver_consistency: float | None = Field(default=None, ge=0.0, le=1.0)
+    severity_band_consistency: float | None = Field(default=None, ge=0.0, le=1.0)
+    scenarios_evaluated: int = Field(default=0, ge=0)
+    scenarios_excluded: int = Field(default=0, ge=0)
 
 
 class AlignedSeries(BaseModel):

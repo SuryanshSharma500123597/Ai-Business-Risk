@@ -1,14 +1,18 @@
 """Phase 9 M5-E: stress-engine node tests.
 
 Drives the real ``make_stress_engine_node`` node and the frozen Phase 8
-``run_stress`` engine directly — no test-only substitutions.
+``run_stress`` engine directly — no test-only substitutions, except the
+undefined-ratio test, which wraps the real engine (see its docstring).
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+import pytest
+
 from backend.agents.graph_state import GraphState
+from backend.agents.nodes import stress_engine as stress_engine_module
 from backend.agents.nodes.stress_engine import make_stress_engine_node
 from backend.agents.state import (
     GuardrailEvent,
@@ -20,6 +24,7 @@ from backend.agents.state import (
 )
 from backend.data_engine.contracts import CompanyDataset, SyntheticCompanyConfig
 from backend.data_engine.ingest.synthetic import generate_company
+from backend.simulation.contracts import SimulationRatio, SimulationStatus
 from backend.simulation.scenarios import (
     ScenarioConfirmationStatus,
     ScenarioOrigin,
@@ -29,6 +34,7 @@ from backend.simulation.scenarios import (
 from backend.simulation.scenarios import (
     ValidatedScenario as EngineValidatedScenario,
 )
+from backend.simulation.stress import StressTestResult
 
 
 def _canonical_dataset() -> CompanyDataset:
@@ -156,3 +162,44 @@ def test_stress_maps_stress_comparison_from_engine_output() -> None:
     assert isinstance(comparison.deltas, dict)
     assert isinstance(comparison.breaches, list)
     assert isinstance(comparison.waterfall, list)
+
+
+def test_stress_node_keeps_undefined_ratios_as_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    """An undefined monthly ratio (``value=None``) reaches state as None, never a crash.
+
+    The node used to call ``float(month.dscr.value)``. The synthetic data never
+    yield an undefined DSCR (zero debt service scores 999), so this test wraps the
+    real engine and marks the stressed run's first-month ratios undefined before
+    the node maps them.
+    """
+    real_run_stress = stress_engine_module.run_stress
+    undefined = SimulationRatio(value=None, status=SimulationStatus.MISSING_INPUT)
+
+    def first_month_undefined(
+        dataset: CompanyDataset, scenario: EngineValidatedScenario
+    ) -> StressTestResult:
+        result = real_run_stress(dataset, scenario)
+        months = list(result.stressed.months)
+        months[0] = months[0].model_copy(
+            update={
+                "dscr": undefined,
+                "interest_coverage": undefined,
+                "cash_runway_months": undefined,
+            }
+        )
+        stressed = result.stressed.model_copy(update={"months": months})
+        return result.model_copy(update={"stressed": stressed})
+
+    monkeypatch.setattr(stress_engine_module, "run_stress", first_month_undefined)
+    node = make_stress_engine_node(lambda: _canonical_dataset())
+    result = node(_state(scenario_params={"name": "test", "revenue_change_pct": -10.0}))
+
+    first, second = result["sim_stressed"].trajectory[:2]
+    assert (first["dscr"], first["interest_coverage"], first["cash_runway_months"]) == (
+        None,
+        None,
+        None,
+    )
+    assert isinstance(second["dscr"], float)  # defined months still map to floats
+    assert all(m["dscr"] is not None for m in result["sim_baseline"].trajectory)
+    assert "stress_comparison" in result

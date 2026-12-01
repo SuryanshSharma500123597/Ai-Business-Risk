@@ -770,3 +770,35 @@ report): file inventory, spec section completeness, cross-document terminology a
 None — Phase 0 produces no code (per phase control). Documentation only.
 
 ---
+
+---
+
+## M8 P1 step 1 — D1 rank stability (2026-12-01)
+
+**Decision (approved):** rank stability is measured on weighted dimension contributions
+(effective weight x dimension score) instead of raw dimension scores. The old measure ranked
+scores that do not depend on the weights, so it was 1.0 for every company (measured 90/90).
+Four independent measures, never combined: mean and minimum Spearman correlation
+(tie-aware: average ranks, scale-relative tie tolerance 1e-9), top-driver consistency,
+severity-band consistency. All `null` with fewer than two available dimensions;
+non-renormalizable perturbations are excluded and counted.
+
+**Registry version:** `1.1.0` -> `1.2.0`. No formula or band changed; the bump follows the
+frozen golden policy (testing.md §4: a golden change requires a registry/twin version bump),
+which takes precedence over the narrower risk-engine.md wording ("bumps on any formula/band
+change"). Recorded as a resolved spec conflict.
+
+**Golden regeneration (`pytest backend/tests/golden --regen-golden`), diff reviewed:**
+- `seed_1001`-`seed_1005.json`: the sensitivity block only. `rank_stability_score: 1.0` is
+  replaced by `rank_spearman_mean`, `rank_spearman_min`, `top_driver_consistency`,
+  `severity_band_consistency`, `scenarios_evaluated` (14) and `scenarios_excluded` (0);
+  `registry_version` 1.1.0 -> 1.2.0. Composite, dimension, contribution and
+  baseline/min/max/score_range values are unchanged (seed 1001: mean 0.967, min 0.893,
+  top-driver 0.929, band 1.0).
+- `stress_seed_1001`-`stress_seed_1005.json`: `registry_version` 1.1.0 -> 1.2.0 and the
+  `result_hash` values, which change because the hash covers the whole result including its
+  versions. Every stress number (trajectories, KPI impacts, breaches, waterfall) is unchanged.
+
+**Tests:** 1130 passed, 0 failed; coverage 90%; Ruff and Mypy clean. New:
+`backend/tests/unit/test_sensitivity_d1.py` (14) and three `/risks` tests in
+`test_api_p0_contract.py`.

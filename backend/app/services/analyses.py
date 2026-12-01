@@ -37,12 +37,13 @@ from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.agents.graph import GRAPH_VERSION, build_orchestration_graph
 from backend.agents.llm import get_chat_model
+from backend.agents.nodes.scenario import translate_text
 from backend.agents.runner import RunOutcome, resume_graph_compact, run_graph_compact
 from backend.agents.state import RiskState, RunConfig, ScenarioRequest
 from backend.app.services.audit import record_audit
@@ -59,6 +60,8 @@ from backend.database.models import (
     RiskAssessment,
     RiskFactor,
     Scenario,
+    SimulationRun,
+    StressComparison,
 )
 from backend.risk_engine.contracts import REGISTRY_VERSION, MetricResult, SensitivityResult
 from backend.risk_engine.engine import QuantitativeRiskEngine
@@ -271,6 +274,7 @@ class AnalysisRunner:
                         translation={"mapping_notes": list(payload.get("mapping_notes") or [])},
                         status="awaiting_confirmation",
                         clamped=list(payload.get("clamped") or []),
+                        origin="run",
                     )
                 )
                 analysis.status = "running"
@@ -760,13 +764,16 @@ class AnalysisService:
             ended = _now()
             analysis.status = "cancelled"
             analysis.finished_at = ended
-            for scenario in self.session.scalars(
-                select(Scenario).where(
+            # Only the run's own pending scenario; standalone ones are independent.
+            self.session.execute(
+                update(Scenario)
+                .where(
                     Scenario.analysis_id == analysis.id,
+                    Scenario.origin == "run",
                     Scenario.status == "awaiting_confirmation",
                 )
-            ):
-                scenario.status = "cancelled"
+                .values(status="cancelled", updated_at=ended)
+            )
             run = self.latest_run(analysis)
             if run is not None and run.ended_at is None:
                 run.status = "cancelled"
@@ -786,27 +793,129 @@ class AnalysisService:
             {"status": analysis.status},
         )
 
-    def _require_pending_confirmation(
-        self, scenario: Scenario, analysis: Analysis, runner: AnalysisRunner
-    ) -> None:
-        if scenario.status != "awaiting_confirmation":
+    # scenarios added to an existing analysis (M8 P1) -------------------------------------------
+
+    def create_standalone_scenario(
+        self, analysis: Analysis, payload: Any, actor: UUID
+    ) -> Scenario:
+        """Add a scenario to a finished analysis without touching its run or results.
+
+        ``params``: validated now (``validated``). ``text``: translated with the same
+        bounded retries as the graph, stored ``awaiting_confirmation`` (FD-3); it must
+        be confirmed before a stress test can use it. Nothing is re-run.
+        """
+        if analysis.status not in ("completed", "needs_review"):
             raise AppError(
                 ErrorCode.RUN_STATE_INVALID,
-                "scenario is not awaiting confirmation",
-                {"status": scenario.status},
+                "scenarios can be added only to a completed or needs_review analysis",
+                {"status": analysis.status},
             )
-        if analysis.status != "running" or not runner.has_paused(analysis.id):
+        if payload.mode == "params":
+            validated = validate_params(payload.params, origin=ScenarioOrigin.FORM)
+            params = validated.params.model_dump(mode="json")
+            row = Scenario(
+                analysis_id=analysis.id,
+                name=str(params.get("name") or "") or None,
+                type="form",
+                params=params,
+                translation=None,
+                status="validated",
+                clamped=list(validated.clamped),
+                origin="standalone",
+            )
+        else:
+            model = get_chat_model()
+            if model is None:
+                raise AppError(
+                    ErrorCode.RUN_STATE_INVALID,
+                    "AI scenario translation is unavailable: no LLM is configured; "
+                    "use mode 'params' instead",
+                )
+            outcome = translate_text(payload.text, model)
+            if outcome.validated is None:
+                if outcome.failure == "rejected":
+                    raise AppError(
+                        outcome.code or ErrorCode.SCENARIO_OUT_OF_BOUNDS,
+                        "the translated scenario failed validation",
+                        {"detail": outcome.detail},
+                    )
+                raise AppError(
+                    ErrorCode.RUN_STATE_INVALID,
+                    "AI scenario translation is unavailable right now; try again or use "
+                    "mode 'params'",
+                    {"detail": outcome.detail},
+                )
+            translated = outcome.validated
+            params = translated.params.model_dump(mode="json")
+            row = Scenario(
+                analysis_id=analysis.id,
+                name=str(params.get("name") or "") or None,
+                type="ai",
+                source_text=payload.text,
+                params=params,
+                translation={"mapping_notes": list(translated.mapping_notes)},
+                status="awaiting_confirmation",
+                clamped=list(translated.clamped),
+                origin="standalone",
+            )
+        self.session.add(row)
+        self.session.flush()
+        record_audit(
+            self.session,
+            actor=str(actor),
+            action="scenario.create",
+            object_type="scenario",
+            object_id=str(row.id),
+            payload={"analysis_id": str(analysis.id), "mode": payload.mode},
+        )
+        self.session.commit()
+        return row
+
+    # confirm / cancel (both origins) -----------------------------------------------------------
+
+    def _require_paused_run(self, scenario: Scenario, analysis: Analysis, runner: Any) -> None:
+        if scenario.origin == "run" and (
+            analysis.status != "running" or not runner.has_paused(analysis.id)
+        ):
             raise AppError(
                 ErrorCode.RUN_STATE_INVALID,
                 "the paused run for this scenario is no longer available",
                 {"analysis_status": analysis.status},
             )
 
+    def _transition(self, scenario: Scenario, **values: Any) -> None:
+        """Move an awaiting scenario to a final state in ONE conditional UPDATE.
+
+        Only one of several concurrent or repeated requests can match
+        ``status = 'awaiting_confirmation'``; every other one gets 409.
+        """
+        result = self.session.execute(
+            update(Scenario)
+            .where(Scenario.id == scenario.id, Scenario.status == "awaiting_confirmation")
+            .values(updated_at=_now(), **values)
+        )
+        if result.rowcount != 1:  # type: ignore[attr-defined]
+            self.session.rollback()
+            raise AppError(
+                ErrorCode.RUN_STATE_INVALID,
+                "scenario is not awaiting confirmation (already confirmed or cancelled)",
+            )
+
     def confirm(
         self, scenario: Scenario, analysis: Analysis, runner: AnalysisRunner, actor: UUID
-    ) -> dict[str, Any]:
-        """Revalidate the stored (shown) params; returns the resume decision."""
-        self._require_pending_confirmation(scenario, analysis, runner)
+    ) -> dict[str, Any] | None:
+        """Revalidate the stored (shown) params and validate the scenario.
+
+        Returns the resume decision for a run-origin scenario (the caller schedules
+        the resume), or ``None`` for a standalone scenario (nothing is resumed).
+        """
+        if scenario.status != "awaiting_confirmation":
+            raise AppError(
+                ErrorCode.RUN_STATE_INVALID,
+                "scenario is not awaiting confirmation (already confirmed or cancelled)",
+                {"status": scenario.status},
+            )
+        self._require_paused_run(scenario, analysis, runner)
         notes = list((scenario.translation or {}).get("mapping_notes") or [])
         pending = validate_params(
             scenario.params,
@@ -816,35 +925,45 @@ class AnalysisService:
         )
         confirmed = confirm_scenario(pending)
         params = confirmed.params.model_dump(mode="json")
-        scenario.params = params
-        scenario.clamped = list(confirmed.clamped)
-        scenario.status = "validated"
+        clamped = list(confirmed.clamped)
+        self._transition(scenario, status="validated", params=params, clamped=clamped)
         record_audit(
             self.session,
             actor=str(actor),
             action="scenario.confirm",
             object_type="scenario",
             object_id=str(scenario.id),
-            payload={"analysis_id": str(analysis.id)},
+            payload={"analysis_id": str(analysis.id), "origin": scenario.origin},
         )
         self.session.commit()
+        self.session.refresh(scenario)
+        if scenario.origin == "standalone":
+            return None
         return {"decision": "confirm", "params": params, "mapping_notes": notes}
 
     def cancel_scenario(
         self, scenario: Scenario, analysis: Analysis, runner: AnalysisRunner, actor: UUID
-    ) -> str:
-        self._require_pending_confirmation(scenario, analysis, runner)
-        scenario.status = "cancelled"
+    ) -> str | None:
+        """Cancel an awaiting scenario; returns the resume decision for a run-origin one."""
+        if scenario.status != "awaiting_confirmation":
+            raise AppError(
+                ErrorCode.RUN_STATE_INVALID,
+                "scenario is not awaiting confirmation (already confirmed or cancelled)",
+                {"status": scenario.status},
+            )
+        self._require_paused_run(scenario, analysis, runner)
+        self._transition(scenario, status="cancelled")
         record_audit(
             self.session,
             actor=str(actor),
             action="scenario.cancel",
             object_type="scenario",
             object_id=str(scenario.id),
-            payload={"analysis_id": str(analysis.id)},
+            payload={"analysis_id": str(analysis.id), "origin": scenario.origin},
         )
         self.session.commit()
-        return "cancel"
+        self.session.refresh(scenario)
+        return None if scenario.origin == "standalone" else "cancel"
 
 
 def delete_company_analyses(session: Session, company_id: UUID) -> None:
@@ -857,6 +976,10 @@ def delete_company_analyses(session: Session, company_id: UUID) -> None:
     run_ids = select(AgentRun.id).where(AgentRun.analysis_id.in_(analysis_ids))
     session.execute(delete(GuardrailEventRow).where(GuardrailEventRow.agent_run_id.in_(run_ids)))
     session.execute(delete(AgentRun).where(AgentRun.analysis_id.in_(analysis_ids)))
+    session.execute(
+        delete(StressComparison).where(StressComparison.analysis_id.in_(analysis_ids))
+    )
+    session.execute(delete(SimulationRun).where(SimulationRun.analysis_id.in_(analysis_ids)))
     session.execute(delete(Scenario).where(Scenario.analysis_id.in_(analysis_ids)))
     session.execute(delete(RiskFactor).where(RiskFactor.analysis_id.in_(analysis_ids)))
     session.execute(delete(RiskAssessment).where(RiskAssessment.analysis_id.in_(analysis_ids)))

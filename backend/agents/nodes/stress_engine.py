@@ -111,6 +111,12 @@ def _to_engine_scenario(state_scenario: ValidatedScenario) -> sc.ValidatedScenar
     )
 
 
+def _ratio_value(ratio: Any) -> float | None:
+    """A monthly ratio's value, or None when the ratio is absent or undefined."""
+    value = getattr(ratio, "value", None) if ratio is not None else None
+    return float(value) if value is not None else None
+
+
 def _twin_result_from_run(run: Any) -> TwinResult:
     """Map a ``SimulationRunResult`` onto the frozen ``TwinResult`` state shape.
 
@@ -132,18 +138,11 @@ def _twin_result_from_run(run: Any) -> TwinResult:
                 "debt": month.total_debt,
                 "interest_expense": month.interest_expense,
                 "tax": month.tax,
-                "cash_runway_months": (
-                    float(month.cash_runway_months.value)
-                    if month.cash_runway_months is not None
-                    else None
-                ),
-                "dscr": (
-                    float(month.dscr.value) if month.dscr is not None else None
-                ),
-                "interest_coverage": (
-                    float(month.interest_coverage.value)
-                    if month.interest_coverage is not None else None
-                ),
+                # A ratio can be undefined (e.g. DSCR with no debt service): its
+                # ``value`` is then None and must stay None, never float(None).
+                "cash_runway_months": _ratio_value(month.cash_runway_months),
+                "dscr": _ratio_value(month.dscr),
+                "interest_coverage": _ratio_value(month.interest_coverage),
             }
         )
     kpis: dict[str, float] = {}

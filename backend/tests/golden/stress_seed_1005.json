@@ -1,6 +1,6 @@
 {
   "horizon_months": 12,
-  "registry_version": "1.1.0",
+  "registry_version": "1.2.0",
   "scenario_version": "1.0.0",
   "scenarios": {
     "combined_stress": {
@@ -197,7 +197,7 @@
           "stressed": -1.143741097030613
         }
       ],
-      "result_hash": "aea42a88092d9e30ebbf1261eb6e9fbb6c556fe97d997e53c0112f4764a1579e",
+      "result_hash": "3fca93fe2f2165513678ba2873068d7301cd1739953bf9c6bfdae40b7844c0c2",
       "scenario_name": "combined_stress",
       "validated_params_hash": "a159659a157e5b631d7c3270e411647ea1d9c6e1376ca7dbca284664cf657650",
       "waterfall": [
@@ -413,7 +413,7 @@
           "stressed": -1.2568826927830459
         }
       ],
-      "result_hash": "2493a4d6d01b1514467f3effee97e6169e1e794f1e150edb7b7d87dc1f2085ae",
+      "result_hash": "4b2a002372348915b494b8cac980bc720af1591ce8f20f76d287db81246f6731",
       "scenario_name": "demand_collapse",
       "validated_params_hash": "ff51546171fcecec8df97a9649a8119626597a9cd2683b2e6fd69db98d9aa54e",
       "waterfall": [
@@ -629,7 +629,7 @@
           "stressed": -0.8592398585772543
         }
       ],
-      "result_hash": "9a722ccbed2c3f4c779cbcd2b1a75c5620c3d98b399fe5254c5de23672c22f3e",
+      "result_hash": "81680faa9ebbdd35c0f90e5116cc11c7b6aa7bae158b7c1385abd802e955f410",
       "scenario_name": "recession",
       "validated_params_hash": "d8e3bcff5b396e6f44ea2249d59b8a4e9e6a1c55c165d8f576ec7b3cc537e4f1",
       "waterfall": [

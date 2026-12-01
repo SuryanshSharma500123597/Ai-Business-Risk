@@ -252,3 +252,18 @@ def test_financials_of_another_users_company_is_not_found(
         headers=intruder,
     )
     assert response.status_code == 404
+
+
+def test_timestamps_are_iso_utc_and_stable_across_reads(
+    api_client: TestClient, make_user: Headers
+) -> None:
+    """api.md §1: ISO-8601 UTC. SQLite returns naive values; they must not lose the offset."""
+    headers = make_user("a@example.com")
+    created = api_client.post(
+        "/api/v1/companies", json={"name": "T", "sector": "retail"}, headers=headers
+    ).json()
+    fetched = api_client.get(f"/api/v1/companies/{created['id']}", headers=headers).json()
+    listed = api_client.get("/api/v1/companies", headers=headers).json()["items"][0]
+    assert created["created_at"] == fetched["created_at"] == listed["created_at"]
+    assert created["updated_at"] == fetched["updated_at"]
+    assert created["created_at"].endswith("+00:00")

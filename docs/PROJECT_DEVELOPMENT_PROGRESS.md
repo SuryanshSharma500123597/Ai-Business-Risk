@@ -4,7 +4,7 @@ Resumable status log. Every number below was measured in this working tree unles
 Raw outputs: `.tmp/` (local scratch, git-ignored since the Phase A-C checkpoint); the reproducible subset is copied, with personal paths redacted, to `docs/evidence/phases-a-c/`.
 
 ## Current phase
-Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow implemented and verified, not yet committed. Phases F-H not started.
+Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 in progress: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) implemented and verified; steps 6-9 (instrumentation and migration 0005, explanations, Postman, docs) not started. Phases F-H not started.
 
 ## Baseline (before any change)
 - Tests: 756 collected, 745 passed, 11 failed, 0 skipped. Coverage 87% (7792 statements, 1021 missed).
@@ -280,7 +280,7 @@ Not done in Phase D (candidates for later):
 - `agents.md` (frozen) still draws the interrupt after the bounds node, while the code pauses inside the translator. The difference is recorded here rather than by editing the frozen document.
 - No API endpoint uses `resume_graph_compact` yet (Phase E).
 
-## Phase E - FastAPI backend (core workflow; not yet committed)
+## Phase E - FastAPI backend (core workflow; committed and pushed, `ee613b4`)
 Your decisions:
 - **Scope:** core workflow first.
 - **Storage:** a run snapshot plus the key tables.
@@ -347,7 +347,8 @@ Everything was inspected before building: the API had 9 routes (health, auth, co
 | `band_source` | named in api.md, never defined | `anchors` (frozen band anchors) or `edge_case` (frozen edge-case score) | the engine's two scoring paths |
 | `/risks.detail_available` | not in api.md | added (boolean) | marks the fallback explicitly: when false, metric `value`/`band_source` are null and `factors`/`per_weight` are empty because they are unknown, not absent |
 | `/risks` `sensitivity.score_range` | api.md shape has only `per_weight`; risk-engine.md §1 / spec §434 require the composite range | added | required by the frozen method; always available from the run |
-| **Dimension-rank stability: DEFERRED** | risk-engine.md §1 and spec §434/RQ4 require reporting it; the api.md `/risks` shape has no field for it (the documents conflict) | **not reported**; the engine still computes it and the run state keeps it | as implemented it ranks dimension *scores*, which do not depend on weights, so it is **always 1.0** (measured: 90/90 synthetic companies, 10 seeds x 3 health x 3 sectors; score range 1.19-2.38). Restoring it would mislead users. **Decision #1 stays open:** redesign (e.g. rank by contribution w'_d x S_d, which does change with weights) or drop it from the method. |
+| **Dimension-rank stability: RESOLVED by D1 (M8 P1 step 1)** | risk-engine.md §1 and spec §434/RQ4 require it; the api.md `/risks` shape has no field for it | contribution-based method, four separate measures, reported as the additive `composite.sensitivity.rank_stability` object; registry version 1.2.0 | the score-based measure was always 1.0; see "M8 P1 step 1" below |
+| `/risks` `per_weight` entries and `score_range` under D1 | `per_weight: [{dimension, minus20, plus20}]`; no rule for zero or concentrated weights | zero-weight dimensions have no entry; a direction that cannot be renormalized is `null` (a dimension with neither direction has no entry); `score_range` covers only evaluated scenarios | D1 excludes non-renormalizable scenarios instead of scoring them with stale weights; see "API-visible effects of D1" in M8 P1 step 1 |
 
 **Deferred (agreed scope):**
 - SSE `/events`;
@@ -410,8 +411,248 @@ The supervised HGB model gets no endpoint: it is research-only and not validated
   - PostgreSQL re-check **12/12** (`.tmp/pg_phaseE_f_check.out`).
 - **Tests:** new `test_api_p0_contract.py` (10); the E3 audit test was updated for the registration row. Full suite (`.tmp/phaseE_p0_pytest.txt`): **1101 passed, 0 failed; coverage 90%** (9333 statements, 913 missed). Ruff and Mypy (202 files) clean. PostgreSQL re-check **12/12** (`.tmp/pg_phaseE_p0_check.out`, includes the `/risks` detail and FK-safe delete of the new tables).
 
+## M8 P1 (in progress)
+Approved plan: D1 rank stability; D2 scope (essential: stress tests, breach-policy CRUD,
+scenarios on existing analyses, deterministic and SHAP explanations, agent-step and LLM-call
+instrumentation, full Postman coverage). Deferred: standalone simulations, SSE (FR10 stays an
+outstanding Must requirement), `/metrics`, EDGAR import, counterfactual and narrative
+explanations, stress dimension deltas. Single-worker, in-process execution is kept (no queue).
+
+### Step 1 - D1 rank stability (implemented, not committed)
+- **Method** (`backend/risk_engine/sensitivity.py`): each available dimension with weight > 0
+  is perturbed x1.2 and x0.8, one at a time, other weights renormalized; non-renormalizable
+  scenarios are excluded and counted (the old code silently kept stale weights). Rankings use
+  weighted contributions. Ties are scale-relative (|a-b| <= 1e-9 x max(|a|,|b|)), grouped
+  deterministically, with average ranks.
+- **Four independent measures** (never combined): mean and minimum Spearman correlation,
+  top-driver consistency (same top tie group), severity-band consistency. Each is `null` when
+  undefined; all four are `null` with fewer than two available dimensions.
+- **Storage:** the frozen state keeps sensitivity as `dict[str, float]`; an undefined measure is
+  an omitted key; `scenarios_evaluated`/`scenarios_excluded` are always present and mark the
+  new method.
+- **API:** additive `composite.sensitivity.rank_stability` on `/risks` (method, perturbation,
+  counts, the four measures, `top_drivers_baseline`, caveats); `null` for runs stored before D1.
+- **API-visible effects of D1 on existing `/risks` fields** (response shapes unchanged; these
+  follow from the approved method, not from a methodology change):
+  - **Zero-weight dimensions are not perturbed** (x1.2 or x0.8 of zero changes nothing), so they
+    have no `per_weight` entry. Before D1 they had one whose two values equalled the baseline.
+    Unavailable dimensions had no entry before either.
+  - **A direction that cannot be renormalized is `null`** in `per_weight` (`minus20` or
+    `plus20`) and is counted in `scenarios_excluded`. This happens with concentrated custom
+    weights: `+20%` when the dimension's weight is at least 5/6 (it would reach 100%), and both
+    directions when every other weight is zero; a dimension with both directions excluded has
+    no entry.
+  - **`score_range` can differ from the old value for such weights.** It now spans only the
+    baseline and the evaluated scenarios. Before D1 a non-renormalizable scenario was still
+    scored: the other weights were left unchanged, so the weights passed to the composite no
+    longer summed to 1, and the composite then rescaled them across the available dimensions.
+    That score entered the range. For weights where every scenario renormalizes, including the
+    default weights, `score_range` is unchanged.
+- **Registry version 1.1.0 -> 1.2.0.** Spec conflict found and resolved by your decision:
+  testing.md §4 (frozen) requires a registry/twin version bump for any golden change, while
+  risk-engine.md ties the bump to formula/band changes; D1 changes neither, but regenerates
+  goldens, so the golden policy was applied. Runs stored earlier keep 1.1.0.
+- **Goldens regenerated and reviewed** (entry in `docs/development-log.md`): seed goldens change
+  only in the sensitivity block and `registry_version`; stress goldens only in
+  `registry_version` and their `result_hash` (the hash covers the versions). No score,
+  contribution or stress value changed.
+- **Verification:** 1130 passed, 0 failed; coverage 90%; Ruff and Mypy clean. New
+  `test_sensitivity_d1.py` (14 tests: SciPy agreement on 200 tie cases, scale invariance,
+  null/exclusion/zero-weight cases, a band flip at composite 49.8, real companies vary) and
+  three `/risks` tests.
+
+### Step 2 - migration 0004 (implemented, not committed)
+`backend/database/migrations/versions/0004_stress_policies.py`, models in `backend/database/models.py`.
+- **New tables:**
+  - `breach_policies`: user-owned, versioned through `previous_id` (a plain version chain, no
+    FK), soft delete through `deleted_at` (**extension**, not in database.md).
+  - `simulation_runs`: database.md columns plus `created_at`.
+  - `stress_comparisons`: database.md columns plus the documented extensions
+    (`breach_policy_id`, `policy_snapshot`, `below_bridge`, `interaction_residual`,
+    `dimension_deltas_note`, `scenario_name`, `dataset_sha256`, `versions`, `result_hash`,
+    `created_by`, `created_at`).
+- **Existing tables:**
+  - `scenarios.origin` (`run`/`standalone`, NOT NULL, default `run`, CHECK; existing rows ->
+    `run`);
+  - `created_at` added to `agent_runs`, `guardrail_events`, `risk_assessments` and
+    `risk_factors` (closes the database.md §1 gap found in Phase E). Existing rows are
+    backfilled from the parent's real timestamps (`started_at`; the parent run's
+    `started_at`; the analysis's `finished_at`, else `created_at`), with `CURRENT_TIMESTAMP`
+    only when none exists. Then NOT NULL with `DEFAULT CURRENT_TIMESTAMP`; the ORM also sets
+    it. SQLite uses batch mode (table copy); PostgreSQL uses ALTER COLUMN.
+- **Foreign keys** (each indexed):
+  - `breach_policies.created_by` -> users CASCADE;
+  - `simulation_runs.analysis_id`/`scenario_id` CASCADE;
+  - `stress_comparisons.analysis_id`/`scenario_id`/`created_by` CASCADE;
+  - `baseline_run_id`/`stressed_run_id` **NO ACTION** (checked at statement end, so an
+    analysis cascade removes the comparison and both runs together);
+  - `breach_policy_id` SET NULL.
+- **Company deletion of the new tables: completed in step 5.** `delete_company_analyses`
+  explicitly removes `stress_comparisons`, then `simulation_runs`, before scenarios (SQLite
+  here does not enforce FKs; PostgreSQL also cascades). Tested in step 5 on SQLite and live
+  PostgreSQL.
+- **Verification:**
+  - SQLite migration tests (6, three new): backfill values, the fallback, NOT NULL plus the
+    server default, the origin CHECK, data kept through downgrade and re-upgrade, every new
+    FK indexed with the expected delete rule.
+  - Offline PostgreSQL DDL: `.tmp/pg_offline_0004.sql`.
+  - Live PostgreSQL 18.3: **16/16** (`.tmp/pg_m8_0004_check.out`), including NO ACTION
+    blocking a lone run delete, SET NULL keeping the history row, and the one-statement
+    analysis cascade.
+  - Full suite: 1133 passed, 0 failed; coverage 90%; Ruff and Mypy clean.
+
+### Step 3 - breach-policy API (implemented, not committed)
+Files: `backend/app/{api,schemas,services}/breach_policies.py`; router registered in
+`backend/app/main.py`. **Extension:** api.md and database.md have no breach-policy contract.
+- **Endpoints:**
+  - `GET /api/v1/breach-policies` (current versions, `{total, items}`, limit/offset);
+  - `POST` (201);
+  - `GET /{id}` (any non-deleted version the user owns, so history can be read);
+  - `PUT /{id}` (201: writes a new version row with `previous_id`; old rows are never edited);
+  - `DELETE /{id}` (204: soft delete of the latest version).
+- **Rules:**
+  - user-owned: another user's or a deleted policy gives 404;
+  - only the latest version can be versioned or deleted, otherwise 409 `RUN_STATE_INVALID`
+    (no branching chains);
+  - deleting the latest version removes the whole policy: an older version never becomes
+    "latest" again;
+  - stored threshold values are never rewritten.
+- **Validation:**
+  - `name` 1-120 characters, not blank;
+  - `runway_months` 0-36, `dscr` and `interest_coverage` 0-10 (inclusive), each finite;
+  - booleans rejected;
+  - at least one threshold set;
+  - unknown fields rejected (cash buffer, funding gap and the current-ratio proxy are not
+    configurable).
+
+  `resolved` shows the thresholds the engine would apply, with the frozen simulation.md §5
+  defaults (6 months, 1.2, 1.5) for null fields.
+- **Audit:** `breach_policy.create`, `breach_policy.version`, `breach_policy.delete`; rejected
+  requests write nothing.
+- **Bug found and fixed:** API timestamps were not consistently ISO-8601 UTC (api.md §1). On
+  SQLite a row serialized with `+00:00` right after creation and without an offset when read
+  back (PostgreSQL was unaffected). New `backend/app/timestamps.py` (`iso_utc`) is now used by
+  every timestamp the API returns (companies, analyses, weights, audit, breach policies).
+  Regression test in `test_api_companies_data.py`.
+- **Verification:**
+  - `test_api_breach_policies.py` (21 tests): defaults in `resolved`, 10 invalid bodies, non-finite
+    values, inclusive bounds, versioning and history, latest-only versioning and deletion, soft
+    delete without resurrecting older versions, ownership, pagination, audit trail;
+  - the OpenAPI operation list includes the 5 new operations;
+  - full suite **1155 passed, 0 failed; coverage 91%**; Ruff and Mypy clean.
+
+### Step 4 - scenarios on an existing analysis; safe confirm/cancel (implemented, not committed)
+- **`POST /api/v1/analyses/{id}/scenarios`** (api.md shapes; `text` or `params` only, so `preset`
+  is not accepted):
+  - `params`: validated now; 201 `{scenario_id, validated_params, clamped}`.
+  - `text`: translated with the graph's own bounded retries, through the new
+    `agents.nodes.scenario.translate_text`, but **without a graph or interrupt**; stored
+    `awaiting_confirmation`; 201 `{scenario_id, translated_params, mapping_notes, status}`.
+  - Allowed only for `completed`/`needs_review` analyses (409 otherwise).
+  - Stored with `origin = 'standalone'`. **Nothing is re-run:** the analysis row, its run
+    snapshot, guardrail events, risk rows and run scenarios are byte-identical before and after
+    (tested).
+  - **api.md ambiguity X10 resolved as planned:** "params ... (runs per FD-3)" is read as
+    "validated directly, no confirmation"; a stress test is a separate request (step 5).
+- **Errors:**
+  - text with no LLM configured: 409 with a clear message;
+  - translation unavailable (provider down, or malformed output after retries): 409;
+  - translation rejected by the engine: 422 with the engine's own code (e.g.
+    `SCENARIO_OUT_OF_BOUNDS`, now carried as a structured field instead of inside a message);
+  - out-of-bounds params: 422, no row written.
+
+  There is no 503 in the frozen error table, so "unavailable" uses 409; this is recorded here.
+- **Confirm/cancel for both origins:**
+  - A standalone scenario is validated or cancelled in place and **resumes nothing**.
+  - A run-origin scenario resumes its paused run as before.
+  - Status changes are now **one conditional UPDATE**
+    (`... WHERE id = :id AND status = 'awaiting_confirmation'`); a request that matches no row
+    gets 409 and writes no audit row. **This fixes a Phase E race:** the old code checked the
+    status, then wrote, so two concurrent confirms could both pass.
+  - The runner tags its pause scenario `origin = 'run'`.
+  - Analysis cancel only cancels the run's own pending scenario (also a conditional UPDATE),
+    never standalone ones.
+- **Audit:** `scenario.create` (with mode); `scenario.confirm`/`cancel` now record the origin.
+- **Verification:**
+  - `test_api_scenarios_standalone.py` (15 tests): shapes; the analysis left untouched for
+    params and for text + confirm; cancel; no-LLM; rejected translation; mode validation; no row
+    on rejection; only finished analyses; ownership;
+  - a **stale request** that read the scenario before another request confirmed it loses at
+    the UPDATE (409, no second audit row);
+  - a repeated run-origin confirm gives 200 then 409, a late cancel 409, exactly one resume;
+  - analysis cancel leaves standalone scenarios alone.
+
+  Full suite **1170 passed, 0 failed; coverage 91%**; Ruff and Mypy clean.
+
+### Step 5 - stress-test API (implemented, not committed)
+Files: `backend/app/{api,schemas,services}/stress_tests.py`; routes registered in `main.py`;
+`delete_company_analyses` extended.
+- **Endpoints:**
+  - `POST /api/v1/analyses/{id}/stress-tests` with `{scenario_id, breach_policy_id?}`
+    returns **200** with the full result (approved deviation X2: synchronous, so not
+    `202 {stress_test_id}`; `breach_policy_id` is extension X3);
+  - `GET /api/v1/stress-tests/{id}` returns the same object.
+- **One engine:** the API calls `simulation.stress.run_stress`; nothing is recomputed
+  elsewhere. The stored scenario params are revalidated through the engine (and confirmed for
+  AI scenarios), which also yields the provenance hash. For the same scenario, the breaches
+  match the in-graph stress run (tested).
+- **Guards** (all before any write):
+  - analysis owned and `completed`/`needs_review`;
+  - scenario of this analysis (otherwise 404) and `validated`
+    (`awaiting_confirmation` gives 409 `SCENARIO_PENDING_CONFIRM`; cancelled gives 409);
+  - policy is the user's latest version (another user's gives 404, a superseded one 409);
+  - **the stored company data still hashes to the analysis's input snapshot** (otherwise 409).
+- **Persistence:** one transaction writes exactly two `simulation_runs` (baseline:
+  `is_baseline`, no scenario; stressed: the scenario) and one `stress_comparisons` row that owns
+  them.
+  - Runs store all engine months, the summary, and the rest of the run in
+    `params_snapshot.run_meta`.
+  - The comparison stores the full KPI comparison, breaches, waterfall, below-EBITDA bridge,
+    residual, the dimension-delta note, a **copy of the applied thresholds**, the dataset
+    hash, and in `versions` the engine versions, validated-params hash and engine notes.
+  - The response is rebuilt from these three rows only; the engine's `StressTestResult` can be
+    rebuilt exactly and its `result_hash` recomputed (tested on SQLite and PostgreSQL).
+- **Outputs (simulation.md §5):**
+  - monthly trajectories for both runs (revenue, gross profit, EBITDA, EBIT, net income, cash,
+    debt, receivables, inventory, payables, DSCR, interest coverage, runway; ratios `null` when
+    undefined);
+  - KPI comparison at trough and end, breaches with status, waterfall and bridge;
+  - `dimension_deltas: null` plus the engine note (deferred D-6-7); the current-ratio proxy
+    rule is reported `unevaluable`.
+- **Defect fixed in passing** (`agents/nodes/stress_engine.py`): the graph's stress node did
+  `float(month.dscr.value)` (also for interest coverage and runway). An undefined ratio has
+  `value = None`, which would crash the graph with `TypeError`. It now keeps `None`.
+- **Audit:** `stress_test.create`.
+- **Verification:**
+  - `test_api_stress_tests.py` (13 tests): every §5 output; waterfall closes within 0.5%;
+    GET equals POST; rebuild plus hash; an independent `run_stress` reproduces the hash; same
+    inputs give the same hash; agreement with the graph run; policies move breached months in
+    the expected direction and their thresholds reach the engine; versioning or deleting a
+    policy leaves a stored result unchanged; pending and cancelled scenarios; scenario of
+    another analysis; changed company data; ownership; audit; company deletion.
+  - Note from testing: under the -10% revenue shock the stressed DSCR is negative (EBITDA goes
+    below zero), so even a 0.01 threshold still breaches; policies change **which months**
+    breach.
+  - Live PostgreSQL **9/9** (`.tmp/pg_m8_s5_check.out`).
+  - Full suite **1183 passed, 0 failed; coverage 91%**; Ruff and Mypy clean.
+- **Review follow-up (before the steps 1-5 commit):**
+  - removed the unused `StressTestService.list_for_analysis` (no route uses it; api.md has no
+    list endpoint);
+  - new tests:
+    - a confirmed AI scenario is stress-tested through the engine's confirm step, and its hash
+      reproduces;
+    - an unfinished analysis (`running`, `failed`) gives 409 with nothing written;
+    - an unknown or malformed stress-test id gives 404;
+    - a text scenario whose LLM provider fails gives 409 with no row written
+      (`test_api_scenarios_standalone.py`);
+    - the graph stress node keeps undefined ratios as `null` (`test_m5_stress.py`; fails
+      against the old `float(value)` code);
+  - D1's API-visible effects documented under step 1 and in the deviation table;
+  - full suite **1190 passed, 0 failed; coverage 91%**; `services/stress_tests.py` 100%;
+    Ruff and Mypy clean (213 files).
+
 ## Blockers needing your decision
-1. **Rank-stability score is vacuous:** it ranks dimension scores under weight perturbations, and scores do not depend on weights, so it is always 1.0 (re-measured: 90/90 companies). Options: rank by contribution (weight x score), or drop the metric. (Spearman formula itself is now correct.) Until decided, the API does not report it (explicit DEFERRED deviation, Phase E); the required score range is reported.
+1. ~~**Rank-stability score is vacuous**~~ - **decided (D1, Option A extended) and implemented** in M8 P1 step 1.
 2. **Other agent-reported engine issues (not verified, not changed):** silent imputations without a MISSING status (quick-ratio inventory -> 0, DSCR interest/short-term debt -> 0, missing operating cash flow scored "not constrained", empty commodity exposure -> 0), and the graph aggregator passing no market inputs so market/equity/rate metrics are never scored. Fixing them changes scores and goldens (another registry bump).
 3. **Concentration spec ambiguity:** keep customers/suppliers in the Concentration `hhi` average (current, literal section 7) or exclude them (literal "no double counting" in sections 5-6)?
 4. ~~Regenerate the stale Kaggle evaluation artifacts~~ and ~~the hard-coded cross-dataset matrix~~ - both done (section 2b).

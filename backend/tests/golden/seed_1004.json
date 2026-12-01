@@ -53,14 +53,19 @@
     }
   },
   "missing_dimensions": [],
-  "registry_version": "1.1.0",
+  "registry_version": "1.2.0",
   "seed": 1004,
   "sensitivity": {
     "baseline_score": 42.56488681664132,
     "max_score": 43.522955043485034,
     "min_score": 41.60681858979761,
-    "rank_stability_score": 1.0,
-    "score_range": 1.9161364536874217
+    "rank_spearman_mean": 0.9591836734693878,
+    "rank_spearman_min": 0.8928571428571429,
+    "scenarios_evaluated": 14,
+    "scenarios_excluded": 0,
+    "score_range": 1.9161364536874217,
+    "severity_band_consistency": 1.0,
+    "top_driver_consistency": 0.8571428571428571
   },
   "total_contributions": 42.56488681664133
 }

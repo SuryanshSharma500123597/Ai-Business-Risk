@@ -10,6 +10,8 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from backend.app.timestamps import iso_utc
+
 # Allowed data sources (frozen in backend/database/models.py).
 VALID_DATA_ORIGIN = ("synthetic", "manual", "edgar")
 
@@ -74,7 +76,7 @@ class CompanySummary(BaseModel):
             sector=obj.sector,
             currency=obj.currency,
             data_origin=obj.data_origin,
-            created_at=obj.created_at.isoformat(),
+            created_at=iso_utc(obj.created_at),
         )
 
 
@@ -178,6 +180,6 @@ class CompanyDetail(BaseModel):
             description=obj.description,
             data_origin=obj.data_origin,
             generator_config=obj.generator_config,
-            created_at=obj.created_at.isoformat(),
-            updated_at=obj.updated_at.isoformat(),
+            created_at=iso_utc(obj.created_at),
+            updated_at=iso_utc(obj.updated_at),
         )

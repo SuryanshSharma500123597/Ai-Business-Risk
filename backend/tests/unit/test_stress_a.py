@@ -125,7 +125,7 @@ def test_versions_and_hash_stamped() -> None:
         "1.0.0",
         "1.0.0",
         "1.0.0",
-        REGISTRY_VERSION,  # bumped to 1.1.0 when the concentration wiring was fixed
+        REGISTRY_VERSION,  # 1.1.0: concentration wiring fix; 1.2.0: D1 sensitivity method
     )
     assert r.validated_params_hash == v.provenance.validated_params_hash
     assert len(r.result_hash) == 64

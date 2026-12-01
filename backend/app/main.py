@@ -14,7 +14,9 @@ from sqlalchemy import text
 
 from backend.app.api import analyses as analyses_module
 from backend.app.api import auth as auth_module
+from backend.app.api import breach_policies as breach_policies_module
 from backend.app.api import companies as companies_module
+from backend.app.api import stress_tests as stress_tests_module
 from backend.app.api import weights_audit as weights_audit_module
 from backend.app.errors import error_responses, install_error_handlers
 from backend.app.logging import configure_logging
@@ -67,6 +69,19 @@ def create_app() -> FastAPI:
         weights_audit_module.weights_router, prefix="/api/v1/weights", responses=common
     )
     app.include_router(weights_audit_module.audit_router, prefix="/api/v1/audit", responses=common)
+
+    # --- Breach policies (M8 P1) ---
+    app.include_router(
+        breach_policies_module.router, prefix="/api/v1/breach-policies", responses=common
+    )
+
+    # --- Stress tests (M8 P1) ---
+    app.include_router(
+        stress_tests_module.analysis_stress_router, prefix="/api/v1/analyses", responses=common
+    )
+    app.include_router(
+        stress_tests_module.stress_router, prefix="/api/v1/stress-tests", responses=common
+    )
 
     # --- Health (unauthenticated, always available) ---
     @app.get("/api/v1/health")

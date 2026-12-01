@@ -66,8 +66,8 @@ def test_risk_sensitivity_has_frozen_per_weight_shape(
 ) -> None:
     risks = _risks(api_client, owner, _company(api_client, owner)["id"])
     per_weight = risks["composite"]["sensitivity"]["per_weight"]
-    assert set(risks["composite"]["sensitivity"]) == {"per_weight", "score_range"}
-    assert "rank_stability_score" not in str(risks)  # vacuous metric: deliberately not reported
+    assert set(risks["composite"]["sensitivity"]) == {"per_weight", "score_range", "rank_stability"}
+    assert "rank_stability_score" not in str(risks)  # the old vacuous measure is gone
     perturbed = [row[k] for row in per_weight for k in ("minus20", "plus20")]
     assert risks["composite"]["sensitivity"]["score_range"] == pytest.approx(
         max(perturbed) - min(perturbed)
@@ -102,7 +102,7 @@ def test_risk_results_are_persisted_and_consistent(
         assert {r.dimension for r in rows} == set(risks["dimensions"])
         for row in rows:
             assert row.score == risks["dimensions"][row.dimension]["score"]
-            assert row.method_version == "1.1.0"
+            assert row.method_version == "1.2.0"
         assert session.scalar(select(func.count()).select_from(RiskFactor)) == len(risks["factors"])
 
 
@@ -160,6 +160,7 @@ def _assert_fallback(risks: dict[str, Any]) -> None:
     assert risks["factors"] == []
     assert risks["composite"]["sensitivity"]["per_weight"] == []
     assert risks["composite"]["sensitivity"]["score_range"] > 0  # still from the run
+    assert risks["composite"]["sensitivity"]["rank_stability"] is not None  # from the run state
 
 
 def _assert_no_detail_rows(factory: sessionmaker[Session]) -> None:
@@ -437,3 +438,78 @@ def test_first_mismatch_detects_every_difference(mutate: Any, expected: str | No
         assert found is None
     else:
         assert found is not None and found.startswith(expected)
+
+
+# --- D1: rank stability on /risks -----------------------------------------------------------------
+
+
+def test_rank_stability_reports_four_separate_measures(
+    api_client: TestClient, owner: dict[str, str]
+) -> None:
+    risks = _risks(api_client, owner, _company(api_client, owner)["id"])
+    rank = risks["composite"]["sensitivity"]["rank_stability"]
+    assert rank["method"] == "spearman_of_weighted_contributions"
+    assert rank["scenarios_evaluated"] == 14 and rank["scenarios_excluded"] == 0
+    for key in ("spearman_mean", "spearman_min"):
+        assert -1.0 <= rank[key] <= 1.0
+    for key in ("top_driver_consistency", "severity_band_consistency"):
+        assert 0.0 <= rank[key] <= 1.0
+    assert rank["spearman_min"] <= rank["spearman_mean"]
+    assert "stability_score" not in rank and "combined" not in str(rank)  # never combined
+    assert rank["top_drivers_baseline"]
+    assert set(rank["top_drivers_baseline"]) <= set(risks["dimensions"])
+    contributions = risks["composite"]["contributions"]
+    top = max(contributions[d] for d in risks["dimensions"])
+    assert all(contributions[d] == pytest.approx(top) for d in rank["top_drivers_baseline"])
+    assert any("weight choice" in c for c in rank["caveats"])
+    assert any("20%" in c for c in rank["caveats"])
+
+
+def test_rank_stability_matches_an_independent_engine_run(
+    api_client: TestClient, owner: dict[str, str]
+) -> None:
+    risks = _risks(api_client, owner, _company(api_client, owner)["id"])
+    rank = risks["composite"]["sensitivity"]["rank_stability"]
+    report = QuantitativeRiskEngine().evaluate_company(
+        generate_company(SyntheticCompanyConfig(seed=1001, periods=24))
+    )
+    assert rank["spearman_mean"] == pytest.approx(report.sensitivity.rank_spearman_mean)
+    assert rank["spearman_min"] == pytest.approx(report.sensitivity.rank_spearman_min)
+    assert rank["top_driver_consistency"] == pytest.approx(
+        report.sensitivity.top_driver_consistency
+    )
+    assert rank["severity_band_consistency"] == pytest.approx(
+        report.sensitivity.severity_band_consistency
+    )
+
+
+def test_rank_stability_null_semantics() -> None:
+    """Omitted state keys serialize as null; a pre-D1 run reports no rank stability."""
+    from uuid import uuid4
+
+    from backend.agents.state import CompositeResult, DimensionScore, RiskState
+    from backend.app.api.analyses import _rank_stability
+
+    def state(summary: dict[str, float]) -> RiskState:
+        return RiskState(
+            run_id=uuid4(),
+            analysis_id=uuid4(),
+            company_id=uuid4(),
+            dimension_scores={"liquidity": DimensionScore(score=40.0)},
+            composite=CompositeResult(
+                score=40.0, contributions={"liquidity": 40.0}, sensitivity_summary=summary
+            ),
+        )
+
+    legacy = state({"score_range": 0.0, "rank_stability_score": 1.0})
+    assert _rank_stability(legacy) is None
+    single = _rank_stability(
+        state({"score_range": 0.0, "scenarios_evaluated": 2.0, "scenarios_excluded": 0.0})
+    )
+    assert single is not None
+    dumped = single.model_dump()
+    assert dumped["spearman_mean"] is None and dumped["spearman_min"] is None
+    assert dumped["top_driver_consistency"] is None
+    assert dumped["severity_band_consistency"] is None
+    assert dumped["top_drivers_baseline"] is None  # fewer than two dimensions
+    assert dumped["scenarios_evaluated"] == 2

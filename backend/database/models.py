@@ -26,6 +26,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    text,
 )
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -48,6 +49,19 @@ BigIntPK = BigInteger().with_variant(Integer(), "sqlite")
 
 def utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+#: Server-side default for ``created_at`` columns added from migration 0004 on
+#: (database.md §1: ``created_at TIMESTAMPTZ NOT NULL DEFAULT now()``).
+#: ``CURRENT_TIMESTAMP`` is ``now()`` on PostgreSQL and valid on SQLite.
+SERVER_NOW = text("CURRENT_TIMESTAMP")
+
+
+def created_at_column() -> Mapped[datetime]:
+    """``created_at`` with the ORM default and the database default."""
+    return mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, server_default=SERVER_NOW
+    )
 
 
 class Base(DeclarativeBase):
@@ -267,6 +281,7 @@ class Scenario(Base):
         CheckConstraint(
             "status IN ('validated', 'awaiting_confirmation', 'cancelled')", name="status"
         ),
+        CheckConstraint("origin IN ('run', 'standalone')", name="origin"),
         Index("ix_scenarios_analysis_id", "analysis_id"),
     )
 
@@ -281,6 +296,11 @@ class Scenario(Base):
     translation: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
     status: Mapped[str] = mapped_column(Text, nullable=False)
     clamped: Mapped[list[str] | None] = mapped_column(JSONType)
+    # 'run': created with the analysis request or by the run's confirmation pause;
+    # 'standalone': added later through POST /analyses/{id}/scenarios (migration 0004).
+    origin: Mapped[str] = mapped_column(
+        Text, nullable=False, default="run", server_default=text("'run'")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )
@@ -302,6 +322,7 @@ class AgentRun(Base):
     ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     final_state: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
     status: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class GuardrailEventRow(Base):
@@ -320,6 +341,7 @@ class GuardrailEventRow(Base):
     severity: Mapped[str] = mapped_column(Text, nullable=False)
     action: Mapped[str] = mapped_column(Text, nullable=False)
     detail: Mapped[Any] = mapped_column(JSONType)
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class AuditLog(Base):
@@ -354,6 +376,7 @@ class RiskAssessment(Base):
     score: Mapped[float] = mapped_column(Double, nullable=False)
     metric_scores: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
     method_version: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at_column()
 
 
 class RiskFactor(Base):
@@ -373,3 +396,109 @@ class RiskFactor(Base):
     severity: Mapped[str | None] = mapped_column(Text)
     explanation: Mapped[str | None] = mapped_column(Text)
     formula_id: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = created_at_column()
+
+
+# --- M8 P1 (migration 0004): breach policies, simulation runs, stress comparisons ----------
+
+
+class BreachPolicy(Base):
+    """User-owned stress breach thresholds (extension: not in database.md).
+
+    Versioned: ``PUT`` writes a new row whose ``previous_id`` points at the old one
+    (no FK: a plain version chain). ``DELETE`` sets ``deleted_at`` (soft delete).
+    A ``None`` threshold means the frozen default of simulation.md §5.
+    """
+
+    __tablename__ = "breach_policies"
+    __table_args__ = (Index("ix_breach_policies_created_by", "created_by"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    runway_months: Mapped[float | None] = mapped_column(Double)
+    dscr: Mapped[float | None] = mapped_column(Double)
+    interest_coverage: Mapped[float | None] = mapped_column(Double)
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    previous_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class SimulationRun(Base):
+    """One twin projection (database.md §3). ``scenario_id`` is NULL for a baseline."""
+
+    __tablename__ = "simulation_runs"
+    __table_args__ = (
+        Index("ix_simulation_runs_analysis_id", "analysis_id"),
+        Index("ix_simulation_runs_scenario_id", "scenario_id"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    analysis_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("analyses.id", ondelete="CASCADE")
+    )
+    scenario_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("scenarios.id", ondelete="CASCADE")
+    )
+    is_baseline: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    horizon_months: Mapped[int] = mapped_column(Integer, nullable=False)
+    trajectories: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    kpis: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    params_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    created_at: Mapped[datetime] = created_at_column()
+
+
+class StressComparison(Base):
+    """One baseline-vs-stressed comparison owning exactly two simulation runs.
+
+    Frozen columns (database.md §3) plus documented extensions: the policy link and
+    its threshold snapshot, the below-EBITDA bridge, the interaction residual, the
+    dimension-delta note, the scenario name, the dataset hash, versions, the result
+    hash and the creator. The run FKs use NO ACTION (checked at statement end), so
+    an analysis cascade can remove the comparison and both runs in one delete.
+    """
+
+    __tablename__ = "stress_comparisons"
+    __table_args__ = (
+        Index("ix_stress_comparisons_analysis_id", "analysis_id"),
+        Index("ix_stress_comparisons_scenario_id", "scenario_id"),
+        Index("ix_stress_comparisons_baseline_run_id", "baseline_run_id"),
+        Index("ix_stress_comparisons_stressed_run_id", "stressed_run_id"),
+        Index("ix_stress_comparisons_breach_policy_id", "breach_policy_id"),
+        Index("ix_stress_comparisons_created_by", "created_by"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    analysis_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False
+    )
+    scenario_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("scenarios.id", ondelete="CASCADE"), nullable=False
+    )
+    baseline_run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("simulation_runs.id", ondelete="NO ACTION"), nullable=False
+    )
+    stressed_run_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("simulation_runs.id", ondelete="NO ACTION"), nullable=False
+    )
+    kpi_deltas: Mapped[list[Any]] = mapped_column(JSONType, nullable=False)
+    breaches: Mapped[list[Any]] = mapped_column(JSONType, nullable=False)
+    waterfall: Mapped[list[Any]] = mapped_column(JSONType, nullable=False)
+    dimension_deltas: Mapped[Any | None] = mapped_column(JSONType)
+    breach_policy_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("breach_policies.id", ondelete="SET NULL")
+    )
+    policy_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    below_bridge: Mapped[list[Any]] = mapped_column(JSONType, nullable=False)
+    interaction_residual: Mapped[float] = mapped_column(Double, nullable=False)
+    dimension_deltas_note: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
+    scenario_name: Mapped[str] = mapped_column(Text, nullable=False)
+    dataset_sha256: Mapped[str] = mapped_column(Text, nullable=False)
+    versions: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    result_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    created_by: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    created_at: Mapped[datetime] = created_at_column()

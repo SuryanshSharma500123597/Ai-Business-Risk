@@ -64,7 +64,12 @@ def _profile(seed: int) -> dict[str, Any]:
             "min_score": sensitivity.min_score,
             "max_score": sensitivity.max_score,
             "score_range": sensitivity.score_range,
-            "rank_stability_score": sensitivity.rank_stability_score,
+            "rank_spearman_mean": sensitivity.rank_spearman_mean,
+            "rank_spearman_min": sensitivity.rank_spearman_min,
+            "top_driver_consistency": sensitivity.top_driver_consistency,
+            "severity_band_consistency": sensitivity.severity_band_consistency,
+            "scenarios_evaluated": sensitivity.scenarios_evaluated,
+            "scenarios_excluded": sensitivity.scenarios_excluded,
         },
     }
 
