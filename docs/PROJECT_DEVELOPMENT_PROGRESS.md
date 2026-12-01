@@ -4,7 +4,7 @@ Resumable status log. Every number below was measured in this working tree unles
 Raw outputs: `.tmp/` (local scratch, git-ignored since the Phase A-C checkpoint); the reproducible subset is copied, with personal paths redacted, to `docs/evidence/phases-a-c/`.
 
 ## Current phase
-Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 in progress: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) committed and pushed (`029109f`); step 6 (migration 0005 and run instrumentation) committed and pushed (`e31c3a9`); step 7 (explanations) implemented and verified, not committed; steps 8-9 (Postman, docs) not started. Phases F-H not started.
+Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 in progress: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) committed and pushed (`029109f`); step 6 (migration 0005 and run instrumentation) committed and pushed (`e31c3a9`); step 7 (explanations) committed and pushed (`9d77759`); step 8 (Postman and HTTP integration tests) implemented and verified, not committed; step 9 (docs) not started. Phases F-H not started.
 
 ## Baseline (before any change)
 - Tests: 756 collected, 745 passed, 11 failed, 0 skipped. Coverage 87% (7792 statements, 1021 missed).
@@ -727,7 +727,7 @@ Files: `backend/observability/run_trace.py` (new); migration `0005_instrumentati
     `observability/run_trace.py` 98%, `agents/graph.py` 100%; Ruff and Mypy clean
     (218 files).
 
-### Step 7 - explanations (implemented, not committed)
+### Step 7 - explanations (committed, `9d77759`)
 Files: `backend/app/services/explanations.py`, `backend/app/schemas/explanations.py`,
 `backend/app/api/explanations.py` (new); router registered in `main.py`; the runner's final
 save calls `write_explanations`. No schema change: migration 0005's `explanations` table is
@@ -775,6 +775,92 @@ used as is.
   - live PostgreSQL **8/8** (`.tmp/pg_m8_s7_check.out`);
   - full suite **1270 passed, 0 failed; coverage 91%** (10376 statements, 899 missed); the
     three new modules 100%; Ruff and Mypy clean (223 files).
+
+### Step 8 - Postman and HTTP integration tests (implemented, not committed)
+Files (11; no API, business-logic, schema or migration change):
+- modified: `docs/postman/AI_Business_Risk_M8.postman_collection.json` and
+  `docs/postman/AI_Business_Risk_M8.postman_environment.json` (rewritten; they held 2 untested
+  auth requests with a placeholder password), `README.md` (§12.4 and §13.1 now describe the
+  implemented API), this document;
+- new: `docs/postman/README.md` (guide; the held-back `POSTMAN_TESTING_GUIDE.md` is untouched),
+  `scripts/build_postman_collection.py`, `scripts/run_postman.ps1`,
+  `scripts/fake_llm_server.py`, `backend/tests/integration/test_postman_collection.py`,
+  `backend/tests/unit/test_fake_llm_server.py`,
+  `backend/tests/unit/test_run_postman_safeguards.py`.
+- **Collection:** 14 ordered folders, 115 requests, 281 assertions, covering all 35 registered
+  operations (checked against the app's OpenAPI by a test): setup and auth, companies, weights,
+  analyses (202 then polling), pause/confirm/cancel, risk results, breach policies, scenarios,
+  stress tests, trace, explanations, audit, cleanup. It registers throw-away users with
+  generated credentials, passes ids through environment variables, never stores tokens,
+  passwords or database ids, and deletes its data at the end. Key invariants asserted over
+  HTTP: composite = sum of contributions; waterfall closes within 0.5%; GET stress test equals
+  POST; deterministic explanation layer equals `/risks` (residual < 1e-9); SHAP layer equals
+  `/anomalies`; trace usage equals the listed calls; the translator is `interrupted` then `ok`
+  across a confirmation; ownership (404), missing/invalid token (401), unfinished state (409),
+  validation (422).
+- **Builder:** the JSON is generated, so it is reproducible; a test fails if the committed files
+  differ from the builder, if an operation is not exercised, if a request has no assertion, or
+  if a JWT, credential or non-zero UUID appears.
+- **Runner** (`scripts/run_postman.ps1`, Windows PowerShell):
+  - **Port check first:** before creating any run folder, database or process it checks that
+    127.0.0.1:8765 (API) and 127.0.0.1:8766 (fake LLM) are free; if either is in use it aborts
+    with an error naming the port and the owning PID, and starts, stops or changes nothing.
+  - **Database isolation:** scratch SQLite under `.tmp\postman_run\` or a scratch database on the
+    throwaway PostgreSQL cluster (127.0.0.1:55432); any other URL is refused and port 5432 is
+    never used. It migrates with the scratch URL passed to Alembic explicitly.
+  - **Own-process verification:** it starts the fake LLM and uvicorn on 127.0.0.1 with a random
+    JWT secret, fails at once if either exits during startup, and after the health check
+    verifies that the exact processes it started are alive and are the only listeners on their
+    ports (checked against each started process and its child, because the venv `python.exe`
+    is a launcher). A healthy HTTP answer alone is not accepted.
+  - **Newman** 6.2.1 via `npx` (npm cache in `.tmp`; no `package.json`, no project dependency).
+  - **Report redaction:** after the run, generated passwords, JWTs/access tokens and
+    `Authorization` values are replaced by `[REDACTED]` in `newman.json`, including inside the
+    saved response bodies, and the file is re-checked (the run fails if anything remains); test
+    names, assertions, status codes and statistics are kept. Newman's run itself is unchanged.
+  - **Cleanup:** it stops only the processes it started and drops the PostgreSQL scratch
+    database.
+  - Dot-sourcing the script only defines its functions; the safeguard tests use this.
+- **TEST-ONLY fake LLM** (`scripts/fake_llm_server.py`): standard library, loopback only,
+  fixed answers per prompt kind (scenario candidate revenue -12%), deterministic `usage`
+  (characters / 4), no request logging; wired through the existing `ollama` setting, so
+  `/trace` shows provider `ollama`/model `llama3.1` for its calls. Documented as never for use
+  outside local tests; no application code references it.
+- **Results** (final runs, with all safeguards):
+  - Newman on SQLite: 133 requests executed (115 + polling repeats, which vary with machine
+    load), **281/281 assertions passed**, 0 failed; ports verified free and owned; report
+    redacted (`.tmp/newman_sqlite.out`);
+  - Newman on PostgreSQL 18.3: 134 requests, **281/281 passed**, 0 failed; ports verified free
+    and owned; report redacted; no scratch database left; cluster stopped afterwards
+    (`.tmp/newman_postgres.out`);
+  - an independent check of both saved reports found no JWT, no unredacted token, password or
+    `Authorization` value (including decoded response bodies), with all 281 assertions, the 115
+    request names and the statistics kept;
+  - new pytest tests: 4 collection checks, 4 fake-LLM tests (including a round trip through
+    the production adapter), 8 runner-safeguard tests (Windows only, skipped elsewhere: free
+    and occupied ports, port 5432 refused, the real runner aborting on an occupied port without
+    creating anything, own listener accepted, exited process and foreign listener rejected,
+    redaction of a representative report);
+  - two defects found and fixed during validation:
+    - the fake server answered an unknown path before reading the request body, which on
+      Windows resets the connection (the client saw `ReadError` instead of 404; it failed once
+      in the full suite). It now reads the body first;
+    - the first runner did not check its ports, so it could have tested a server it had not
+      started; the port check and own-process verification above close this;
+  - full suite **1286 passed, 0 failed; coverage 91%** (10376 statements, 899 missed); Ruff
+    and Mypy clean (226 files).
+- **Limitations:**
+  - `failed`/`needs_review` analyses and crashing runs cannot be produced over HTTP on demand
+    (covered by pytest); a successful manual financials upload is not exercised (validation
+    is);
+  - not implemented and therefore not in the collection: SSE, `/metrics`, simulations, EDGAR
+    import, L3/L4 explanations, a stress-test list and a report-by-id endpoint;
+  - the runner is Windows PowerShell only;
+  - the four reports from runs made before redaction existed
+    (`.tmp/postman_run/20261201_195058_sqlite`, `..._200236_postgres`, `..._200922_sqlite`,
+    `..._201001_postgres`) still contain those runs' throwaway credentials. `.tmp/` is
+    git-ignored, each run's JWT secret was random and never saved, and the databases were
+    scratch databases; they were left untouched.
 
 ## Blockers needing your decision
 1. ~~**Rank-stability score is vacuous**~~ - **decided (D1, Option A extended) and implemented** in M8 P1 step 1.

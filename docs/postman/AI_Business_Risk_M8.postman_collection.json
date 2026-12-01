@@ -1,18 +1,60 @@
 {
   "info": {
     "name": "AI Business Risk M8 API",
-    "schema": "https://schema.getpostman.com/schema/collection/v2.1.0",
-    "description": "Postman collection for AI Business Risk M8 Backend and Domain API Completion"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "End-to-end tests of every implemented /api/v1 operation (M8 P1 step 8). Run top to bottom against an ISOLATED test server (scripts/run_postman.ps1): it registers throw-away users, creates its own data and deletes it at the end. The AI-scenario requests need the TEST-ONLY fake LLM provider (scripts/fake_llm_server.py). See docs/postman/README.md."
   },
   "item": [
     {
-      "name": "Authentication",
+      "name": "00 Setup",
+      "description": "Health, two throw-away users (owner and intruder), current user.",
       "item": [
         {
-          "name": "Register",
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"health contract\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b).to.have.all.keys(\"status\", \"db\", \"llm\", \"version\");",
+                  "  pm.expect(b.status).to.eql(\"ok\");",
+                  "  pm.expect(b.db).to.be.true;",
+                  "});",
+                  "pm.test(\"an LLM is configured (the test-only fake provider)\", () => pm.expect(pm.response.json().llm).to.eql(\"configured\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register owner",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{base_url}}/api/v1/auth/register",
               "host": [
@@ -27,21 +69,52 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"test@test.com\",\n  \"password\": \"Test1234!\"\n}",
+              "raw": "{\n  \"email\": \"{{owner_email}}\",\n  \"password\": \"{{owner_password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Throw-away credentials generated per run (never stored in the files).",
+                  "const tag = pm.variables.replaceIn(\"{{$randomUUID}}\").slice(0, 8);",
+                  "pm.environment.set(\"owner_email\", `postman-owner-${tag}@example.com`);",
+                  "pm.environment.set(\"owner_password\", \"Pm\" + pm.variables.replaceIn(\"{{$randomUUID}}\") + \"A1\");"
+                ]
+              }
             },
-            "description": "Register a new user"
-          }
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"body has access_token, token_type, expires_in, user\", () => pm.expect(pm.response.json()).to.include.all.keys(\"access_token\", \"token_type\", \"expires_in\", \"user\"));",
+                  "pm.test(\"token type is bearer\", () => pm.expect(pm.response.json().token_type.toLowerCase()).to.eql(\"bearer\"));",
+                  "pm.test(\"user has no password field\", () => pm.expect(pm.response.json().user).to.not.have.any.keys(\"password\", \"password_hash\"));",
+                  "pm.environment.set(\"access_token\", pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "Login",
+          "name": "Login owner",
           "request": {
             "method": "POST",
-            "header": [],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "url": {
               "raw": "{{base_url}}/api/v1/auth/login",
               "host": [
@@ -56,47 +129,5380 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "raw": "{\n  \"email\": \"{{owner_email}}\",\n  \"password\": \"{{owner_password}}\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has access_token, token_type, expires_in, user\", () => pm.expect(pm.response.json()).to.include.all.keys(\"access_token\", \"token_type\", \"expires_in\", \"user\"));",
+                  "pm.test(\"token type is bearer\", () => pm.expect(pm.response.json().token_type.toLowerCase()).to.eql(\"bearer\"));",
+                  "pm.test(\"user has no password field\", () => pm.expect(pm.response.json().user).to.not.have.any.keys(\"password\", \"password_hash\"));",
+                  "pm.environment.set(\"access_token\", pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register intruder",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
             },
-            "description": "Login and get JWT access token"
-          }
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{intruder_email}}\",\n  \"password\": \"{{intruder_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const tag = pm.variables.replaceIn(\"{{$randomUUID}}\").slice(0, 8);",
+                  "pm.environment.set(\"intruder_email\", `postman-intruder-${tag}@example.com`);",
+                  "pm.environment.set(\"intruder_password\", \"Pm\" + pm.variables.replaceIn(\"{{$randomUUID}}\") + \"A1\");"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.environment.set(\"intruder_token\", pm.response.json().access_token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Current user",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has id, email, role, created_at\", () => pm.expect(pm.response.json()).to.include.all.keys(\"id\", \"email\", \"role\", \"created_at\"));",
+                  "pm.test(\"it is the owner\", () => pm.expect(pm.response.json().email).to.eql(pm.environment.get(\"owner_email\")));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "01 Auth negatives",
+      "description": "Missing/invalid tokens, bad credentials, weak passwords.",
+      "item": [
+        {
+          "name": "Me without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error envelope with code UNAUTHORIZED\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"UNAUTHORIZED\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Me with invalid token",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer not.a.valid-token"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error envelope with code UNAUTHORIZED\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"UNAUTHORIZED\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login with wrong password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{owner_email}}\",\n  \"password\": \"Wrong-Passw0rd\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error envelope with code UNAUTHORIZED\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"UNAUTHORIZED\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register weak password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"postman-weak@example.com\",\n  \"password\": \"short\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code VALIDATION_ERROR\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register duplicate email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{owner_email}}\",\n  \"password\": \"{{owner_password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code VALIDATION_ERROR\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});",
+                  "pm.test(\"names the email field\", () => pm.expect(pm.response.json().error.details.field).to.eql(\"email\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register missing fields",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code VALIDATION_ERROR\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 Companies",
+      "description": "Create (synthetic and manual), read, update, validation, ownership.",
+      "item": [
+        {
+          "name": "Create synthetic company",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Manufacturing\",\n  \"sector\": \"manufacturing\",\n  \"currency\": \"INR\",\n  \"data_origin\": \"synthetic\",\n  \"generator_config\": {\n    \"seed\": 1001,\n    \"periods\": 24\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"body has id, name, sector, currency, data_origin, generator_config, period_count, coverage_report, periods\", () => pm.expect(pm.response.json()).to.include.all.keys(\"id\", \"name\", \"sector\", \"currency\", \"data_origin\", \"generator_config\", \"period_count\", \"coverage_report\", \"periods\"));",
+                  "pm.test(\"24 generated periods\", () => pm.expect(pm.response.json().period_count).to.eql(24));",
+                  "pm.environment.set(\"company_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create manual company (no data)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman Empty Retail\",\n  \"sector\": \"retail\",\n  \"data_origin\": \"manual\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"no periods yet\", () => pm.expect(pm.response.json().period_count).to.eql(0));",
+                  "pm.environment.set(\"manual_company_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List companies",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies?limit=10&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "10"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has total, items\", () => pm.expect(pm.response.json()).to.include.all.keys(\"total\", \"items\"));",
+                  "pm.test(\"lists exactly the two companies created\", () => {",
+                  "  const b = pm.response.json();",
+                  "  pm.expect(b.total).to.eql(2);",
+                  "  pm.expect(b.items.map(c => c.id)).to.include(pm.environment.get(\"company_id\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get company",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has id, name, sector, currency, data_origin, generator_config, period_count, coverage_report, periods\", () => pm.expect(pm.response.json()).to.include.all.keys(\"id\", \"name\", \"sector\", \"currency\", \"data_origin\", \"generator_config\", \"period_count\", \"coverage_report\", \"periods\"));",
+                  "pm.test(\"24 period summaries\", () => pm.expect(pm.response.json().periods).to.have.lengthOf(24));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update company",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"Updated by the Postman collection\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"description updated\", () => pm.expect(pm.response.json().description).to.eql(\"Updated by the Postman collection\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create company invalid body",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code VALIDATION_ERROR\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create synthetic company invalid generator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Too short\",\n  \"sector\": \"manufacturing\",\n  \"data_origin\": \"synthetic\",\n  \"generator_config\": {\n    \"seed\": 7,\n    \"periods\": 6\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code VALIDATION_ERROR\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Ingest financials empty list",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{manual_company_id}}/financials",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{manual_company_id}}",
+                "financials"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"periods\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code VALIDATION_ERROR\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get company as intruder",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update company as intruder",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"description\": \"x\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get company malformed id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/not-a-uuid",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "not-a-uuid"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 Weights",
+      "description": "Custom composite weights: create, list, version, validation.",
+      "item": [
+        {
+          "name": "Create weights",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/weights",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "weights"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman weights\",\n  \"weights\": {\n    \"financial_strength\": 0.2,\n    \"liquidity\": 0.2,\n    \"market\": 0.1,\n    \"credit\": 0.2,\n    \"operational\": 0.1,\n    \"concentration\": 0.1,\n    \"macro\": 0.1\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"body has id, name, weights, is_default\", () => pm.expect(pm.response.json()).to.include.all.keys(\"id\", \"name\", \"weights\", \"is_default\"));",
+                  "pm.environment.set(\"weights_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List weights",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/weights?limit=50&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "weights"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has total, items\", () => pm.expect(pm.response.json()).to.include.all.keys(\"total\", \"items\"));",
+                  "pm.test(\"includes the new weights\", () => pm.expect(pm.response.json().items.map(w => w.id)).to.include(pm.environment.get(\"weights_id\")));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "New weights version",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/weights/{{weights_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "weights",
+                "{{weights_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman weights v2\",\n  \"weights\": {\n    \"financial_strength\": 0.3,\n    \"liquidity\": 0.1,\n    \"market\": 0.1,\n    \"credit\": 0.2,\n    \"operational\": 0.1,\n    \"concentration\": 0.1,\n    \"macro\": 0.1\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"a new id\", () => pm.expect(pm.response.json().id).to.not.eql(pm.environment.get(\"weights_id\")));",
+                  "pm.environment.set(\"weights_v2_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create weights missing dimensions",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/weights",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "weights"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"bad\",\n  \"weights\": {\n    \"liquidity\": 0.5\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code VALIDATION_ERROR\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 Analyses",
+      "description": "Start analyses (202) and poll until finished or paused.",
+      "item": [
+        {
+          "name": "Start ML analysis",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}/analyses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}",
+                "analyses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"include_ml\": true,\n  \"seed\": 1001\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 202\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"body has analysis_id, status, scenario_confirmation_required\", () => pm.expect(pm.response.json()).to.include.all.keys(\"analysis_id\", \"status\", \"scenario_confirmation_required\"));",
+                  "pm.test(\"accepted as pending\", () => pm.expect(pm.response.json().status).to.eql(\"pending\"));",
+                  "pm.environment.set(\"analysis_id\", pm.response.json().analysis_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Poll ML analysis",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait between polls (the analysis runs in the background after the 202).",
+                  "const wait = Number(pm.environment.get(\"poll_interval_ms\") || 500);",
+                  "setTimeout(() => {}, wait);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const attempts = Number(pm.environment.get(\"poll_attempts\") || 0);",
+                  "const limit = Number(pm.environment.get(\"poll_max_attempts\") || 120);",
+                  "const done = body.status !== \"pending\" && body.status !== \"running\";",
+                  "if (!done && attempts < limit && pm.response.code === 200) {",
+                  "  pm.environment.set(\"poll_attempts\", attempts + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_attempts\", 0);",
+                  "  pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"polling finished before the attempt limit\", () => pm.expect(done).to.be.true);",
+                  "  pm.test(\"completed with a composite score\", () => {",
+                  "    pm.expect(body.status).to.eql(\"completed\");",
+                  "    pm.expect(body.composite_score).to.be.a(\"number\");",
+                  "    pm.expect(body.error).to.be.null;",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start analysis with custom weights",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}/analyses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}",
+                "analyses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"weights_id\": \"{{weights_v2_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 202\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"body has analysis_id, status, scenario_confirmation_required\", () => pm.expect(pm.response.json()).to.include.all.keys(\"analysis_id\", \"status\", \"scenario_confirmation_required\"));",
+                  "pm.test(\"accepted as pending\", () => pm.expect(pm.response.json().status).to.eql(\"pending\"));",
+                  "pm.environment.set(\"plain_analysis_id\", pm.response.json().analysis_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Poll weights analysis",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{plain_analysis_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{plain_analysis_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait between polls (the analysis runs in the background after the 202).",
+                  "const wait = Number(pm.environment.get(\"poll_interval_ms\") || 500);",
+                  "setTimeout(() => {}, wait);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const attempts = Number(pm.environment.get(\"poll_attempts\") || 0);",
+                  "const limit = Number(pm.environment.get(\"poll_max_attempts\") || 120);",
+                  "const done = body.status !== \"pending\" && body.status !== \"running\";",
+                  "if (!done && attempts < limit && pm.response.code === 200) {",
+                  "  pm.environment.set(\"poll_attempts\", attempts + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_attempts\", 0);",
+                  "  pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"polling finished before the attempt limit\", () => pm.expect(done).to.be.true);",
+                  "  pm.test(\"completed with a composite score\", () => {",
+                  "    pm.expect(body.status).to.eql(\"completed\");",
+                  "    pm.expect(body.composite_score).to.be.a(\"number\");",
+                  "    pm.expect(body.error).to.be.null;",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start params-scenario analysis",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}/analyses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}",
+                "analyses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenario\": {\n    \"mode\": \"params\",\n    \"params\": {\n      \"name\": \"Postman revenue shock\",\n      \"revenue_change_pct\": -10.0\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 202\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"body has analysis_id, status, scenario_confirmation_required\", () => pm.expect(pm.response.json()).to.include.all.keys(\"analysis_id\", \"status\", \"scenario_confirmation_required\"));",
+                  "pm.test(\"accepted as pending\", () => pm.expect(pm.response.json().status).to.eql(\"pending\"));",
+                  "pm.test(\"params scenarios never wait for confirmation\", () => pm.expect(pm.response.json().scenario_confirmation_required).to.be.false);",
+                  "pm.environment.set(\"params_analysis_id\", pm.response.json().analysis_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Poll params analysis",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{params_analysis_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{params_analysis_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait between polls (the analysis runs in the background after the 202).",
+                  "const wait = Number(pm.environment.get(\"poll_interval_ms\") || 500);",
+                  "setTimeout(() => {}, wait);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const attempts = Number(pm.environment.get(\"poll_attempts\") || 0);",
+                  "const limit = Number(pm.environment.get(\"poll_max_attempts\") || 120);",
+                  "const done = body.status !== \"pending\" && body.status !== \"running\";",
+                  "if (!done && attempts < limit && pm.response.code === 200) {",
+                  "  pm.environment.set(\"poll_attempts\", attempts + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_attempts\", 0);",
+                  "  pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"polling finished before the attempt limit\", () => pm.expect(done).to.be.true);",
+                  "  pm.test(\"completed with a composite score\", () => {",
+                  "    pm.expect(body.status).to.eql(\"completed\");",
+                  "    pm.expect(body.composite_score).to.be.a(\"number\");",
+                  "    pm.expect(body.error).to.be.null;",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List company analyses",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}/analyses?limit=50&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}",
+                "analyses"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has total, items\", () => pm.expect(pm.response.json()).to.include.all.keys(\"total\", \"items\"));",
+                  "pm.test(\"three analyses\", () => pm.expect(pm.response.json().total).to.eql(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start analysis on company without data",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{manual_company_id}}/analyses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{manual_company_id}}",
+                "analyses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error envelope with code DATA_COVERAGE_LOW\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"DATA_COVERAGE_LOW\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start analysis unknown weights",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}/analyses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}",
+                "analyses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"weights_id\": \"00000000-0000-0000-0000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start analysis unknown preset",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}/analyses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}",
+                "analyses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenario\": {\n    \"mode\": \"preset\",\n    \"preset_id\": \"no_such_preset\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start analysis as intruder",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}/analyses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}",
+                "analyses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel a completed analysis",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "cancel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error envelope with code RUN_STATE_INVALID\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"RUN_STATE_INVALID\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get analysis malformed id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/not-a-uuid",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "not-a-uuid"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get analysis unknown id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/00000000-0000-0000-0000-000000000000",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "00000000-0000-0000-0000-000000000000"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get analysis as intruder",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start text-scenario analysis (confirm path)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}/analyses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}",
+                "analyses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenario\": {\n    \"mode\": \"text\",\n    \"text\": \"Revenue drops about 12 percent\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 202\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"body has analysis_id, status, scenario_confirmation_required\", () => pm.expect(pm.response.json()).to.include.all.keys(\"analysis_id\", \"status\", \"scenario_confirmation_required\"));",
+                  "pm.test(\"accepted as pending\", () => pm.expect(pm.response.json().status).to.eql(\"pending\"));",
+                  "pm.test(\"confirmation required\", () => pm.expect(pm.response.json().scenario_confirmation_required).to.be.true);",
+                  "pm.environment.set(\"text_analysis_id\", pm.response.json().analysis_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Poll until awaiting confirmation",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{text_analysis_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{text_analysis_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait between polls (the analysis runs in the background after the 202).",
+                  "const wait = Number(pm.environment.get(\"poll_interval_ms\") || 500);",
+                  "setTimeout(() => {}, wait);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const attempts = Number(pm.environment.get(\"poll_attempts\") || 0);",
+                  "const limit = Number(pm.environment.get(\"poll_max_attempts\") || 120);",
+                  "const done = body.status === \"running\" && !!body.pending_scenario_id;",
+                  "if (!done && attempts < limit && pm.response.code === 200) {",
+                  "  pm.environment.set(\"poll_attempts\", attempts + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_attempts\", 0);",
+                  "  pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"polling finished before the attempt limit\", () => pm.expect(done).to.be.true);",
+                  "  pm.environment.set(\"pending_scenario_id\", body.pending_scenario_id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start text-scenario analysis (cancel path)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}/analyses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}",
+                "analyses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenario\": {\n    \"mode\": \"text\",\n    \"text\": \"Revenue falls\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 202\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"body has analysis_id, status, scenario_confirmation_required\", () => pm.expect(pm.response.json()).to.include.all.keys(\"analysis_id\", \"status\", \"scenario_confirmation_required\"));",
+                  "pm.test(\"accepted as pending\", () => pm.expect(pm.response.json().status).to.eql(\"pending\"));",
+                  "pm.environment.set(\"cancel_text_analysis_id\", pm.response.json().analysis_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Poll second paused analysis",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{cancel_text_analysis_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{cancel_text_analysis_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait between polls (the analysis runs in the background after the 202).",
+                  "const wait = Number(pm.environment.get(\"poll_interval_ms\") || 500);",
+                  "setTimeout(() => {}, wait);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const attempts = Number(pm.environment.get(\"poll_attempts\") || 0);",
+                  "const limit = Number(pm.environment.get(\"poll_max_attempts\") || 120);",
+                  "const done = body.status === \"running\" && !!body.pending_scenario_id;",
+                  "if (!done && attempts < limit && pm.response.code === 200) {",
+                  "  pm.environment.set(\"poll_attempts\", attempts + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_attempts\", 0);",
+                  "  pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"polling finished before the attempt limit\", () => pm.expect(done).to.be.true);",
+                  "  pm.environment.set(\"cancel_scenario_id\", body.pending_scenario_id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Start text-scenario analysis (abort path)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}/analyses",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}",
+                "analyses"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenario\": {\n    \"mode\": \"text\",\n    \"text\": \"Costs rise\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 202\", () => pm.response.to.have.status(202));",
+                  "pm.test(\"body has analysis_id, status, scenario_confirmation_required\", () => pm.expect(pm.response.json()).to.include.all.keys(\"analysis_id\", \"status\", \"scenario_confirmation_required\"));",
+                  "pm.test(\"accepted as pending\", () => pm.expect(pm.response.json().status).to.eql(\"pending\"));",
+                  "pm.environment.set(\"abort_text_analysis_id\", pm.response.json().analysis_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Poll third paused analysis",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{abort_text_analysis_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{abort_text_analysis_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait between polls (the analysis runs in the background after the 202).",
+                  "const wait = Number(pm.environment.get(\"poll_interval_ms\") || 500);",
+                  "setTimeout(() => {}, wait);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const attempts = Number(pm.environment.get(\"poll_attempts\") || 0);",
+                  "const limit = Number(pm.environment.get(\"poll_max_attempts\") || 120);",
+                  "const done = body.status === \"running\" && !!body.pending_scenario_id;",
+                  "if (!done && attempts < limit && pm.response.code === 200) {",
+                  "  pm.environment.set(\"poll_attempts\", attempts + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_attempts\", 0);",
+                  "  pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"polling finished before the attempt limit\", () => pm.expect(done).to.be.true);",
+                  "  ",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 Pause, confirm, cancel",
+      "description": "Unsupported transitions while paused, then resume.",
+      "item": [
+        {
+          "name": "Explanations while paused",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{text_analysis_id}}/explanations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{text_analysis_id}}",
+                "explanations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error envelope with code RUN_STATE_INVALID\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"RUN_STATE_INVALID\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});",
+                  "pm.test(\"reports the running status\", () => pm.expect(pm.response.json().error.details.status).to.eql(\"running\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stress test while paused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{text_analysis_id}}/stress-tests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{text_analysis_id}}",
+                "stress-tests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenario_id\": \"{{pending_scenario_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error envelope with code RUN_STATE_INVALID\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"RUN_STATE_INVALID\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add scenario while paused",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{text_analysis_id}}/scenarios",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{text_analysis_id}}",
+                "scenarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"params\",\n  \"params\": {\n    \"name\": \"Postman revenue shock\",\n    \"revenue_change_pct\": -10.0\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error envelope with code RUN_STATE_INVALID\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"RUN_STATE_INVALID\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm as intruder",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/scenarios/{{pending_scenario_id}}/confirm",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{pending_scenario_id}}",
+                "confirm"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm scenario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/scenarios/{{pending_scenario_id}}/confirm",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{pending_scenario_id}}",
+                "confirm"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has scenario_id, validated_params, clamped\", () => pm.expect(pm.response.json()).to.include.all.keys(\"scenario_id\", \"validated_params\", \"clamped\"));",
+                  "pm.test(\"the fake provider translation (-12% revenue)\", () => pm.expect(pm.response.json().validated_params.revenue_change_pct).to.eql(-12));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Poll confirmed analysis",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{text_analysis_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{text_analysis_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait between polls (the analysis runs in the background after the 202).",
+                  "const wait = Number(pm.environment.get(\"poll_interval_ms\") || 500);",
+                  "setTimeout(() => {}, wait);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const attempts = Number(pm.environment.get(\"poll_attempts\") || 0);",
+                  "const limit = Number(pm.environment.get(\"poll_max_attempts\") || 120);",
+                  "const done = body.status !== \"pending\" && body.status !== \"running\";",
+                  "if (!done && attempts < limit && pm.response.code === 200) {",
+                  "  pm.environment.set(\"poll_attempts\", attempts + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_attempts\", 0);",
+                  "  pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"polling finished before the attempt limit\", () => pm.expect(done).to.be.true);",
+                  "  pm.test(\"completed after confirmation\", () => pm.expect(body.status).to.eql(\"completed\"));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm again",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/scenarios/{{pending_scenario_id}}/confirm",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{pending_scenario_id}}",
+                "confirm"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error envelope with code RUN_STATE_INVALID\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"RUN_STATE_INVALID\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel scenario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/scenarios/{{cancel_scenario_id}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{cancel_scenario_id}}",
+                "cancel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"cancelled\", () => pm.expect(pm.response.json()).to.eql({scenario_id: pm.environment.get(\"cancel_scenario_id\"), status: \"cancelled\"}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Poll cancelled-scenario analysis",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{cancel_text_analysis_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{cancel_text_analysis_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Wait between polls (the analysis runs in the background after the 202).",
+                  "const wait = Number(pm.environment.get(\"poll_interval_ms\") || 500);",
+                  "setTimeout(() => {}, wait);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "const attempts = Number(pm.environment.get(\"poll_attempts\") || 0);",
+                  "const limit = Number(pm.environment.get(\"poll_max_attempts\") || 120);",
+                  "const done = body.status !== \"pending\" && body.status !== \"running\";",
+                  "if (!done && attempts < limit && pm.response.code === 200) {",
+                  "  pm.environment.set(\"poll_attempts\", attempts + 1);",
+                  "  postman.setNextRequest(pm.info.requestName);",
+                  "} else {",
+                  "  pm.environment.set(\"poll_attempts\", 0);",
+                  "  pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "  pm.test(\"polling finished before the attempt limit\", () => pm.expect(done).to.be.true);",
+                  "  pm.test(\"completed without the scenario\", () => pm.expect(body.status).to.eql(\"completed\"));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm a cancelled scenario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/scenarios/{{cancel_scenario_id}}/confirm",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{cancel_scenario_id}}",
+                "confirm"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error envelope with code RUN_STATE_INVALID\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"RUN_STATE_INVALID\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel a paused analysis",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{abort_text_analysis_id}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{abort_text_analysis_id}}",
+                "cancel"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"cancelled\", () => pm.expect(pm.response.json().status).to.eql(\"cancelled\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm unknown scenario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/scenarios/00000000-0000-0000-0000-000000000000/confirm",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "00000000-0000-0000-0000-000000000000",
+                "confirm"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 Risk results",
+      "description": "Risks, anomalies, mitigations, report.",
+      "item": [
+        {
+          "name": "Risks",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/risks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "risks"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has dimensions, composite, factors, detail_available\", () => pm.expect(pm.response.json()).to.include.all.keys(\"dimensions\", \"composite\", \"factors\", \"detail_available\"));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"composite score, severity and weights\", () => {",
+                  "  pm.expect(b.composite.score).to.be.within(0, 100);",
+                  "  pm.expect(b.composite.severity).to.be.a(\"string\").and.not.empty;",
+                  "  const w = Object.values(b.composite.weights_used).reduce((s, v) => s + v, 0);",
+                  "  pm.expect(w).to.be.closeTo(1, 1e-9);",
+                  "});",
+                  "pm.test(\"composite = sum of dimension contributions\", () => {",
+                  "  const s = Object.values(b.composite.contributions).reduce((t, v) => t + v, 0);",
+                  "  pm.expect(s).to.be.closeTo(b.composite.score, 1e-6);",
+                  "});",
+                  "pm.test(\"dimensions carry scored metrics\", () => {",
+                  "  pm.expect(Object.keys(b.dimensions).length).to.be.above(0);",
+                  "  for (const d of Object.values(b.dimensions)) {",
+                  "    pm.expect(d).to.include.all.keys(\"score\", \"severity\", \"metrics\");",
+                  "    for (const m of d.metrics) pm.expect(m).to.include.all.keys(\"formula_id\", \"value\", \"score\", \"band_source\", \"contribution\");",
+                  "  }",
+                  "});",
+                  "pm.test(\"sensitivity: per_weight, score_range, rank stability (D1)\", () => {",
+                  "  const s = b.composite.sensitivity;",
+                  "  pm.expect(s).to.have.all.keys(\"per_weight\", \"score_range\", \"rank_stability\");",
+                  "  pm.expect(s.score_range).to.be.at.least(0);",
+                  "  pm.expect(s.rank_stability.method).to.eql(\"spearman_of_weighted_contributions\");",
+                  "  pm.expect(s.rank_stability.scenarios_evaluated).to.be.above(0);",
+                  "});",
+                  "pm.test(\"detail stored\", () => pm.expect(b.detail_available).to.be.true);",
+                  "pm.test(\"factors listed\", () => pm.expect(b.factors.length).to.be.above(0));",
+                  "pm.environment.set(\"risks_snapshot\", JSON.stringify(b));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Risks with custom weights",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{plain_analysis_id}}/risks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{plain_analysis_id}}",
+                "risks"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"weights version names the custom weights\", () => pm.expect(pm.response.json().composite.weights_version).to.eql(\"weights:\" + pm.environment.get(\"weights_v2_id\")));",
+                  "pm.test(\"weights used are the custom ones\", () => pm.expect(pm.response.json().composite.weights_used.financial_strength).to.eql(0.3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Risks as intruder",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/risks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "risks"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Risks without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/risks",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "risks"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error envelope with code UNAUTHORIZED\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"UNAUTHORIZED\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anomalies (ML on)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/anomalies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "anomalies"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has enabled, items\", () => pm.expect(pm.response.json()).to.include.all.keys(\"enabled\", \"items\"));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"enabled with flagged periods and SHAP drivers\", () => {",
+                  "  pm.expect(b.enabled).to.be.true;",
+                  "  pm.expect(b.items.length).to.be.above(0);",
+                  "  for (const a of b.items) {",
+                  "    pm.expect(a).to.have.all.keys(\"period\", \"score\", \"top_drivers\");",
+                  "    pm.expect(a.top_drivers.length).to.be.above(0);",
+                  "  }",
+                  "});",
+                  "pm.environment.set(\"anomalies_snapshot\", JSON.stringify(b));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Anomalies (ML off)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{plain_analysis_id}}/anomalies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{plain_analysis_id}}",
+                "anomalies"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"disabled, no items\", () => pm.expect(pm.response.json()).to.eql({enabled: false, items: []}));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mitigations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{params_analysis_id}}/mitigations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{params_analysis_id}}",
+                "mitigations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has items\", () => pm.expect(pm.response.json()).to.include.all.keys(\"items\"));",
+                  "pm.test(\"library-grounded items\", () => {",
+                  "  for (const m of pm.response.json().items) pm.expect(m).to.include.all.keys(\"id\", \"library_id\", \"action\", \"confidence\", \"verified_numbers\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Report (scenario run)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{params_analysis_id}}/report",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{params_analysis_id}}",
+                "report"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has status, summary, sections, disclaimers, verification, stress\", () => pm.expect(pm.response.json()).to.include.all.keys(\"status\", \"summary\", \"sections\", \"disclaimers\", \"verification\", \"stress\"));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"verified report with stress summary\", () => {",
+                  "  pm.expect(b.status).to.eql(\"verified\");",
+                  "  pm.expect(b.verification.passed).to.be.true;",
+                  "  pm.expect(b.stress).to.include.all.keys(\"breaches\", \"deltas\", \"waterfall\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Report (no scenario)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/report",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "report"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 Breach policies",
+      "description": "Create, read, version, validation, ownership.",
+      "item": [
+        {
+          "name": "Create breach policy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/breach-policies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "breach-policies"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman policy\",\n  \"dscr\": 3.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"body has id, name, runway_months, dscr, interest_coverage, resolved, previous_id, is_latest\", () => pm.expect(pm.response.json()).to.include.all.keys(\"id\", \"name\", \"runway_months\", \"dscr\", \"interest_coverage\", \"resolved\", \"previous_id\", \"is_latest\"));",
+                  "pm.test(\"unset thresholds resolve to the frozen defaults\", () => pm.expect(pm.response.json().resolved).to.eql({runway_months: 6, dscr: 3, interest_coverage: 1.5}));",
+                  "pm.environment.set(\"breach_policy_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get breach policy",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/breach-policies/{{breach_policy_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "breach-policies",
+                "{{breach_policy_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has id, name, runway_months, dscr, interest_coverage, resolved, previous_id, is_latest\", () => pm.expect(pm.response.json()).to.include.all.keys(\"id\", \"name\", \"runway_months\", \"dscr\", \"interest_coverage\", \"resolved\", \"previous_id\", \"is_latest\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List breach policies",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/breach-policies?limit=50&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "breach-policies"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "50"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has total, items\", () => pm.expect(pm.response.json()).to.include.all.keys(\"total\", \"items\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "New policy version",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/breach-policies/{{breach_policy_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "breach-policies",
+                "{{breach_policy_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman policy v2\",\n  \"dscr\": 1.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"links to the previous version\", () => pm.expect(pm.response.json().previous_id).to.eql(pm.environment.get(\"breach_policy_id\")));",
+                  "pm.environment.set(\"breach_policy_v2_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Version a superseded policy",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/breach-policies/{{breach_policy_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "breach-policies",
+                "{{breach_policy_id}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"stale\",\n  \"dscr\": 2.0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error envelope with code RUN_STATE_INVALID\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"RUN_STATE_INVALID\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create policy without thresholds",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/breach-policies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "breach-policies"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"empty\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code VALIDATION_ERROR\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create policy out of range",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/breach-policies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "breach-policies"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"bad\",\n  \"dscr\": -1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code VALIDATION_ERROR\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get policy as intruder",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/breach-policies/{{breach_policy_v2_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "breach-policies",
+                "{{breach_policy_v2_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 Scenarios",
+      "description": "Presets and scenarios added to a finished analysis.",
+      "item": [
+        {
+          "name": "Scenario presets",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/scenarios/presets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "presets"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"the frozen preset library\", () => {",
+                  "  const ids = pm.response.json().map(p => p.preset_id);",
+                  "  pm.expect(ids).to.include.members([\"recession\", \"rate_shock\", \"combined_stress\"]);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add params scenario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/scenarios",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "scenarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"params\",\n  \"params\": {\n    \"name\": \"Postman revenue shock\",\n    \"revenue_change_pct\": -10.0\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"body has scenario_id, validated_params, clamped\", () => pm.expect(pm.response.json()).to.include.all.keys(\"scenario_id\", \"validated_params\", \"clamped\"));",
+                  "pm.environment.set(\"scenario_id\", pm.response.json().scenario_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add text scenario (fake LLM)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/scenarios",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "scenarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"text\",\n  \"text\": \"Revenue drops about 12 percent\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"body has scenario_id, translated_params, mapping_notes, status\", () => pm.expect(pm.response.json()).to.include.all.keys(\"scenario_id\", \"translated_params\", \"mapping_notes\", \"status\"));",
+                  "pm.test(\"awaits confirmation\", () => pm.expect(pm.response.json().status).to.eql(\"awaiting_confirmation\"));",
+                  "pm.environment.set(\"ai_scenario_id\", pm.response.json().scenario_id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stress test an unconfirmed AI scenario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/stress-tests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "stress-tests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenario_id\": \"{{ai_scenario_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error envelope with code SCENARIO_PENDING_CONFIRM\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"SCENARIO_PENDING_CONFIRM\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirm standalone AI scenario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/scenarios/{{ai_scenario_id}}/confirm",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "scenarios",
+                "{{ai_scenario_id}}",
+                "confirm"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add scenario out of bounds",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/scenarios",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "scenarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"params\",\n  \"params\": {\n    \"name\": \"x\",\n    \"revenue_change_pct\": -500\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code SCENARIO_OUT_OF_BOUNDS\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"SCENARIO_OUT_OF_BOUNDS\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add scenario body/mode mismatch",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/scenarios",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "scenarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"params\",\n  \"text\": \"no params\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code VALIDATION_ERROR\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Add scenario as intruder",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/scenarios",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "scenarios"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"params\",\n  \"params\": {\n    \"name\": \"Postman revenue shock\",\n    \"revenue_change_pct\": -10.0\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "09 Stress tests",
+      "description": "Run a stress test with a policy and read it back.",
+      "item": [
+        {
+          "name": "Run stress test",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/stress-tests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "stress-tests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenario_id\": \"{{scenario_id}}\",\n  \"breach_policy_id\": \"{{breach_policy_v2_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has id, analysis_id, scenario_id, horizon_months, baseline, stressed, kpi_comparison, breaches, waterfall, policy, result_hash\", () => pm.expect(pm.response.json()).to.include.all.keys(\"id\", \"analysis_id\", \"scenario_id\", \"horizon_months\", \"baseline\", \"stressed\", \"kpi_comparison\", \"breaches\", \"waterfall\", \"policy\", \"result_hash\"));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"baseline and stressed trajectories over the horizon\", () => {",
+                  "  for (const run of [b.baseline, b.stressed]) {",
+                  "    pm.expect(run.trajectory).to.have.lengthOf(b.horizon_months);",
+                  "    pm.expect(run.trajectory[0]).to.include.all.keys(\"revenue\", \"ebitda\", \"cash\", \"debt\", \"dscr\", \"interest_coverage\", \"runway_months\");",
+                  "  }",
+                  "});",
+                  "pm.test(\"KPI comparison at trough and end\", () => {",
+                  "  const scopes = new Set(b.kpi_comparison.map(k => k.scope));",
+                  "  pm.expect([...scopes].sort()).to.eql([\"end\", \"trough\"]);",
+                  "});",
+                  "pm.test(\"breach statuses are from the frozen set\", () => {",
+                  "  for (const r of b.breaches) pm.expect([\"breached\", \"not_breached\", \"unevaluable\"]).to.include(r.status);",
+                  "});",
+                  "pm.test(\"waterfall closes within 0.5%\", () => {",
+                  "  const sum = (xs) => xs.reduce((s, p) => s + p.ebitda, 0);",
+                  "  const total = sum(b.stressed.trajectory) - sum(b.baseline.trajectory);",
+                  "  const parts = b.waterfall.reduce((s, w) => s + w.delta_ebitda, 0);",
+                  "  pm.expect(Math.abs(parts - total)).to.be.at.most(0.005 * Math.abs(total) + 1e-6);",
+                  "});",
+                  "pm.test(\"the policy thresholds were applied\", () => {",
+                  "  pm.expect(b.policy.breach_policy_id).to.eql(pm.environment.get(\"breach_policy_v2_id\"));",
+                  "  pm.expect(b.policy.thresholds.dscr).to.eql(1);",
+                  "});",
+                  "pm.environment.set(\"stress_test_id\", b.id);",
+                  "pm.environment.set(\"stress_snapshot\", JSON.stringify(b));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get stress test",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/stress-tests/{{stress_test_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stress-tests",
+                "{{stress_test_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"identical to the created result\", () => pm.expect(pm.response.json()).to.eql(JSON.parse(pm.environment.get(\"stress_snapshot\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stress test the confirmed AI scenario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/stress-tests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "stress-tests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenario_id\": \"{{ai_scenario_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"default thresholds\", () => pm.expect(pm.response.json().policy.breach_policy_id).to.be.null);",
+                  "pm.environment.set(\"ai_stress_test_id\", pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stress test unknown scenario",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/stress-tests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "stress-tests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenario_id\": \"00000000-0000-0000-0000-000000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stress test superseded policy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/stress-tests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "stress-tests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenario_id\": \"{{scenario_id}}\",\n  \"breach_policy_id\": \"{{breach_policy_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error envelope with code RUN_STATE_INVALID\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"RUN_STATE_INVALID\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stress test scenario of another analysis",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{plain_analysis_id}}/stress-tests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{plain_analysis_id}}",
+                "stress-tests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"scenario_id\": \"{{scenario_id}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stress test missing scenario_id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/stress-tests",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "stress-tests"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code VALIDATION_ERROR\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get stress test as intruder",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/stress-tests/{{stress_test_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stress-tests",
+                "{{stress_test_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get stress test malformed id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/stress-tests/not-a-uuid",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stress-tests",
+                "not-a-uuid"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 Trace",
+      "description": "Persisted agent steps, LLM calls (fake provider) and usage.",
+      "item": [
+        {
+          "name": "Trace",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/trace",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "trace"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has run, steps, llm_calls, guardrail_events, usage\", () => pm.expect(pm.response.json()).to.include.all.keys(\"run\", \"steps\", \"llm_calls\", \"guardrail_events\", \"usage\"));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"one ordered run of steps\", () => {",
+                  "  pm.expect(b.steps[0].node).to.eql(\"validate_data\");",
+                  "  pm.expect(b.steps[b.steps.length - 1].node).to.eql(\"finalize\");",
+                  "  b.steps.forEach((s, i) => pm.expect(s.seq).to.eql(i));",
+                  "  pm.expect(b.run.status).to.eql(\"completed\");",
+                  "});",
+                  "pm.test(\"usage agrees with the listed calls\", () => {",
+                  "  pm.expect(b.usage.instrumented).to.be.true;",
+                  "  pm.expect(b.usage.llm_calls).to.eql(b.llm_calls.length);",
+                  "  pm.expect(b.usage.steps).to.eql(b.steps.length);",
+                  "  const tin = b.llm_calls.reduce((s, c) => s + (c.tokens_in || 0), 0);",
+                  "  pm.expect(b.usage.tokens_in).to.eql(tin);",
+                  "});",
+                  "pm.test(\"LLM calls carry no prompt or response text\", () => {",
+                  "  for (const c of b.llm_calls) pm.expect(c).to.have.all.keys(\"seq\", \"provider\", \"model\", \"purpose\", \"status\", \"tokens_in\", \"tokens_out\", \"latency_ms\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trace of the confirmed run",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{text_analysis_id}}/trace",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{text_analysis_id}}",
+                "trace"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test(\"translator interrupted, then re-executed on resume\", () => {",
+                  "  const t = b.steps.filter(s => s.node === \"scenario_translator\").map(s => s.status);",
+                  "  pm.expect(t).to.eql([\"interrupted\", \"ok\"]);",
+                  "});",
+                  "pm.test(\"both translation calls recorded\", () => pm.expect(b.llm_calls.filter(c => c.purpose === \"scenario_translator\")).to.have.lengthOf(2));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trace as intruder",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/trace",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "trace"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Trace without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/trace",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "trace"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error envelope with code UNAUTHORIZED\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"UNAUTHORIZED\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "11 Explanations",
+      "description": "Four layers; deterministic vs /risks, SHAP vs /anomalies.",
+      "item": [
+        {
+          "name": "Explanations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/explanations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "explanations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has layers\", () => pm.expect(pm.response.json()).to.include.all.keys(\"layers\"));",
+                  "const layers = pm.response.json().layers;",
+                  "const by = Object.fromEntries(layers.map(l => [l.layer, l]));",
+                  "pm.test(\"four layers in the frozen order\", () => pm.expect(layers.map(l => l.layer)).to.eql([\"deterministic\", \"shap\", \"counterfactual\", \"narrative\"]));",
+                  "pm.test(\"each layer is {layer, payload, caveats}\", () => {",
+                  "  for (const l of layers) pm.expect(l).to.have.all.keys(\"layer\", \"payload\", \"caveats\");",
+                  "});",
+                  "pm.test(\"counterfactual and narrative are deferred\", () => {",
+                  "  for (const name of [\"counterfactual\", \"narrative\"]) {",
+                  "    pm.expect(by[name].payload.status).to.eql(\"unavailable\");",
+                  "    pm.expect(by[name].payload.reason).to.include(\"deferred in M8 P1\");",
+                  "  }",
+                  "});",
+                  "pm.test(\"deterministic layer equals /risks and is exactly additive\", () => {",
+                  "  const risks = JSON.parse(pm.environment.get(\"risks_snapshot\"));",
+                  "  const d = by.deterministic.payload;",
+                  "  pm.expect(d.status).to.eql(\"available\");",
+                  "  pm.expect(d.composite.score).to.eql(risks.composite.score);",
+                  "  pm.expect(d.composite.severity).to.eql(risks.composite.severity);",
+                  "  pm.expect(Math.abs(d.additivity.residual)).to.be.below(1e-9);",
+                  "  for (const dim of d.dimensions) {",
+                  "    pm.expect(dim.score).to.eql(risks.dimensions[dim.dimension].score);",
+                  "    pm.expect(dim.contribution).to.eql(risks.composite.contributions[dim.dimension]);",
+                  "  }",
+                  "});",
+                  "pm.test(\"SHAP layer equals /anomalies\", () => {",
+                  "  const anomalies = JSON.parse(pm.environment.get(\"anomalies_snapshot\")).items;",
+                  "  const s = by.shap.payload;",
+                  "  pm.expect(s.status).to.eql(\"available\");",
+                  "  pm.expect(s.anomaly_count).to.eql(anomalies.length);",
+                  "  const want = Object.fromEntries(anomalies.map(a => [a.period, a]));",
+                  "  for (const a of s.anomalies) {",
+                  "    pm.expect(a.score).to.eql(want[a.period].score);",
+                  "    pm.expect(a.drivers.map(x => [x.feature, x.attribution])).to.eql(want[a.period].top_drivers.map(x => [x.feature, x.value]));",
+                  "  }",
+                  "});",
+                  "pm.test(\"SHAP caveats state it is not causal\", () => pm.expect(by.shap.caveats.join(\" \")).to.include(\"not causal\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Explanations without ML",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{plain_analysis_id}}/explanations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{plain_analysis_id}}",
+                "explanations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"SHAP unavailable with the reason\", () => {",
+                  "  const shap = pm.response.json().layers[1];",
+                  "  pm.expect(shap.payload.status).to.eql(\"unavailable\");",
+                  "  pm.expect(shap.payload.reason).to.include(\"include_ml=false\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Explanations of a cancelled analysis",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{abort_text_analysis_id}}/explanations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{abort_text_analysis_id}}",
+                "explanations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error envelope with code RUN_STATE_INVALID\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"RUN_STATE_INVALID\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});",
+                  "pm.test(\"reports the cancelled status\", () => pm.expect(pm.response.json().error.details.status).to.eql(\"cancelled\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Explanations as intruder",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/explanations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "explanations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Explanations without token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/explanations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "explanations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"error envelope with code UNAUTHORIZED\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"UNAUTHORIZED\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Explanations malformed id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/not-a-uuid/explanations",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "not-a-uuid",
+                "explanations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "12 Audit",
+      "description": "Audit trail of the actions above.",
+      "item": [
+        {
+          "name": "Audit for the stress test",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/audit?object_type=stress_test&object_id={{stress_test_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "object_type",
+                  "value": "stress_test"
+                },
+                {
+                  "key": "object_id",
+                  "value": "{{stress_test_id}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has total, items\", () => pm.expect(pm.response.json()).to.include.all.keys(\"total\", \"items\"));",
+                  "pm.test(\"one stress_test.create entry\", () => {",
+                  "  const items = pm.response.json().items;",
+                  "  pm.expect(items).to.have.lengthOf(1);",
+                  "  pm.expect(items[0].action).to.eql(\"stress_test.create\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Audit (latest entries)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/audit?limit=20&offset=0",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "audit"
+              ],
+              "query": [
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "offset",
+                  "value": "0"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"entries are listed\", () => pm.expect(pm.response.json().items.length).to.be.above(0));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "13 Cleanup",
+      "description": "Deletes what the run created (test database only).",
+      "item": [
+        {
+          "name": "Delete superseded policy version",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/breach-policies/{{breach_policy_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "breach-policies",
+                "{{breach_policy_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"error envelope with code RUN_STATE_INVALID\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"RUN_STATE_INVALID\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete breach policy",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/breach-policies/{{breach_policy_v2_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "breach-policies",
+                "{{breach_policy_v2_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deleted policy is gone",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/breach-policies/{{breach_policy_v2_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "breach-policies",
+                "{{breach_policy_v2_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stress result survives policy deletion",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/stress-tests/{{stress_test_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stress-tests",
+                "{{stress_test_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"unchanged\", () => pm.expect(pm.response.json()).to.eql(JSON.parse(pm.environment.get(\"stress_snapshot\"))));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete company as intruder",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete company",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deleted company is gone",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{company_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{company_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Its analyses are gone",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Its stress tests are gone",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/stress-tests/{{stress_test_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stress-tests",
+                "{{stress_test_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Delete manual company",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/companies/{{manual_company_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "companies",
+                "{{manual_company_id}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 204\", () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
         }
       ]
     }
-  ],
-  "variable": [
-    {
-      "key": "base_url",
-      "value": "http://localhost:8000"
-    },
-    {
-      "key": "access_token",
-      "value": "",
-      "type": "any"
-    },
-    {
-      "key": "company_id",
-      "value": ""
-    },
-    {
-      "key": "analysis_id",
-      "value": ""
-    },
-    {
-      "key": "scenario_id",
-      "value": ""
-    },
-    {
-      "key": "report_id",
-      "value": ""
-    }
-  ],
-  "auth": null,
-  "event": [],
-  "folder": []
+  ]
 }

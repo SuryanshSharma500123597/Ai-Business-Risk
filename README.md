@@ -1133,7 +1133,10 @@ Invoke-RestMethod http://127.0.0.1:8000/api/v1/health
 # expected shape: { "status": "ok", "db": true, "llm": "not_configured", "version": "0.1.0" }
 ```
 
-This is the **only** HTTP surface that exists today ([§13](#13-api-frontend-and-deployment-status)).
+The full `/api/v1` API is served by the same process (35 operations as of M8 P1 step 8, listed
+in [§13.1](#131-api)). For
+end-to-end HTTP tests against an isolated test server, use the Postman collection and
+`scripts\run_postman.ps1` described in [docs/postman/README.md](docs/postman/README.md).
 
 ### 12.5 Repository CLIs
 
@@ -1162,17 +1165,33 @@ python -m pytest backend/tests/unit/test_twin_stress_independent.py -v   # Works
 
 ### 13.1 API
 
-**Implemented endpoint (complete list):**
+**Implemented operations (35, as of M8 P1 step 8).** Every operation except health, register and
+login requires `Authorization: Bearer <token>`; resources are visible only to their owner (404
+otherwise). Errors use the frozen envelope `{error: {code, message, details}}`
+(`backend/core/errors.py`).
 
-| Method | Path | Behavior |
-|---|---|---|
-| GET | `/api/v1/health` | Runs `SELECT 1`; returns `{status: ok\|degraded, db, llm: configured\|not_configured, version}` per the frozen health contract |
+| Area | Operations |
+|---|---|
+| Health | `GET /api/v1/health` (unauthenticated; `{status, db, llm, version}`) |
+| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Companies | `POST /companies`, `GET /companies`, `GET /companies/{id}`, `PUT /companies/{id}`, `DELETE /companies/{id}`, `POST /companies/{id}/financials` |
+| Analyses | `POST /companies/{id}/analyses` (202; runs in the background), `GET /companies/{id}/analyses`, `GET /analyses/{id}`, `POST /analyses/{id}/cancel` |
+| Results | `GET /analyses/{id}/risks`, `/anomalies`, `/mitigations`, `/report` (scenario runs only), `/trace`, `/explanations` |
+| Scenarios | `POST /analyses/{id}/scenarios`, `GET /scenarios/presets`, `POST /scenarios/{id}/confirm`, `POST /scenarios/{id}/cancel` |
+| Weights and audit | `GET /weights`, `POST /weights`, `PUT /weights/{id}`, `GET /audit` |
+| Breach policies | `GET /breach-policies`, `POST /breach-policies`, `GET /breach-policies/{id}`, `PUT /breach-policies/{id}`, `DELETE /breach-policies/{id}` |
+| Stress tests | `POST /analyses/{id}/stress-tests` (200, synchronous), `GET /stress-tests/{id}` |
 
-The frozen REST/SSE specification exists in [docs/01_architecture/api.md](docs/01_architecture/api.md),
-and the frozen error envelope + request-scoped DB dependency are implemented in `backend/core/errors.py`
-and `backend/app/api/deps.py` — but **no domain routers exist**. There are no endpoints for company
-management, risk analysis, scenario execution, stress testing, reports or agent execution; none may
-be inferred from the engines, which are library-level code only.
+All paths are under `/api/v1`. The frozen specification is
+[docs/01_architecture/api.md](docs/01_architecture/api.md); the deviations from it (for example the
+synchronous stress-test `200`, breach policies as an extension, and the additive `/trace` fields) are
+recorded in [docs/PROJECT_DEVELOPMENT_PROGRESS.md](docs/PROJECT_DEVELOPMENT_PROGRESS.md). Every
+operation is exercised end to end by the Postman collection
+([docs/postman/README.md](docs/postman/README.md)).
+
+**Not implemented (deferred):** SSE progress events (`/analyses/{id}/events`), `/metrics`,
+standalone simulations (`/scenarios/{id}/simulate`, `/simulations`), EDGAR import, and the
+counterfactual and narrative explanation layers (`/explanations` lists them as `unavailable`).
 
 ### 13.2 Database scaffolding
 
