@@ -4,7 +4,7 @@ Resumable status log. Every number below was measured in this working tree unles
 Raw outputs: `.tmp/` (local scratch, git-ignored since the Phase A-C checkpoint); the reproducible subset is copied, with personal paths redacted, to `docs/evidence/phases-a-c/`.
 
 ## Current phase
-Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 in progress: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) committed and pushed (`029109f`); step 6 (migration 0005 and run instrumentation) implemented and verified, not committed; steps 7-9 (explanations, Postman, docs) not started. Phases F-H not started.
+Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 in progress: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) committed and pushed (`029109f`); step 6 (migration 0005 and run instrumentation) committed and pushed (`e31c3a9`); step 7 (explanations) implemented and verified, not committed; steps 8-9 (Postman, docs) not started. Phases F-H not started.
 
 ## Baseline (before any change)
 - Tests: 756 collected, 745 passed, 11 failed, 0 skipped. Coverage 87% (7792 statements, 1021 missed).
@@ -347,6 +347,9 @@ Everything was inspected before building: the API had 9 routes (health, auth, co
 | `llm_calls.status`, `llm_calls.error_type` (step 6) | not in database.md | added | a failed provider request is recorded as a call (`error`, exception class name only) |
 | `agent_steps`/`llm_calls` `(agent_run_id, seq)` (step 6) | INDEX | UNIQUE index | a step or call is written exactly once; a resumed run continues the sequence |
 | `llm_calls.cost_estimate` (step 6) | NUMERIC(10,6) | always NULL | no pricing source is configured; a cost is never invented |
+| `/explanations` counterfactual and narrative layers (step 7) | four layers (master spec §22) | always listed, `payload.status: unavailable` with a reason; never stored | deferred by the approved M8 P1 scope; the spec's degraded modes already describe narrative layers as unavailable |
+| `/explanations` payload fields (step 7) | `payload: {...}` (shape not fixed) | every payload has `status` and `generator_version`; layer contents documented under M8 P1 step 7 | api.md leaves the payload open |
+| `/explanations` SHAP layer detail (step 7) | TreeSHAP with a permutation-importance cross-check | the run's stored attributions only; a caveat states that the explainer kind, feature values and cross-check are not recorded | the frozen `ml` state keeps only feature and attribution; recomputing would need a second model fit |
 | Mitigation `confidence` | database.md `mitigations.confidence`: low/medium/high | float 0..1 (api.md fixes no type) | the engine's library scores; the `mitigations` table is deferred |
 | `band_source` | named in api.md, never defined | `anchors` (frozen band anchors) or `edge_case` (frozen edge-case score) | the engine's two scoring paths |
 | `/risks.detail_available` | not in api.md | added (boolean) | marks the fallback explicitly: when false, metric `value`/`band_source` are null and `factors`/`per_weight` are empty because they are unknown, not absent |
@@ -358,7 +361,7 @@ Everything was inspected before building: the API had 9 routes (health, auth, co
 - SSE `/events`;
 - `/metrics` (needs the `prometheus_client` dependency);
 - `POST /analyses/{id}/scenarios`, `/scenarios/{id}/simulate`, `/stress-tests`, `/simulations`;
-- `/explanations` (SHAP layers);
+- `/explanations` (SHAP layers) - **implemented in M8 P1 step 7** (deterministic and SHAP layers);
 - `edgar-import`;
 - the normalized result tables (`risk_assessments`, `risk_factors`, `mitigations`, `simulation_runs`, `stress_comparisons`) - derivable later from `agent_runs.final_state`.
 
@@ -655,7 +658,7 @@ Files: `backend/app/{api,schemas,services}/stress_tests.py`; routes registered i
   - full suite **1190 passed, 0 failed; coverage 91%**; `services/stress_tests.py` 100%;
     Ruff and Mypy clean (213 files).
 
-### Step 6 - migration 0005 and run instrumentation (implemented, not committed)
+### Step 6 - migration 0005 and run instrumentation (committed, `e31c3a9`)
 Files: `backend/observability/run_trace.py` (new); migration `0005_instrumentation.py`;
 `models.py` (`AgentStep`, `LLMCall`, `Explanation`); `agents/llm.py` (usage-aware adapter);
 `agents/graph.py` (optional `recorder`); `agents/nodes/scenario.py` (one line, below);
@@ -723,6 +726,55 @@ Files: `backend/observability/run_trace.py` (new); migration `0005_instrumentati
   - full suite **1245 passed, 0 failed; coverage 91%** (10239 statements, 899 missed);
     `observability/run_trace.py` 98%, `agents/graph.py` 100%; Ruff and Mypy clean
     (218 files).
+
+### Step 7 - explanations (implemented, not committed)
+Files: `backend/app/services/explanations.py`, `backend/app/schemas/explanations.py`,
+`backend/app/api/explanations.py` (new); router registered in `main.py`; the runner's final
+save calls `write_explanations`. No schema change: migration 0005's `explanations` table is
+used as is.
+- **Endpoint:** `GET /api/v1/analyses/{id}/explanations` returns
+  `{layers: [{layer, payload, caveats}]}` (api.md), always the four layers in the frozen
+  order (master spec §22): `deterministic`, `shap`, `counterfactual`, `narrative`. Every
+  payload has `status` (`available`/`unavailable`, with a `reason`) and `generator_version`.
+- **Guards:** owner only (another user's, unknown or malformed id: 404; no token: 401). The
+  analysis must be `completed` or `needs_review`; otherwise 409 `RUN_STATE_INVALID` with the
+  status (stricter than `/risks`, which also serves a paused run's interim state). No LLM call,
+  no write.
+- **L1 `deterministic`** (from the run's stored `composite` and `dimension_scores`, plus the
+  stored `risk_assessments` detail): composite score and severity, registry and weights
+  versions; per dimension the score, configured weight, effective weight (contribution /
+  score), contribution, share of the composite and every metric's contribution to the
+  dimension and to the composite (dimension contribution x metric share; exact because the
+  aggregation is additive); missing dimensions; an additivity check (residual 0 within 1e-9,
+  tested). Metric values, units, statuses and band sources come only from the stored detail;
+  when it was not stored they are `null` with a caveat. Caveat: contributions describe the
+  scoring model, not the business cause.
+- **L2 `shap`** (from the run's stored `ml` findings): per flagged period the score and the
+  ranked drivers (feature, attribution, direction from the sign, as in `ml_engine.explain`).
+  Caveats: the engine's causality and anomaly disclaimers, a note that the run does not record
+  the explainer kind, feature values or a permutation cross-check, and the ML node's
+  imputation/partial notes. `unavailable` with a reason when ML was not requested or the ML
+  node skipped (its own reason); `available` with zero anomalies when nothing was flagged.
+- **L3/L4:** listed as `unavailable` (deferred in M8 P1), never stored.
+- **Persistence:** the two implemented layers are written once, in the transaction that
+  saves the run's terminal status (`completed`/`needs_review`), after the risk detail. A
+  build failure writes nothing, is logged and never affects the run. A paused run writes
+  nothing until it finishes. `GET` never writes: an analysis without stored layers (finished
+  before step 7, or whose build failed) gets them derived on read from the same stored state,
+  with a caveat saying so. Company deletion removes the rows (step 6).
+- **Verification:**
+  - `test_explanations.py` (12 unit tests: exact decomposition of a real run, custom weights,
+    missing and zero-score dimensions, stored detail attached not recomputed, no composite;
+    SHAP from stored and real ML findings, not requested, skipped, nothing flagged; deferred
+    layers);
+  - `test_api_explanations.py` (13 API tests: stored at run end and served unchanged,
+    agreement with `/risks` and `/anomalies`, no ML, repeated reads write nothing, text
+    scenario after confirmation, missing risk detail, legacy derive-on-read, build failure,
+    `needs_review`, pending/paused/failed 409, ownership, company deletion);
+  - `test_api_openapi.py` operation list updated;
+  - live PostgreSQL **8/8** (`.tmp/pg_m8_s7_check.out`);
+  - full suite **1270 passed, 0 failed; coverage 91%** (10376 statements, 899 missed); the
+    three new modules 100%; Ruff and Mypy clean (223 files).
 
 ## Blockers needing your decision
 1. ~~**Rank-stability score is vacuous**~~ - **decided (D1, Option A extended) and implemented** in M8 P1 step 1.

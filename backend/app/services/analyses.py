@@ -53,6 +53,7 @@ from backend.agents.nodes.scenario import translate_text
 from backend.agents.runner import RunOutcome, resume_graph_compact, run_graph_compact
 from backend.agents.state import RiskState, RunConfig, ScenarioRequest
 from backend.app.services.audit import record_audit
+from backend.app.services.explanations import EXPLAINABLE_STATUSES, write_explanations
 from backend.app.timestamps import iso_utc_or_none
 from backend.core.errors import AppError, ErrorCode
 from backend.data_engine.contracts import CompanyDataset
@@ -321,6 +322,8 @@ class AnalysisRunner:
             analysis.error = _outcome_error(outcome)
             if state is not None and state.composite is not None:
                 write_risk_results(session, analysis, state)
+            if state is not None and outcome.status in EXPLAINABLE_STATUSES:
+                write_explanations(session, analysis, state)
             session.commit()
             _mark_saved(paused.recorder, saved)
 

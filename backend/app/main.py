@@ -16,6 +16,7 @@ from backend.app.api import analyses as analyses_module
 from backend.app.api import auth as auth_module
 from backend.app.api import breach_policies as breach_policies_module
 from backend.app.api import companies as companies_module
+from backend.app.api import explanations as explanations_module
 from backend.app.api import stress_tests as stress_tests_module
 from backend.app.api import weights_audit as weights_audit_module
 from backend.app.errors import error_responses, install_error_handlers
@@ -81,6 +82,11 @@ def create_app() -> FastAPI:
     )
     app.include_router(
         stress_tests_module.stress_router, prefix="/api/v1/stress-tests", responses=common
+    )
+
+    # --- Explanations (M8 P1) ---
+    app.include_router(
+        explanations_module.router, prefix="/api/v1/analyses", responses=common
     )
 
     # --- Health (unauthenticated, always available) ---

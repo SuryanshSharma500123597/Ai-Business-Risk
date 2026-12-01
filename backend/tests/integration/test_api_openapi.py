@@ -25,6 +25,7 @@ EXPECTED_OPERATIONS = {
     ("get", "/api/v1/analyses/{analysis_id}/mitigations"),
     ("get", "/api/v1/analyses/{analysis_id}/report"),
     ("get", "/api/v1/analyses/{analysis_id}/trace"),
+    ("get", "/api/v1/analyses/{analysis_id}/explanations"),
     ("post", "/api/v1/analyses/{analysis_id}/cancel"),
     ("post", "/api/v1/analyses/{analysis_id}/scenarios"),
     ("post", "/api/v1/analyses/{analysis_id}/stress-tests"),
