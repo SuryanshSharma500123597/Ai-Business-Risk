@@ -160,8 +160,11 @@ study is complete even when its conclusion is negative or inconclusive.
 
 ### 1.8 Next planned milestone
 
-No next milestone has been approved yet. M8 P1 (backend completion) is done; the candidates — the
-frontend (spec Phase 11 / execution phase F), the remaining agent capabilities, the deferred APIs,
+M8 P1 (backend completion) is done. After a project-wide reassessment, 14 decisions and an execution
+order were approved on 2026-12-01 and recorded in
+[docs/PROJECT_DEVELOPMENT_PROGRESS.md](docs/PROJECT_DEVELOPMENT_PROGRESS.md) ("Approved decisions
+after the post-M8 P1 reassessment") as **approved scope, not completed implementation**. The
+remaining candidates — the frontend (spec Phase 11 / execution phase F), the remaining agent capabilities, the deferred APIs,
 CI and deployment — are listed with their open decisions in
 [docs/PROJECT_DEVELOPMENT_PROGRESS.md](docs/PROJECT_DEVELOPMENT_PROGRESS.md) ("Next recommended
 actions") and [docs/audits/M8_P1_FINAL_AUDIT.md](docs/audits/M8_P1_FINAL_AUDIT.md). See

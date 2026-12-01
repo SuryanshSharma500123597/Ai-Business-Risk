@@ -4,7 +4,7 @@ Resumable status log. Every number below was measured in this working tree unles
 Raw outputs: `.tmp/` (local scratch, git-ignored since the Phase A-C checkpoint); the reproducible subset is copied, with personal paths redacted, to `docs/evidence/phases-a-c/`.
 
 ## Current phase
-Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 (the approved D2 scope) complete: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) committed and pushed (`029109f`); step 6 (migration 0005 and run instrumentation) committed and pushed (`e31c3a9`); step 7 (explanations) committed and pushed (`9d77759`); step 8 (Postman and HTTP integration tests) committed and pushed (`028b38b`); step 9 (documentation and final audit) done, not committed - see `docs/audits/M8_P1_FINAL_AUDIT.md`. M8 as a whole stays partially complete (21 of 26 api.md operations; SSE, `/metrics`, simulations and EDGAR import deferred). Phases F-H not started.
+Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 (the approved D2 scope) complete: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) committed and pushed (`029109f`); step 6 (migration 0005 and run instrumentation) committed and pushed (`e31c3a9`); step 7 (explanations) committed and pushed (`9d77759`); step 8 (Postman and HTTP integration tests) committed and pushed (`028b38b`); step 9 (documentation and final audit) committed and pushed (`3e56a0e`) - see `docs/audits/M8_P1_FINAL_AUDIT.md`. M8 as a whole stays partially complete (21 of 26 api.md operations; SSE, `/metrics`, simulations and EDGAR import deferred). Phases F-H not started. Post-M8 P1 reassessment: 14 decisions approved on 2026-12-01 (section "Approved decisions after the post-M8 P1 reassessment"); none implemented yet.
 
 ## Baseline (before any change)
 - Tests: 756 collected, 745 passed, 11 failed, 0 skipped. Coverage 87% (7792 statements, 1021 missed).
@@ -418,7 +418,7 @@ The supervised HGB model gets no endpoint: it is research-only and not validated
   - PostgreSQL re-check **12/12** (`.tmp/pg_phaseE_f_check.out`).
 - **Tests:** new `test_api_p0_contract.py` (10); the E3 audit test was updated for the registration row. Full suite (`.tmp/phaseE_p0_pytest.txt`): **1101 passed, 0 failed; coverage 90%** (9333 statements, 913 missed). Ruff and Mypy (202 files) clean. PostgreSQL re-check **12/12** (`.tmp/pg_phaseE_p0_check.out`, includes the `/risks` detail and FK-safe delete of the new tables).
 
-## M8 P1 (in progress)
+## M8 P1 (complete, `029109f` to `3e56a0e`)
 Approved plan: D1 rank stability; D2 scope (essential: stress tests, breach-policy CRUD,
 scenarios on existing analyses, deterministic and SHAP explanations, agent-step and LLM-call
 instrumentation, full Postman coverage). Deferred: standalone simulations, SSE (FR10 stays an
@@ -862,7 +862,7 @@ Files (11; no API, business-logic, schema or migration change):
     git-ignored, each run's JWT secret was random and never saved, and the databases were
     scratch databases; they were left untouched.
 
-### Step 9 - documentation and final audit (done, not committed)
+### Step 9 - documentation and final audit (committed, `3e56a0e`)
 Files: `README.md` (targeted corrections), this document, and the new
 `docs/audits/M8_P1_FINAL_AUDIT.md`. No code, test, schema, migration, frozen-specification,
 phase-report, earlier-audit or development-log change.
@@ -895,16 +895,89 @@ phase-report, earlier-audit or development-log change.
   Spec phase numbers (0-14) are kept and cross-referenced to execution phases D/E and M8 P1, not
   renamed.
 
+## Approved decisions after the post-M8 P1 reassessment (2026-12-01)
+Approved by you after the project-wide M1-M8 reassessment. These record **approved scope, not
+completed work**: nothing below is implemented unless its status says so. The four planning
+structures stay separate (M1-M8 milestones, the A-H plan, the original eight-phase roadmap, the
+README spec phases 0-14); each decision lists what it affects.
+
+| # | Decision | Status | Affects |
+|---|---|---|---|
+| 1 | **D3 tool wiring - minimal.** Wire the five implemented tools to the agents the frozen permission matrix assigns them (table below), and add only the three tools the operational and macro specialists need: `compute_efficiency_metrics`, `get_operations_profile`, `get_macro_series`. Document the remaining tools as unimplemented; do not wire all 15. Runtime data dependency below. | Approved - not yet implemented (Stage 2) | M2, M3; eight-phase 3; spec Phase 9 |
+| 2 | **Narrative.** Deterministic templates stay the authoritative source of every number in mitigations and the report. Add an optional short LLM summary that must pass the existing numeric verifier (regeneration, then `needs_review`). Without an LLM the template is the final output. | Approved - not yet implemented (Stage 2) | M5; eight-phase 3; spec Phase 9 |
+| 3 | **Guardrails 11 and 13** (master spec section 24). Guardrail 11 at the spec's thresholds: human review when the composite is > 85, at least 3 guardrail events, coverage < 70%, or agents disagree on a dimension's direction. Guardrail 13: see "Guardrail 13 scope" below. No thresholds invented or changed. | Approved - not yet implemented (Stage 2); guardrail 13 cost ceiling unresolved | M4; eight-phase 3; spec Phase 9 |
+| 4 | **SSE (FR10, Must).** Simple in-process Server-Sent Events: an event buffer per run, replay with `Last-Event-ID` from stored event rows, single worker; the restart limitation documented. Replay dependency below. | Approved - not yet implemented (Stage 3) | M8; eight-phase 5; A-H E/F; spec Phase 10 |
+| 5 | **Optional APIs.** `/metrics` with `prometheus_client`: **in scope** (the dependency is added only when Stage 3 is approved). Standalone simulations: **formally deferred**. EDGAR import (FR12, Should): **formally deferred**. Multi-scenario matrix (FR14, Could): **formally deferred**. Deferred means not cancelled; the requirement priorities are unchanged. | `/metrics` in scope - not yet implemented (Stage 3); three items formally deferred | M8; eight-phase 5; spec Phases 10, 12 |
+| 6 | **M7 closed as a documented research outcome.** HGB stays offline research/benchmark work: the 94 UCI 572 features cannot be mapped to the application's 27 features (`docs/ml-engine/feature-compatibility.md`), and the Kaggle datasets have no labels. XGBoost is not installed. Supervised prediction is not integrated and is not claimed. | Approved - documentation only | M7; eight-phase 4; A-H C |
+| 7 | **`include_ml` stays opt-in** (default `False`), with the baseline caveat shown (PR-AUC 0.5250 vs 0.8304 for the rule baseline on the pinned fixture). No default or scoring change. | Approved - current behaviour kept; caveat display not yet implemented | M6, M7; eight-phase 4 |
+| 8 | **Frontend: React + Vite + TypeScript**, seven MVP views: companies; analysis progress; risks; explanations; scenario lab; stress testing; trace/audit. | Approved - not yet implemented (Stage 4) | A-H F; eight-phase 6; spec Phase 11 |
+| 9 | **Runtime: Docker Desktop** for the local demo. Compose is verified only after you confirm installation; cloud hosting optional. | User action required (install); pending verification (Stage 7) | A-H H; eight-phase 8; spec Phases 12-14 |
+| 10 | **CI: GitHub Actions** running pytest, Ruff and Mypy. The 69-file formatting change is its own format-only commit. | Approved - not yet implemented (Stage 1) | M6; A-H G; eight-phase 7; NFR7 |
+| 11 | **Live LLM:** one GLM key for a recorded smoke test. You add the key to the local `.env` yourself; it is never requested in chat, printed, logged, committed or included in reports. | User action required (key); pending verification (Stage 2) | M2, M6; NFR9 |
+| 12 | **Single-worker execution** kept for the initial demo; limitations documented, especially that a paused run is lost on process restart. | Approved - documentation only | M8; eight-phase 5 and 8 |
+| 13 | **Existing blockers kept as they are:** engine imputations documented only (no score change, no registry bump); current Concentration interpretation retained; migration 0002 design retained; the throwaway PostgreSQL cluster (`.tmp/pg_throwaway_data`) preserved until the end of the project. | Approved - documentation only | M1-M8 engine scope; A-H B, C |
+| 14 | **Evaluation:** measure B1, B2 and B3 (B3 with an automatically measured hallucination metric); B4 only if time permits. | Approved - not yet implemented (Stage 6) | M6; spec Phase 13 |
+
+**Tool ownership (frozen permission matrix, `backend/agents/tools/registry.py`)**
+
+| Tool | Agent | Status |
+|---|---|---|
+| `get_financials` | financial specialist | implemented, not wired |
+| `compute_ratios` | financial specialist | implemented, not wired |
+| `compute_altman_z` | financial specialist | implemented, not wired |
+| `get_run_status` | supervisor | implemented, not wired |
+| `list_presets` | scenario translator | implemented, not wired |
+| `compute_efficiency_metrics` | operational specialist | approved addition, not implemented |
+| `get_operations_profile` | operational specialist | approved addition, not implemented |
+| `get_macro_series` | macro specialist | approved addition, not implemented |
+
+**Runtime data dependency (decision 1).** Macro and market series exist in the repository only as
+test fixtures (`backend/tests/fixtures/fred_series.csv`, `stooq.csv`, `world_bank.json`). At runtime
+these tools read from the `macro_cache` and `market_cache` tables, which must be populated before
+`get_macro_series` (and any market tool) can return meaningful results. Test fixtures are not
+sufficient for the demo runtime. How the caches are populated offline, and runtime verification,
+are to be inspected and planned in Stage 2; nothing here is implemented.
+
+**Guardrail 13 scope (decision 3)**
+1. *Approved controls:* a 200,000-token run budget and the run timeout from the existing
+   `RUN_TIMEOUT_SECONDS` setting (600 s default), stopping with a structured error.
+2. *Unresolved gap:* the specification also requires a cost ceiling. No pricing source exists
+   (`llm_calls.cost_estimate` is always NULL), so no monetary threshold or pricing calculation is
+   approved or assumed. Guardrail 13 will not be called fully implemented while this gap remains.
+3. *Future work:* implement and test the two approved controls in Stage 2; resolving the cost
+   ceiling needs a separate decision (a pricing source and a threshold).
+
+**SSE replay dependency (decision 4).** Today agent steps and guardrail events are persisted only
+when a run pauses, completes or fails. Reliable replay with `Last-Event-ID` needs these events
+persisted while the run is progressing; implementing that persistence is a Stage 3 requirement.
+SSE and its replay are not implemented.
+
+**Implementation stages (each needs its own explicit approval)**
+
+| Stage | Scope |
+|---|---|
+| 0 | Decision recording and baseline (this section) |
+| 1 | GitHub Actions CI and the separate format-only commit (decision 10) |
+| 2 | Agent completion: tool wiring (decision 1), the verified narrative summary (decision 2) and guardrails 11 and 13 (decision 3); the live smoke test needs decision 11's key |
+| 3 | SSE, including event persistence during a run (decision 4), and `/metrics` (decision 5) |
+| 4 | Frontend MVP (decision 8) |
+| 5 | Integration and acceptance: acceptance matrix, end-to-end tests, NFR4 |
+| 6 | B1, B2 and B3 evaluation (decision 14) |
+| 7 | Docker Compose demo, deployment and final documentation (needs decision 9's installation) |
+
+Approving this record authorises none of Stages 1-7, and approving one stage does not authorise the
+next. Installing Docker Desktop and configuring the GLM key remain your actions.
+
 ## Blockers needing your decision
 1. ~~**Rank-stability score is vacuous**~~ - **decided (D1, Option A extended) and implemented** in M8 P1 step 1.
-2. **Other agent-reported engine issues (not verified, not changed):** silent imputations without a MISSING status (quick-ratio inventory -> 0, DSCR interest/short-term debt -> 0, missing operating cash flow scored "not constrained", empty commodity exposure -> 0), and the graph aggregator passing no market inputs so market/equity/rate metrics are never scored. Fixing them changes scores and goldens (another registry bump).
-3. **Concentration spec ambiguity:** keep customers/suppliers in the Concentration `hhi` average (current, literal section 7) or exclude them (literal "no double counting" in sections 5-6)?
+2. **Other agent-reported engine issues (not verified, not changed):** silent imputations without a MISSING status (quick-ratio inventory -> 0, DSCR interest/short-term debt -> 0, missing operating cash flow scored "not constrained", empty commodity exposure -> 0), and the graph aggregator passing no market inputs so market/equity/rate metrics are never scored. Fixing them changes scores and goldens (another registry bump). - **decided 2026-12-01 (decision 13):** documented as a known limitation; no engine change.
+3. **Concentration spec ambiguity:** keep customers/suppliers in the Concentration `hhi` average (current, literal section 7) or exclude them (literal "no double counting" in sections 5-6)? - **decided 2026-12-01 (decision 13):** keep the current interpretation.
 4. ~~Regenerate the stale Kaggle evaluation artifacts~~ and ~~the hard-coded cross-dataset matrix~~ - both done (section 2b).
-5. **`include_ml` default:** currently `False`. Leave it, or enable automatically when a series is eligible (monthly, >= 17 periods)?
-6. **XGBoost:** recommendation is not to install it (see Phase C section 4).
-7. **Supervised model direction:** a labelled, application-compatible dataset is needed; choosing/downloading one needs your approval.
-8. **Legacy owner design for migration 0002:** placeholder-owner backfill is in place; the alternative is refusing to migrate populated databases.
-9. **Permission to delete** `.tmp/pg_throwaway_data` (82 MB throwaway PostgreSQL cluster created by me).
+5. **`include_ml` default:** currently `False`. Leave it, or enable automatically when a series is eligible (monthly, >= 17 periods)? - **decided 2026-12-01 (decision 7):** keep opt-in.
+6. **XGBoost:** recommendation is not to install it (see Phase C section 4). - **decided 2026-12-01 (decision 6):** not installed.
+7. **Supervised model direction:** a labelled, application-compatible dataset is needed; choosing/downloading one needs your approval. - **decided 2026-12-01 (decision 6):** M7 closed as a research outcome.
+8. **Legacy owner design for migration 0002:** placeholder-owner backfill is in place; the alternative is refusing to migrate populated databases. - **decided 2026-12-01 (decision 13):** keep the current design.
+9. **Permission to delete** `.tmp/pg_throwaway_data` (82 MB throwaway PostgreSQL cluster created by me). - **decided 2026-12-01 (decision 13):** keep the cluster until the end of the project.
 
 ## Checkpoint preparation (Phases A-C) - local changes only, nothing staged or committed
 Git state when prepared: branch `main`, 3 commits ahead of `origin/main`, 0 behind, nothing staged. The operations below were approved one by one.
@@ -943,19 +1016,9 @@ Git state when prepared: branch `main`, 3 commits ahead of `origin/main`, 0 behi
 - **Proposed staging, explicit paths only:** 49 modified tracked files and 86 new files (optionally `cv.log` with `-f`). 8 untracked files are held back. Nothing is staged until approved.
 
 ## Next recommended actions
-(Updated in M8 P1 step 9; the earlier Phase A-C list is superseded: its checkpoint was committed in
-`83164e7`, the Phase D agent fixes in `56f3788`, and the rank-stability decision was made as D1.)
-1. Review and approve the Step 9 documentation changes for commit (`README.md`, this document,
-   `docs/audits/M8_P1_FINAL_AUDIT.md`).
-2. Answer the open decisions in "Blockers needing your decision" (engine imputations and market
-   inputs, Concentration specification, `include_ml` default, XGBoost, labelled dataset, migration
-   0002 design, deleting `.tmp/pg_throwaway_data`) and decide D3 (wiring tools into the
-   specialists).
-3. Remaining M8 scope, each needing its own approval: SSE `/analyses/{id}/events` (FR10, Must),
-   `/metrics` (new `prometheus_client` dependency), standalone simulations, EDGAR import.
-4. Agent capabilities (M2-M4): implement and wire the tools, run budgets and timeouts, guardrails
-   11 and 13, provider retry and backoff.
-5. Execution phases F (frontend), G (testing and integration, including CI and an acceptance
-   matrix) and H (documentation and deployment), per the A-H plan.
-6. Hygiene: `ruff format` drift (69 files; a format-only change, best done as its own commit) and
-   multi-worker safety before any multi-worker deployment.
+(Updated 2026-12-01 after the post-M8 P1 reassessment; the Step 9 list is superseded.)
+1. Approve Stage 1 (GitHub Actions CI and the separate format-only commit) when ready.
+2. User actions that unblock later stages: install Docker Desktop (decision 9) and add a GLM key
+   to the local `.env` (decision 11).
+3. Then follow the implementation stages in "Approved decisions after the post-M8 P1
+   reassessment", one approved stage at a time.
