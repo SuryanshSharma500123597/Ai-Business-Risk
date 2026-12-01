@@ -90,6 +90,21 @@ are skipped and the score rests on the exposure metrics — disclosed in outputs
 | `cr1` | largest share, averaged across buckets | — | 0.3→20, 0.5→45, 0.7→70, 0.9→90 |
 | `cr3` | top-3 share sum, averaged | — | 0.5→20, 0.7→40, 0.9→65, 1.0→75 |
 
+**Missing share data (clarified in Phase C).** `hhi`, `cr1` and `cr3` use the buckets that are reported (a
+bucket that is absent or empty carries no evidence and is skipped, not counted as "dispersed"). If no bucket is
+reported they are `MISSING_INPUT`: they receive no score, the Concentration dimension drops out and the composite
+renormalises over the remaining dimensions. `receivables_concentration` (customer shares) and
+`supplier_concentration` (supplier shares) follow the same rule for their single bucket.
+
+**Spec ambiguity (owner decision pending).** §5 and §6 say `receivables_concentration` and `supplier_concentration`
+are "excluded from Concentration mean (no double counting)", while §7 says the Concentration `hhi` averages the
+customers, suppliers, products and regions buckets. They are implemented literally: the two single-bucket metrics
+live in the Credit and Operational dimensions, and the Concentration `hhi` averages all reported buckets, so the
+customer and supplier data are used in both places. If "no double counting" was meant to remove customers and
+suppliers from the Concentration average, that is a one-line change in `calc_*_buckets` plus a golden regeneration. Before this fix the engine
+passed the whole period to the HHI/CR calculators, so no share was read and every concentration metric was
+`0.0` (low risk) regardless of the data.
+
 ## 8. Dimension: Macro
 
 | Formula id | Definition | Notes | Anchors |

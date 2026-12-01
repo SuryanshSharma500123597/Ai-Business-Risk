@@ -95,6 +95,23 @@ def append_errors(current: list[RunError], incoming: list[RunError]) -> list[Run
     return merged
 
 
+def merge_findings(
+    current: dict[str, AgentFinding], incoming: dict[str, AgentFinding]
+) -> dict[str, AgentFinding]:
+    """Key-merge specialist findings, replacing only the same specialist's key.
+
+    Frozen topology fills ``findings`` keyed by specialist identity
+    (``agents.md`` §1 "Filled by": financial/market/operational/macro). Each
+    specialist writes only its own key (enforced by the ownership wrapper), so
+    a re-run (replan) replaces that specialist's finding while every other
+    specialist's finding is preserved. Pure: returns a new dict, mutates
+    neither input.
+    """
+    merged = dict(current)
+    merged.update(incoming)
+    return merged
+
+
 class GraphState(TypedDict, total=False):
     """LangGraph channel mirror of ``state.RiskState`` (same 24 fields, same order).
 
@@ -111,7 +128,7 @@ class GraphState(TypedDict, total=False):
     dimension_scores: dict[str, DimensionScore]
     composite: CompositeResult | None
     ml: MLFindings | None
-    findings: dict[str, AgentFinding]
+    findings: Annotated[dict[str, AgentFinding], merge_findings]
     macro: MacroSnapshot | None
     scenario: ValidatedScenario | None
     sim_baseline: TwinResult | None

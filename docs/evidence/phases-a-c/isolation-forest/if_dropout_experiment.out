@@ -1,0 +1,50 @@
+{
+ "margin_collapse/production_dropna": {
+  "share_of_injected_rows_that_reach_the_model": 0.0,
+  "recall_of_injected_rows_at_train_quantile": 0.0,
+  "roc_auc_mean_where_defined": null,
+  "pr_auc_mean_where_defined": null,
+  "runs_with_defined_auc": 0,
+  "runs": 40
+ },
+ "margin_collapse/sentinel_999": {
+  "share_of_injected_rows_that_reach_the_model": 1.0,
+  "recall_of_injected_rows_at_train_quantile": 0.942,
+  "roc_auc_mean_where_defined": 0.995,
+  "pr_auc_mean_where_defined": 0.983,
+  "runs_with_defined_auc": 40,
+  "runs": 40
+ },
+ "receivable_spike/production_dropna": {
+  "share_of_injected_rows_that_reach_the_model": 1.0,
+  "recall_of_injected_rows_at_train_quantile": 0.933,
+  "roc_auc_mean_where_defined": 0.989,
+  "pr_auc_mean_where_defined": 0.956,
+  "runs_with_defined_auc": 40,
+  "runs": 40
+ },
+ "receivable_spike/sentinel_999": {
+  "share_of_injected_rows_that_reach_the_model": 1.0,
+  "recall_of_injected_rows_at_train_quantile": 0.933,
+  "roc_auc_mean_where_defined": 0.989,
+  "pr_auc_mean_where_defined": 0.956,
+  "runs_with_defined_auc": 40,
+  "runs": 40
+ },
+ "cost_explosion/production_dropna": {
+  "share_of_injected_rows_that_reach_the_model": 0.7,
+  "recall_of_injected_rows_at_train_quantile": 0.675,
+  "roc_auc_mean_where_defined": 0.997,
+  "pr_auc_mean_where_defined": 0.988,
+  "runs_with_defined_auc": 28,
+  "runs": 40
+ },
+ "cost_explosion/sentinel_999": {
+  "share_of_injected_rows_that_reach_the_model": 1.0,
+  "recall_of_injected_rows_at_train_quantile": 0.975,
+  "roc_auc_mean_where_defined": 0.998,
+  "pr_auc_mean_where_defined": 0.992,
+  "runs_with_defined_auc": 40,
+  "runs": 40
+ }
+}

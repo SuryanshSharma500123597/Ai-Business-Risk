@@ -1,5 +1,3 @@
-"""Isolation Forest wrapper and rolling z-score / IQR rule baseline."""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -7,7 +5,55 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import IsolationForest
+from sklearn.ensemble import HistGradientBoostingClassifier, IsolationForest
+
+RANDOM_SEED = 42
+
+# HistGradientBoosting config following the UCI benchmark methodology.
+# The UCI benchmark uses: random_state=42, which is the default HGB criterion.
+HIST_GRADIENT_BOOSTING_CONFIG = {
+    "random_state": RANDOM_SEED,
+}
+
+# The UCI CSV has 95 feature columns; one (' Net Income Flag') is constant and is
+# dropped by backend.external_data.uci_bankruptcy.load_feature_frame, so the schema the
+# benchmark and the trained artifact actually use is 94 features. (This constant used to
+# say 95, which never matched the trained model; Phase C corrected it.)
+HIST_GRADIENT_BOOSTING_N_FEATURES = 94
+
+
+@dataclass
+class FittedHistGradientBoosting:
+    """Fitted HistGradientBoostingClassifier plus preprocessing state."""
+
+    model: HistGradientBoostingClassifier
+    feature_names: list[str] = field(default_factory=list)
+    threshold: float = 0.0415
+    random_state: int = RANDOM_SEED
+    config: dict[str, Any] = field(default_factory=dict)
+
+
+def predict_historic_gradient_boosting(
+    model: HistGradientBoostingClassifier,
+    features: np.ndarray,
+    *,
+    threshold: float,
+) -> dict[str, Any]:
+    """Run inference on a fitted HistGradientBoosting model.
+
+    Returns a dict with probability, classification, threshold, and model_type.
+    """
+    probability = float(model.predict_proba(features.reshape(1, -1))[0, 1])
+    classification = bool(probability >= threshold)
+    return {
+        "probability": probability,
+        "classification": classification,
+        "threshold": float(threshold),
+        "model_type": "hist_gradient_boosting",
+    }
+
+
+# --- Isolation Forest wrapper and rolling z-score / IQR rule baseline ---
 
 DEFAULT_RANDOM_STATE = 42
 DEFAULT_N_ESTIMATORS = 200

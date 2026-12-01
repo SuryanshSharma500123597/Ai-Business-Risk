@@ -9,6 +9,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ProviderName = Literal["glm", "openai", "gemini", "anthropic", "ollama"]
@@ -21,6 +22,22 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
 
     database_url: str = "postgresql+psycopg://abr:abr@localhost:5432/abr"
+
+    # --- Authentication (no default secret: the app refuses to start without one) ---
+    # JWT_SECRET_KEY must be >= 32 characters, e.g. ``python -c "import secrets;
+    # print(secrets.token_urlsafe(48))"``. Never commit it.
+    jwt_secret_key: SecretStr = SecretStr("")
+    jwt_access_token_expire_minutes: int = Field(default=60, ge=1, le=1440)
+    # scrypt cost (log2 N). 16 => 64 MiB per hash. Lowering it weakens password storage;
+    # it exists so test suites can run quickly.
+    password_scrypt_log_n: int = Field(default=16, ge=10, le=17)
+    # Throttling (in-process; see backend/app/rate_limit.py). 0 disables a per-IP limit.
+    # The per-IP limits assume the client address is real: behind Docker NAT or a proxy that
+    # hides it they become global limits, so disable or tune them for such deployments.
+    login_max_attempts: int = Field(default=5, ge=1)
+    login_ip_max_attempts: int = Field(default=100, ge=0)
+    register_ip_max_attempts: int = Field(default=20, ge=0)
+    login_window_seconds: int = Field(default=900, ge=1)
 
     llm_provider: ProviderName = "glm"
     glm_api_key: str = ""

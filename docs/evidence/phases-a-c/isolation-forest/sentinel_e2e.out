@@ -1,0 +1,22 @@
+{
+ "margin_collapse": {
+  "runs": 20,
+  "runs_with_at_least_one_injected_period_flagged": 20,
+  "mean_recall_of_injected_periods": 0.95
+ },
+ "receivable_spike": {
+  "runs": 20,
+  "runs_with_at_least_one_injected_period_flagged": 20,
+  "mean_recall_of_injected_periods": 0.783
+ },
+ "cost_explosion": {
+  "runs": 20,
+  "runs_with_at_least_one_injected_period_flagged": 20,
+  "mean_recall_of_injected_periods": 0.967
+ },
+ "clean_companies_no_injection": {
+  "runs": 20,
+  "mean_periods_flagged_of_17_scored": 3,
+  "note": "threshold = train quantile at expected rate 4/24, so about 17*4/24 = 2.8 flags are expected by construction"
+ }
+}

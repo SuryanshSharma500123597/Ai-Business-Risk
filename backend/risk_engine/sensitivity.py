@@ -25,7 +25,9 @@ def _calculate_spearman_rank(rank1: list[str], rank2: list[str]) -> float:
 
     n = len(rank1)
     d_sq_sum = sum((pos1[item] - pos2[item]) ** 2 for item in rank1)
-    return 1.0 - (6.0 * d_sq_sum) / (n * (n**3 - n))
+    # Spearman's rho without ties: 1 - 6*sum(d^2) / (n*(n^2 - 1)). The denominator used to be
+    # n*(n^3 - n), a factor n too large, which compressed every value toward 1.
+    return 1.0 - (6.0 * d_sq_sum) / (n * (n**2 - 1))
 
 
 def _snapshot(

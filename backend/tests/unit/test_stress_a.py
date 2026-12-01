@@ -7,6 +7,7 @@ import pytest
 from backend.core.errors import AppError, ErrorCode
 from backend.data_engine.contracts import CompanyDataset, SyntheticCompanyConfig
 from backend.data_engine.ingest.synthetic import generate_company
+from backend.risk_engine.contracts import REGISTRY_VERSION
 from backend.simulation import scenarios as sc
 from backend.simulation import stress as st
 
@@ -124,7 +125,7 @@ def test_versions_and_hash_stamped() -> None:
         "1.0.0",
         "1.0.0",
         "1.0.0",
-        "1.0.0",
+        REGISTRY_VERSION,  # bumped to 1.1.0 when the concentration wiring was fixed
     )
     assert r.validated_params_hash == v.provenance.validated_params_hash
     assert len(r.result_hash) == 64

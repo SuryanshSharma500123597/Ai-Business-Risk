@@ -12,15 +12,34 @@ from uuid import UUID
 
 from alembic import command
 from alembic.config import Config
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from backend.core.config import get_settings
 from backend.data_engine.contracts import SyntheticCompanyConfig
 from backend.data_engine.ingest.synthetic import generate_company
 from backend.data_engine.normalize.periods import sort_periods
 from backend.data_engine.storage import save_company
+from backend.database.models import User
 from backend.database.session import get_session_factory, reset_engine_cache
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
+
+# Seeded companies need an owner (companies.user_id is NOT NULL). The seed owner has
+# an unusable password hash, so nobody can log in as it; it only owns seeded data.
+DEFAULT_SEED_OWNER_EMAIL = "seed-owner@abr.invalid"
+UNUSABLE_PASSWORD_HASH = "!unusable"
+
+
+def _ensure_seed_owner(session: Session, email: str) -> UUID:
+    """Return the id of the seed owner user, creating it on first use."""
+    existing = session.scalar(select(User).where(User.email == email))
+    if existing is not None:
+        return existing.id
+    user = User(email=email, password_hash=UNUSABLE_PASSWORD_HASH, role="analyst")
+    session.add(user)
+    session.flush()
+    return user.id
 
 
 def _alembic_upgrade(database_url: str) -> None:
@@ -42,6 +61,11 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("input", type=Path, help="canonical company JSON")
     result.add_argument("--database-url", default=None)
     result.add_argument("--company-id", type=UUID, default=None)
+    result.add_argument(
+        "--owner-email",
+        default=DEFAULT_SEED_OWNER_EMAIL,
+        help="email of the (non-login) user that owns the seeded company; created if absent",
+    )
     result.add_argument(
         "--generate", action="store_true", help="treat input as SyntheticCompanyConfig JSON"
     )
@@ -77,7 +101,10 @@ def main(argv: list[str] | None = None) -> int:
         enforce_coverage_gate(report)
         company_id = args.company_id or file_id
         with get_session_factory()() as session:
-            persisted_id = save_company(session, dataset, company_id=company_id)
+            owner_id = _ensure_seed_owner(session, args.owner_email)
+            persisted_id = save_company(
+                session, dataset, owner_id=owner_id, company_id=company_id
+            )
             session.commit()
         print(f"seeded company {persisted_id} ({len(dataset.periods)} periods)")
         return 0

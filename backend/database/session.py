@@ -55,3 +55,6 @@ def get_db() -> Iterator[Session]:
         raise
     finally:
         session.close()
+
+
+

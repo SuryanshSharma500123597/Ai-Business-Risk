@@ -1,0 +1,282 @@
+# Project Development Progress
+
+Resumable status log. Every number below was measured in this working tree unless marked *(agent-reported)* or *(not verified)*.
+Raw outputs: `.tmp/` (local scratch, git-ignored since the Phase A-C checkpoint); the reproducible subset is copied, with personal paths redacted, to `docs/evidence/phases-a-c/`.
+
+## Current phase
+Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Git checkpoint for A-C prepared locally (not staged or committed; see "Checkpoint preparation"). Phases D-H not started.
+
+## Baseline (before any change)
+- Tests: 756 collected, 745 passed, 11 failed, 0 skipped. Coverage 87% (7792 statements, 1021 missed).
+- Working tree: HEAD `af0484c` = Phase 9 M1a-M1c only. M2-M5, M8 auth/API, HGB inference, 191 tests and several docs are uncommitted (59 status entries).
+- The 563 vs 756 discrepancy: committed tests reconstruct to 565; the 2-test gap to 563 is unexplained.
+
+## Failure causes (verified)
+| Failures | Cause |
+|---|---|
+| 6 in `integration/test_models.py`, 3 in `test_storage.py`, 1 in `test_cli.py` | `companies.user_id` is NOT NULL (models.py:71, migration 0002) but `data_engine/storage.py` `save_company`, `scripts/seed_db.py` and test fixtures create companies without an owner. The CLI cause is the same (`seed failed: NOT NULL constraint failed: companies.user_id`). |
+| 1 in `unit/test_architecture_imports.py` | `ast.parse` of `backend/agents/fix_stress.py` raises IndentationError. The file holds a PowerShell fragment, not Python. |
+
+## Phase A changes made
+| File | Change |
+|---|---|
+| `backend/database/migrations/versions/0002_add_company_user_owner.py` | Backfills owner-less companies to a non-login placeholder user (`legacy-owner@abr.invalid`, unusable hash) before NOT NULL. The placeholder is created only if orphans exist. Downgrade unchanged (placeholder user is kept). |
+| `backend/data_engine/storage.py` | `save_company` takes required keyword `owner_id` and stores it as `user_id`. |
+| `scripts/seed_db.py` | Creates or reuses a non-login seed owner; new `--owner-email` option (default `seed-owner@abr.invalid`). |
+| `backend/tests/conftest.py` | New `owner_id` fixture. |
+| `backend/tests/integration/test_models.py`, `backend/tests/test_storage.py` | Pass an owner. `test_invalid_data_origin_rejected` previously passed for the wrong reason (it would have raised on the missing owner); it now tests the CHECK constraint. |
+| `backend/tests/integration/test_migrations.py` | Added `test_0002_backfills_populated_database` (populated upgrade, downgrade, re-upgrade) and `test_0002_empty_database_creates_no_legacy_owner`. |
+| `backend/agents/nodes/stress_engine.py` | Imported `ValidatedScenario` (annotation at line 87 referenced an undefined name). |
+
+No files created besides this report and `.tmp/`. No files deleted. No Git mutations.
+
+## After Phase A so far
+**Update (stray files deleted with user approval):** `backend/agents/fix_stress.py` and `backend/agents/nodes/test_py.py` (both untracked, unreferenced) were deleted. Result: **758 collected, 758 passed, 0 failed, 0 skipped; coverage 87% (7791 statements, 998 missed)**. Mypy now runs without exclusions: 32 errors in 10 files. Ruff: 140 findings (the 4 invalid-syntax entries are gone). Raw output: `.tmp/after_stray_delete_pytest.txt`. The figures in the bullets below are from before the deletion.
+
+- Tests: 758 collected, 757 passed, 1 failed, 0 skipped. Coverage 87% (7792 statements, 999 missed), measured with pytest-cov.
+- Remaining failure: architecture test, blocked on the stray `fix_stress.py` (needs your permission; see below).
+- Ruff: 144 findings (145 before). Top rules: F401 unused import 45, E501 34, B008 16, I001 16, E402 13, invalid-syntax 4 (all in `fix_stress.py`). `ruff format --check`: 53 files would be reformatted. Nothing auto-fixed.
+- Mypy (excluding `fix_stress.py`, which otherwise stops mypy with a syntax error): 32 errors in 10 files, mostly test files (HGB tests passing `None`/mocks), pydantic `from_attributes` in `app/api/auth.py` and `companies.py`, and `stress_engine.py:240` (`state.get("data")` may be `None`). Before the import fix: 33.
+
+## Findings from parallel read-only investigations
+Agents: project-explorer reported itself as Haiku 5.5 *(unverifiable; configured model not checked)*; ml-researcher and code-reviewer reported Sonnet 5.5. Agent models were not changed.
+
+**Docs vs code** *(agent-reported, spot-checked where noted)*
+- No frontend, no CI, no Vercel config. `Dockerfile` and `docker-compose.yml` (db + backend) exist.
+- `docs/01_architecture/api.md` lists ~25 endpoints. Mounted: auth (3), companies (5), health (1). Missing: analyses, scenarios, simulations, stress-tests, weights, audit, SSE, metrics, edgar-import.
+- `PROJECT_AUDIT_REPORT.md:56` claims bcrypt and an environment-configured secret; code uses salted SHA-256 and a fallback secret (confirmed by me).
+- Stray: `audit_script.py` (empty), `write_report.py`, `verify_tables.py` (broken), `setup_db.sql`, `log.txt`, `python.ipynb`, `test_results.txt`, `fix_stress.py`, `nodes/test_py.py`.
+- Not git-ignored: `.tmp/`, `test_results.txt`, `log.txt`.
+
+**ML** *(agent-reported)*
+- UCI bankruptcy: 6819x96, 220 positives (3.23%), CC BY 4.0. Kaggle bankruptcy (5000x65) and financial-statements (161x23) have no labels; licences are unverified.
+- The HGB benchmark trains on **94** features (a constant column is dropped), but `models.py:22` declares 95. Any artifact declaring 95 would not match.
+- Threshold is chosen from out-of-fold training predictions (no test leakage found). Weak points: one 80/20 split with 44 test positives, no imbalance handling for HGB, no calibration, no group/time split.
+- Only ~35-45 of the 94 UCI features look derivable from the app schema, and the UCI definitions are undocumented. Recommendation: keep HGB as research for now.
+- XGBoost and LightGBM are not installed and not referenced in code.
+- Isolation Forest with `include_ml=True` crashes on thin data: empty periods raise `KeyError`, fewer than 8 periods raise `ValueError`, and `ml_anomaly` does not catch either.
+
+**LangGraph** *(agent-executed in memory, not yet reproduced by me)*
+- A deterministic scenario run (`ScenarioRequest(kind="params", ...)`) executes the full M5 chain and ends `completed`, but the numeric verifier reports `passed=False` with 8 mismatches. Its number extractor counts digits inside identifiers such as `MIT-DSCR-002`, so it fails on real reports.
+- The interrupt/resume path pauses and resumes, but resume re-runs the translator and re-calls the LLM, so the committed scenario can differ from the one the human confirmed.
+- `run_graph_compact` raises a pydantic `ValidationError` on an interrupted graph.
+- The conditional edge after `guardrail_scenario_bounds` reads a state key that does not exist and maps both outcomes to `stress_engine`. Guardrail "block" events are not enforced.
+- `report.py:281` uses `str(id(pack))` as `result_pack_ref`.
+- Several M5 tests are vacuous; `test_mitigation_duplicate_breach_rules` has no body.
+
+## Phase A completion
+Measured after all Phase A work (raw output: `.tmp/phaseA_final_pytest.txt`):
+- **Tests: 776 collected, 773 passed, 0 failed, 0 skipped, 3 xfailed (strict).** Coverage 87% (7778 statements, 997 missed), measured with pytest-cov.
+- **Ruff: 0 findings** (`ruff check backend scripts`). **Mypy: 0 errors** over 179 source files. `ruff format --check` still lists 45 files; formatting was deliberately not mass-applied.
+- The test count rose from 756 because `test_hgb_basic.py` was a top-level script (0 tests, ran at collection) and is now 10 real tests, plus new migration, report and graph-integration tests.
+
+### Additional Phase A changes (after the first checkpoint)
+| File | Change |
+|---|---|
+| `backend/agents/fix_stress.py`, `backend/agents/nodes/test_py.py` | Deleted with user approval (untracked, unreferenced). |
+| `pyproject.toml` | Ruff `extend-immutable-calls` for `fastapi.Depends/Query/Path/Body/Header` (silences 16 B008 on the standard FastAPI pattern). |
+| `backend/app/schemas/{auth,companies}.py` | `from_attributes=True`; `from_orm(obj: Any)` typed; unused imports removed. |
+| `backend/agents/nodes/stress_engine.py` | Explicit `None` guard on `state["data"]`; import of `ValidatedScenario`. |
+| `backend/ml_engine/models.py` | Mid-file imports (Isolation Forest section) merged into the top import block. |
+| `backend/ml_engine/hist_gradient_boosting.py` | `run_hist_gradient_boosting_inference` accepts `None` in its signature (the code already handled it). |
+| 17 files | `ruff --fix` limited to F401, I001, UP034/037/045 (unused imports, import order, annotation style) after checking that no removed import was re-exported. Remaining long lines wrapped by hand. |
+| `backend/tests/agents/test_hgb_basic.py` | Rewritten from a collection-time script into pytest tests with the same assertions (plus parametrization). |
+| `backend/tests/agents/test_m5_numeric_verifier.py` | Rewritten. The old "failure" tests passed only through the empty-result-pack shortcut. Tests now supply a composite, check real mismatch messages, genuinely test relative vs absolute tolerance, and the audit sequence. The old test for 0.98 vs 0.95 would have failed on the real path because the frozen absolute tolerance is 0.05. |
+| `backend/tests/agents/test_m5_graph_integration.py` | Rewritten. Runs the real graph with and without a scenario. Asserts the no-scenario path skips the scenario and M5 nodes, and the `params` scenario path runs `scenario_translator -> guardrail_scenario_bounds -> stress_engine -> mitigation -> report -> numeric_verifier -> finalize` and fills the M5 channels. |
+| `backend/tests/agents/test_m5_report.py` | Composite-and-stress test now supplies real inputs and asserts report content. Unused variable removed. |
+| `backend/tests/agents/test_m5_mitigation.py` | Empty `test_mitigation_duplicate_breach_rules` given its own assertions (moved from the tail of another test). Typed `status`; `zip(strict=True)`. |
+| `backend/tests/agents/test_m5_stress.py` | Removed a stray `return [...]` pasted into a test. |
+| `backend/tests/agents/test_m4_routing.py` | Removed an unused variable; wrapped a long line. |
+| `backend/tests/unit/test_hgb_inference.py` | Added `is not None` asserts so type narrowing is real; wrapped long lines. |
+
+### Known defects now pinned by strict xfail tests
+These fail today by design; they will turn into failures (XPASS-strict) the moment the defect is fixed, forcing the marker to be removed. They are Phase D work, not hidden.
+1. `test_identifier_digits_are_not_numeric_claims`: the number regex reads digits inside identifiers such as `MIT-DSCR-002`.
+2. `test_failed_verification_escalates_to_needs_review`: a failed verification never reaches `needs_review`; `MAX_REGEN_ATTEMPTS` is unused.
+3. `test_scenario_numeric_verification_passes`: on the real scenario run the verifier reports `passed=False`, yet the run ends `completed`.
+
+### Phase A acceptance check
+- Full suite passes: yes (773 passed, 0 failed; 3 strict xfails are documented defects).
+- No unexplained failures: yes. All 11 original failures were explained (10 owner-column contract, 1 stray file).
+- Existing functionality preserved: yes by test evidence; no test assertion was removed to get green. Replaced tests are strictly stronger (see table), except that `test_hgb_basic.py` is now collected as tests rather than executed as a script.
+- Migration tests cover empty and populated databases: yes, SQLite only. **PostgreSQL is not tested** (no isolated Postgres instance was run).
+- Ruff/Mypy documented accurately: yes.
+- Coverage from real measurement: yes (87%).
+
+## Phase B - security and database
+Details and operating instructions: `docs/SECURITY_AND_DATABASE_NOTES.md`.
+Measured after the review fixes (raw output `.tmp/phaseB_pytest2.txt`): **900 collected, 897 passed, 0 failed, 0 skipped, 3 xfailed (strict, Phase D defects)**; coverage **89%** (8026 statements, 858 missed); Ruff 0 findings; Mypy 0 errors over 183 files. New tests in Phase B: 124 (unit security, unit rate limit, API/auth/ownership/admin/migration).
+Coverage of changed modules: `security.py` 100%, `rate_limit.py` 100%, `api/auth.py` 100%, `api/companies.py` 100%, `services/companies.py` 93%, `services/auth.py` 82%, `api/deps.py` 83%.
+
+### Issues from the audit and their status
+| Issue | Status | Evidence |
+|---|---|---|
+| Self-registration as admin | **Fixed.** `UserCreate` has no `role`; `extra="forbid"` rejects it (and `roles`, `is_admin`). Users are always `analyst`. | `test_register_rejects_privilege_fields`, `test_register_creates_analyst_and_hides_password` |
+| Secure admin creation | **Added** `scripts/create_admin.py` (`AuthService.create_admin`), password from env or no-echo prompt; refuses existing accounts unless `--promote`. | `test_create_admin_*` (incl. CLI against an isolated migrated SQLite DB) |
+| Fallback JWT secret | **Removed.** Missing or <32-char secret raises `SecurityConfigError`; app refuses to start. Secret is a `SecretStr`, read via Settings (the old `os.getenv` ignored `.env`). | `test_missing_jwt_secret_*`, `test_app_refuses_to_start_without_jwt_secret`, `test_secret_is_not_exposed_in_settings_repr` |
+| Single-round SHA-256 hashing | **Replaced** with salted scrypt (stdlib; no new dependency). Legacy hashes still verify and are upgraded after a successful login. | `test_legacy_sha256_hash_is_upgraded_on_login`, `test_hash_*` |
+| Malformed-token handling | **Fixed.** Non-UUID `sub`, non-numeric/bool `exp`, non-object payload, wrong `alg` previously could raise 500 or be accepted; now 401. | 20+ cases in `test_security.py`, `test_signed_token_with_non_uuid_subject_is_401_not_500` |
+| Login rate limiting | **Added** atomic per-(ip,email), per-ip and per-ip registration limits, 429 + `Retry-After`; bounded memory. In-memory only; per-IP limits assume real client addresses (see notes). | `test_repeated_failures_*`, `test_throttle_*`, `test_per_ip_limit_*` |
+| Email enumeration | **Reduced**: generic login error, dummy hash for unknown email, no email echo on duplicate registration, case-insensitive matching. **Residual:** registration still reveals that an address exists. | `test_wrong_password_and_unknown_email_are_indistinguishable`, `test_unknown_email_login_still_spends_hash_time` |
+| Unscoped company access | **Removed** the footgun: `CompanyService` methods require `owner_id`; `create_company` no longer invents a random owner. Cross-user read/update/delete returns 404; `user_id` cannot be changed via update. | `test_users_cannot_read_modify_or_delete_each_others_companies`, `test_company_cannot_be_reassigned_*` |
+| Migration 0002 on populated DB | **Fixed** (Phase A) and rewritten as conditional SQL so it also renders for PostgreSQL offline. | `test_0002_*`; `alembic upgrade base:0002 --sql` and `downgrade 0002:0001 --sql` rendered with a PostgreSQL URL (no connection) |
+| Deployment includes migrations | **Done**: `docker-compose.yml` runs `alembic upgrade head` before `uvicorn` and requires `JWT_SECRET_KEY`; `.env.example` lists the new variables (names only). | `docs/SECURITY_AND_DATABASE_NOTES.md` |
+
+### Files changed in Phase B
+Modified: `backend/core/config.py`, `backend/app/security.py` (rewritten), `backend/app/main.py`, `backend/app/api/auth.py`, `backend/app/api/deps.py`, `backend/app/schemas/auth.py`, `backend/app/services/auth.py` (rewritten), `backend/app/services/companies.py`, `backend/database/migrations/versions/0002_add_company_user_owner.py`, `backend/tests/conftest.py`, `.env.example`, `docker-compose.yml`.
+Created: `backend/app/rate_limit.py`, `scripts/create_admin.py`, `backend/tests/unit/test_security.py`, `backend/tests/integration/test_auth_api.py`, `docs/SECURITY_AND_DATABASE_NOTES.md`.
+Untouched: all ML, agent, simulation, risk-engine code.
+
+### Behaviour changes to be aware of
+- `JWT_SECRET_KEY` is now mandatory (app startup, `docker compose up`). Existing deployments must set it, and tokens signed with the old built-in secret stop being valid.
+- `POST /auth/register` with a `role` field now returns 422 instead of honouring it.
+- `save_company(...)`, `CompanyService.*` now require an owner argument.
+- Default scrypt cost is ~430 ms per hash/verify on the development machine (measured); tune with `PASSWORD_SCRYPT_LOG_N` if needed.
+
+### Not verified / open
+- **PostgreSQL: verified (27/27 checks)** on a throwaway PostgreSQL 18.3 cluster created under `.tmp` (loopback port 55432), after you approved testing on Postgres. Covers empty and populated migrations (up/down/up), the seed CLI, auth, ownership, the role CHECK and ON DELETE CASCADE. Details in `docs/SECURITY_AND_DATABASE_NOTES.md`. The `abr` role on the main server (5432) has no `CREATEDB`, so nothing was created there. Not covered: concurrent registration races and the `docker compose` command.
+- Token revocation/logout and refresh tokens do not exist.
+- Rate-limit state is per process; behind a proxy the client address needs configuring.
+- Swagger's "Authorize" button uses the OAuth2 password flow (form fields) but `/auth/login` takes JSON, so it will not work from the docs UI. Not security-relevant; fix in Phase E.
+
+### Independent review (code-reviewer agent, Sonnet 5.5) and what was done
+Verdict was "needs changes"; items 1-5 were required before real traffic. Each finding was checked against the code first.
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | Per-IP bucket becomes global behind Docker NAT / proxy (outage by one attacker) | **Mitigated, not eliminated.** Per-IP defaults raised/optional (`LOGIN_IP_MAX_ATTEMPTS` 100, `0` disables); caveat and proxy guidance documented; compose passes the variables. The right fix is deployment-specific (real client address). |
+| 2 | `/register` unthrottled, hash skipped for duplicates (timing + cost) | **Fixed**: per-IP registration limit, hash computed before the duplicate check. The 422-vs-201 status oracle remains (product decision). |
+| 3 | Login timing leaked legacy/unusable hashes (~0.0 s vs ~0.4 s) | **Fixed**: every failing verification costs one hash. Test asserts the KDF call count per hash kind (timing itself not benchmarked). |
+| 4 | Throttle check not atomic (about 40 parallel guesses vs a limit of 5) | **Fixed**: atomic `acquire` before verification, refund on success. Concurrency tests (64 threads -> exactly `limit` allowed). |
+| 5 | Unbounded memory / O(n^2) eviction (57 s for 30k keys) | **Fixed**: bounded LRU with expired-first eviction; 30k keys now well under 5 s (asserted). |
+| 6 | Downgrade then re-upgrade loses ownership | **Documented** (inherently lossy; migration docstring + notes). Not fixable without keeping the column. |
+| 7 | `create_admin` silently promotes a pre-registered address; no token revocation | **Fixed (promotion)**: refuses unless `--promote`; output says created/promoted. **Open:** no token revocation. |
+| 8 | scrypt stored-parameter bounds too loose | **Fixed**: stored log2 N 10-17, r = 8, p <= 4, 32-byte digest; configured log2 N capped at 17. Bounds tested. |
+| 9 | Minor: login password length, padded base64, NaN `exp`, recursion, non-ASCII legacy digest, whitespace secret | **Fixed**, each with a test. `lower(email)` index **deferred** (needs a migration). |
+| 10 | Compose: `:?` breaks every subcommand; DB port exposed on all interfaces | **Fixed**: empty default plus startup check in the command; DB bound to 127.0.0.1. Compose not executed. |
+| tests | `test_expired_token_is_401` could pass via "user not found"; `$10$` hard-coded; bound tests that did not test bounds | **Fixed**; the expiry test now compares a fresh and an expired token for the same real user. |
+| scope | `load_company`/`save_company` unscoped | **Noted** for Phase E (see notes doc). |
+
+## Phase C - ML architecture and model selection
+Measured at the end of Phase C (raw output `.tmp/phaseC_pytest6.txt`): **986 collected, 983 passed, 0 failed, 0 skipped, 3 xfailed (strict, Phase D defects)**; coverage **90%** (8248 statements, 866 missed); Ruff 0 findings; Mypy 0 errors over 189 files. Detailed supervised results: `docs/ml-engine/model-comparison.md` and `data/processed/uci-bankruptcy/phase_c_model_comparison.json`. Experiment scripts and outputs are in `.tmp/` (`if_length_experiment.*`, `if_dropout_experiment.*`, `sentinel_e2e.*`, `verify_hgb_claims.py`).
+
+### 1. Isolation Forest (production anomaly model) - verified, fixed, one decision pending
+- **Feature pipeline:** 14 ratios + CCC + 6 deltas + 6 rolling volatilities = 27 (`ml_engine/features.py:121-130`), enforced by construction (fixed ordered column list); no runtime length assert, covered by tests (`frame.shape == (24, 27)`, empty-frame columns).
+- **Fixed (thin data):** the node crashed on empty series (`KeyError`) and on fewer than 8 periods (`ValueError`). It now skips with a recorded `degrade` event when fewer than `MIN_ML_COMPLETE_ROWS = 10` complete rows exist.
+  Evidence for the threshold (synthetic monthly data, injected anomaly, recall at the train quantile): ~0.39 at a median of 8 complete rows, ~0.57 at 11, ~0.88 at 17, >= 0.97 at 23+. It is a heuristic; the constant is documented and tunable.
+- **Finding - annual data cannot use the model:** rolling volatility needs 8 observations, annual series have 3-10 periods, so at most 3 complete rows. Real filings are mostly annual.
+- **Fixed with your approval (sentinel):** periods with EBITDA <= 0 have `debt_to_ebitda` undefined (NaN), and `dropna()` silently removed exactly those distress periods. Measured effect on injected anomalies (synthetic, 24 monthly periods):
+  | Anomaly | Injected rows reaching the model (before) | Recall before | Recall after (node, 20 seeds) |
+  |---|---|---|---|
+  | margin_collapse | 0% | 0.00 | 0.95 |
+  | cost_explosion | 70% | 0.68 | 0.97 |
+  | receivable_spike | 100% | 0.93 | 0.78 (unchanged by the fix; different seeds) |
+  The node now fills `debt_to_ebitda` with the engine's worst-band sentinel 999 only when EBITDA <= 0 **and** debt is known; a ratio missing for lack of inputs is never imputed and is reported as a `partial` event. The 27-feature builder and golden files are untouched. Clean companies flag about 3 periods (expected by construction at rate 4/24).
+- **Audit trail:** `ml_anomaly` is now a raw self-auditing node (like the scenario and M5 nodes). It writes only `ml`; it emits `skipped` (degrade), `imputed` (info) and `partial` (degrade) events.
+- **`include_ml=False` by default** (`agents/state.py:54`): no written rationale found. ML-enabled runs work on >= 17 monthly periods. Not changed; see Decisions.
+- **Persistence:** not justified. The node fits a deterministic (seed 42) model per company on that company's own data, so there is nothing to reuse; `ml_engine/train.py` artifact persistence exists but the node does not use it.
+- **Limits of this evidence:** all numbers are on the project's own synthetic generator with one injected anomaly of magnitude 0.6; they say nothing about real-company performance.
+
+### 2. Deterministic risk engine - inventory done, defects found, no changes made
+Agent inventory (`backend/risk_engine`, 40 metrics in 7 dimensions, dimensions weighted 1/7 each, metrics averaged within a dimension, no randomness). I executed and **confirmed**:
+- **Concentration metrics ignore their data:** the generated company has customer and supplier share lists, yet `hhi`, `cr1`, `cr3` all return 0.0 VALID (the engine passes the whole period dict, not the share list: `engine.py:231-232`). `hhi` is also counted in three dimensions.
+- **Spearman formula is wrong** (`sensitivity.py:28`, denominator `n*(n^3-n)` instead of `n*(n^2-1)`): a fully reversed 3-item ranking returns 0.33 instead of -1. Affects the rank-stability score, not the composite.
+Reported by the agent, **not independently verified:** silent imputations without a MISSING status (quick-ratio inventory -> 0, DSCR interest/short-term debt -> 0, missing operating cash flow scored "not constrained", empty commodity exposure -> 0 VALID); the graph aggregator calls `evaluate_company` with no market inputs so market/equity/rate metrics are never scored there; Altman public branch unreachable and Merton always UNAVAILABLE; doc/code mismatches (revenue-volatility minimum periods, opex rigidity, beta window); hidden constants (risk-free 0.05, pass-through 0.3, GDP elasticities); `default_weight` unused; configured weights reported for unavailable dimensions.
+- **Separation from ML (verified in code by the agent, ownership map checked by me):** the deterministic composite never reads ML output and ML never writes it.
+- **Concentration and Spearman bugs: fixed with your approval, see section 2b.** The other agent-reported items above remain unchanged (they alter scoring and need separate approval).
+
+### 2b. Deterministic engine fixes (approved) - concentration wiring and Spearman
+**Concentration (`risk_engine/metrics/concentration.py`, `registry.py`).** The engine passed the whole period dict to `calc_hhi/cr1/cr3`; iterating a dict yields keys, so no share was ever read and every concentration metric was 0.0 / VALID (concentration score a constant 18.33, operational a constant 46.67 for all five canonical seeds, `receivables_concentration`/`supplier_concentration` mislabelled `hhi`). New period-level calculators implement the frozen spec (risk-engine.md section 5-7): `receivables_concentration` = HHI of customer shares, `supplier_concentration` = HHI of supplier shares, `hhi`/`cr1`/`cr3` = per-bucket value averaged over the reported customers/suppliers/products/regions buckets. A bucket counts as reported only if it holds at least one valid (finite, non-negative, numeric) share; absent, empty or all-invalid buckets are skipped, and when nothing is reported the metric is `MISSING_INPUT` (no score, dimension drops out, composite renormalises) instead of reading as low risk. The pure list functions are unchanged.
+**Spearman (`risk_engine/sensitivity.py`).** Denominator `n(n^3-n)` -> `n(n^2-1)`; fully reversed ranking now returns -1 (was 0.33). Verified against scipy on all permutations of 5 and random larger ones. **No engine output changes** and the value stays 1.0 in practice: the analysis ranks dimension *scores* under *weight* perturbations, and scores do not depend on weights, so the rank-stability score is vacuous (see Decisions).
+**`compute_ratios` tool (found by the review):** it computed `hhi/cr1/cr3` from the customers bucket only, so a report could cite two numbers under one metric id. It now uses the engine's calculators (a test asserts tool == engine).
+**Registry version 1.0.0 -> 1.1.0** (`risk_engine/contracts.py`), as the repo's golden policy requires (`testing.md` section 4). Two tests that hard-coded "1.0.0" (`test_m1b_deterministic_path`, `test_stress_a`) now use `REGISTRY_VERSION`.
+**Golden diffs (reviewed field by field, scripts `.tmp/golden_diff.py`, `.tmp/golden_bump_diff.py`):**
+- Composite goldens `seed_1001..1005`: only concentration, credit and operational moved (financial strength, liquidity, market, macro identical). Composite +1.02, +1.03, +2.58, +1.05, +2.59 (seeds 1001-1005); credit moves Moderate -> High and concentration Low -> Moderate in seeds 1003 and 1005. Checked by hand (e.g. seed 1001 concentration = mean(19.03, 20.0, 29.86) = 22.961; credit delta = (19.53 - 15)/4; operational delta = (23.09 - 15)/6). The independent reviewer recomputed all five through the live engine to 1e-9 and confirmed internal consistency (dimension = mean of metric scores, contribution = weight x score, composite = sum).
+- Version bump: composite goldens changed only in `registry_version`; stress goldens only in `registry_version` and `result_hash` (the hash includes the version); no numeric change; twin and ML goldens untouched.
+**Tests:** `test_risk_concentration_wiring.py` (22 tests) and `test_risk_sensitivity_rank.py` (17); mutation check (old calculators swapped back in at runtime) made all four engine-level wiring tests fail.
+**Independent review (code-reviewer agent, Sonnet 5.5):** core fix correct; findings acted on: tool/engine disagreement (fixed), all-invalid bucket diluting the average (fixed, tested), registry-version policy (done), duplicate `__all__` entries (removed), `ruff format` on the changed file (applied), spec wording (clarified below). Not changed by me:
+- **Stale Kaggle evaluation results: regenerated with your approval.** `risk_mapping.json` and `risk_reports.json` (financial-statements) and `docs/assets/external-evaluation/financial-statements/risk-dimension-distribution.png` were rebuilt with the corrected engine, using the project's own code path (`load_financial_statements` -> `evaluate_companies` -> `availability_summary` -> `write_json`) on the unchanged raw CSV. They were generated aside first, backed up (`.tmp/kaggle_risk_backup/`; `risk_reports.json` is untracked so that copy is the only one of the old file), diffed, and only then moved into place. Diff: same 12 companies and structure; financial strength, liquidity (unscored), macro and market dimension scores identical; **metrics computable 15 of 38 -> 12 of 40** (the old 38 counted two metrics under the wrong id `hhi`); **credit and concentration now `None` for all 12** (were the constants 15.0 and 18.33, both artifacts of the bug); operational 12.5 -> 10.0 (one computable metric, `single_source_flags`); **composite scores rose by 1.4-8.5 points** (MSFT 20.8 -> 22.2, SHLDQ 34.9 -> 43.3) because they no longer average in two fabricated low-risk dimensions. `docs/external-evaluation/external-financial-dataset-evaluation.md` (banner now a change note, summary, coverage table, composite range, limitations) and README (6 statements) were updated to the new figures; no old count remains except in the change note. Not re-run (unaffected): anomaly detection, SHAP, leakage, provenance. **Also fixed (approved): the cross-dataset figure `risk-dimension-comparison.png`.** It was drawn from a matrix hard-coded in `run_experiment.py` that did not match the engine (financial strength 1.0, liquidity 0.5, macro 0, operational 0, whereas the measured values are 0.67, 0, 0.25 and 0.17). `run_cross_dataset` now derives the matrix from the measured per-metric availability via the new `dimension_computability()` in `external_data/risk_mapping.py` (share of a dimension's registry metrics computable for at least one company, the same rule as `metrics_computable`); it requires `financial_statements["risk_mapping"]` and raises `KeyError` instead of silently inventing numbers (the existing test's input dict was missing it only because the matrix used to be hard-coded; it now supplies it). Bankruptcy stays 0 in every dimension, as documented (anonymised Attr columns, no computable metric). Result: financial strength 0.67 (6/9), market 0.50 (4/8), macro 0.25 (1/4), operational 0.17 (1/6), liquidity/credit/concentration 0. The figure was generated aside, checked visually, then replaced (old copy in `.tmp/kaggle_risk_backup/`, tracked in git). README caption and the evaluation-doc note were updated; the README caption's "15-of-38" (hyphenated, missed by the first search) is now 12-of-40. 8 new tests in `test_external_risk_computability.py`.
+- **Spec ambiguity:** risk-engine.md section 5/6 say the customer/supplier HHI metrics are "excluded from Concentration mean (no double counting)" while section 7 averages customers, suppliers, products and regions. Implemented literally (so customer and supplier data feed both places); noted in the spec, owner decision pending.
+- Pre-existing, left alone: string shares like `"0.5"` raise in the pure list functions (the new wrappers ignore non-numeric shares).
+
+### 3. Supervised distress model (HGB) - verified, kept as a research/standalone model
+Independently re-verified by me (not using the agent's code): 6819 rows, **94** model features (95 minus the constant ` Net Income Flag`), 220 positives (3.23%), 0 duplicates; the single 80/20 split reproduces **AP 0.523770 / ROC-AUC 0.953994** exactly; the saved artifact loads through the existing loader and matches sklearn `predict_proba` with 0 difference on 195 sampled held-out rows; missing features -> `insufficient_features`.
+Repeated 5x5 stratified CV (agent-run; means with Nadeau-Bengio 95% CI):
+| Model | AP | ROC-AUC | F1 at training-chosen threshold |
+|---|---|---|---|
+| HGB default | 0.488 [0.418, 0.558] | 0.939 [0.924, 0.954] | 0.481 |
+| HGB balanced class weights | 0.491 [0.415, 0.568] | 0.938 | 0.472 |
+| RandomForest | 0.424 [0.352, 0.496] | 0.938 | 0.431 |
+| LogisticRegression | 0.342 [0.269, 0.415] | 0.886 | 0.421 |
+HGB beats logistic regression on AP in 25/25 folds; beats random forest on AP (corrected p = 0.028); ROC-AUC is indistinguishable between HGB and random forest. The single split was optimistic (fold AP 0.386-0.595; 8 of 25 folds reach 0.524). Pooled operating point: precision ~0.42 (about 58% false alerts). Calibration helps Brier/ECE (ECE 0.023 -> 0.010) but not F1.
+- **Why it is not wired into the application:** the UCI columns are undocumented and visibly rescaled (only 70 of 94 lie in [0,1]; Current Ratio median 0.0106; 24 columns reach 1e6-1e10), most have no source in `PeriodFinancials`, there is no time or company structure (leakage cannot be excluded), and the only labelled data is this one dataset. Feeding application ratios into it would be meaningless, so it stays "implemented inference module + research artifact", **not** production-integrated.
+- **Artifact:** `data/models/hgb_uci/` (model + metadata, 94 whitespace-stripped feature names, threshold 0.041514, fingerprinted); pipeline `backend/external_data/hgb_uci_pipeline.py`, deterministic, 9 tests. It is a joblib pickle: only load trusted local files.
+- **Fixed after review:** `HIST_GRADIENT_BOOSTING_N_FEATURES` 95 -> 94 (the old test asserted the wrong value and was corrected); inference results now carry `feature_schema_version`/`model_version` from the artifact in every case (successful results used to omit them); `feature-compatibility.md`, `hgb-inference.md` corrected.
+
+### 4. XGBoost - not evaluated
+Not installed and not referenced in code. Evaluating it needs a package install, which is an approval item. Recommendation: **do not install it**. sklearn's `HistGradientBoostingClassifier` is the same histogram-gradient-boosting family; the comparison CIs are wide (HGB vs random forest is only marginally separable), so an XGBoost run could not be distinguished from HGB on 220 positives, and it would not address the real blockers (input compatibility, labels, validation). Revisit only if a larger, app-compatible labelled dataset exists.
+
+### 5. Recommended ML architecture (nothing here replaces an existing model)
+1. **Deterministic risk engine = the authoritative score** (`dimension_scores`, `composite`). Keep. Fix the verified defects (concentration, Spearman) and document the silent imputations once approved.
+2. **Isolation Forest = per-company anomaly detection**, monthly series of at least 17 periods (7 warm-up + 10 complete rows). Keep, now crash-free and honest about excluded periods. Not applicable to annual data.
+3. **Supervised distress prediction = separate pipeline, not yet available.** HGB stays research. Making it real needs a labelled dataset whose features the application can compute (documented definitions, entity/time-aware validation), then a new artifact trained on those features; sourcing such data (licensing, downloads) needs your approval.
+4. **Scenario / stress analysis = simulation engine + agent segment (Phase D).**
+Outputs stay separate: composite score, anomaly list and (future) predicted probability are different quantities and must not be merged into one number or labelled with the same word.
+
+### Files
+Regenerated: `data/processed/kaggle/financial-statements/{risk_mapping,risk_reports}.json`, `docs/assets/external-evaluation/financial-statements/risk-dimension-distribution.png`, `docs/assets/external-evaluation/cross-dataset/risk-dimension-comparison.png`; text updated in `README.md`. Code: `backend/external_data/{risk_mapping,run_experiment}.py`; tests: `test_external_risk_computability.py`, `test_external_kaggle_eval.py`.
+Modified: `backend/risk_engine/{metrics/concentration.py,metrics/__init__.py,registry.py,sensitivity.py,contracts.py}`, `backend/agents/tools/{financial,registry}.py`, `backend/tests/golden/{seed,stress_seed}_100{1..5}.json`, `docs/01_architecture/risk-engine.md`, `docs/external-evaluation/external-financial-dataset-evaluation.md` (banner), `backend/agents/nodes/orchestration.py`, `backend/agents/graph.py`, `backend/ml_engine/features.py` (empty input), `backend/ml_engine/models.py` (94), `backend/ml_engine/hist_gradient_boosting.py` (result keys/versions), `backend/tests/unit/test_hgb_inference.py`, `backend/tests/agents/test_hgb_basic.py`, `docs/ml-engine/{feature-compatibility,hgb-inference}.md`.
+Created: `backend/tests/agents/test_ml_anomaly_node.py` (29 tests), `backend/external_data/hgb_uci_pipeline.py` + `backend/tests/unit/test_hgb_uci_pipeline.py`, `data/models/hgb_uci/*`, `data/processed/uci-bankruptcy/phase_c_model_comparison.json`, `docs/ml-engine/model-comparison.md`.
+Untouched: the simulation engine, database, API, and the engine's other metrics and weights.
+Agents used: ml-researcher (supervised work, reported Sonnet 5.5), project-explorer (engine inventory, reported Haiku 5.5, not verifiable). No model settings changed.
+
+## Blockers needing your decision
+1. **Rank-stability score is vacuous:** it ranks dimension scores under weight perturbations, and scores do not depend on weights, so it is always 1.0. Options: rank by contribution (weight x score), or drop the metric. (Spearman formula itself is now correct.)
+2. **Other agent-reported engine issues (not verified, not changed):** silent imputations without a MISSING status (quick-ratio inventory -> 0, DSCR interest/short-term debt -> 0, missing operating cash flow scored "not constrained", empty commodity exposure -> 0), and the graph aggregator passing no market inputs so market/equity/rate metrics are never scored. Fixing them changes scores and goldens (another registry bump).
+3. **Concentration spec ambiguity:** keep customers/suppliers in the Concentration `hhi` average (current, literal section 7) or exclude them (literal "no double counting" in sections 5-6)?
+4. ~~Regenerate the stale Kaggle evaluation artifacts~~ and ~~the hard-coded cross-dataset matrix~~ - both done (section 2b).
+5. **`include_ml` default:** currently `False`. Leave it, or enable automatically when a series is eligible (monthly, >= 17 periods)?
+6. **XGBoost:** recommendation is not to install it (see Phase C section 4).
+7. **Supervised model direction:** a labelled, application-compatible dataset is needed; choosing/downloading one needs your approval.
+8. **Legacy owner design for migration 0002:** placeholder-owner backfill is in place; the alternative is refusing to migrate populated databases.
+9. **Permission to delete** `.tmp/pg_throwaway_data` (82 MB throwaway PostgreSQL cluster created by me).
+
+## Checkpoint preparation (Phases A-C) - local changes only, nothing staged or committed
+Git state when prepared: branch `main`, 3 commits ahead of `origin/main`, 0 behind, nothing staged. The operations below were approved one by one.
+
+- **Hash discrepancy (spec vs code), investigated.** The specification (section 28) says "bcrypt/argon2 via passlib". The code uses stdlib salted scrypt.
+  - `passlib` 1.7.4 with the installed `bcrypt` 5.0.0 fails even for a short password (`AttributeError` on `__about__`, then `ValueError` from its 72-byte self-test).
+  - bcrypt 5 rejects passwords over 72 bytes, while the API schema allows 128.
+  - `bcrypt`, `passlib` and `python-jose` are installed but undeclared, unimported and required by nothing.
+  - Kept scrypt. Noted the deviation in the specification and in `docs/SECURITY_AND_DATABASE_NOTES.md`.
+  - `backend/tests/integration/test_models.py` still stores a fake `"argon2id$..."` string as an opaque hash. Left unchanged by decision.
+- **JWT and `.env.example`, verified** (read-only script).
+  - Startup is refused with a 0- or 31-character secret and succeeds with 32 or 48.
+  - Copying `.env.example` unchanged gives a refused startup (empty secret), as intended.
+  - Every key in `.env.example` maps to a `Settings` field; the only exception is the commented `ABR_ADMIN_PASSWORD`, used only by `scripts/create_admin.py`. Every security field is documented.
+  - The secret is masked in `repr`. `.env` is ignored and `.env.example` is tracked.
+- **Compose gap fixed.** `JWT_ACCESS_TOKEN_EXPIRE_MINUTES`, `PASSWORD_SCRYPT_LOG_N`, `LOGIN_MAX_ATTEMPTS` and `LOGIN_WINDOW_SECONDS` were not passed to the backend container. They are now mapped with the same defaults as `Settings` (60, 16, 5, 900). The YAML parses; `docker compose config` was not run because Docker is not installed here.
+- **`.gitignore` additions:** `/.tmp/`, `/.claude/`, `/data/models/hgb_uci/*.joblib` (scoped, not a global `*.joblib`), `/log.txt`, `/test_results.txt`, plus the Kaggle row-level outputs (`/data/processed/kaggle/*/features.csv`, `/data/processed/kaggle/*/anomaly_scores.csv`, `/data/processed/kaggle/financial-statements/risk_reports.json`). Checked with `git ls-files -ci --exclude-standard`:
+  - 0 of the 259 tracked files are matched.
+  - The intended files are hidden.
+  - `.env.example`, the HGB metadata, `risk_mapping.json`, the goldens and the evidence folder stay visible.
+  - Exception: the pre-existing `*.log` rule hides `docs/evidence/phases-a-c/supervised-cv/cv.log`. It needs `git add -f` if it should be committed.
+- **Evidence folder** `docs/evidence/phases-a-c/` (29 files, about 507 KB, plus a README): milestone test, Ruff and Mypy outputs, the Isolation Forest experiments, the PostgreSQL check (27/27), and the supervised cross-validation and artifact validation.
+  - Copied from `.tmp/`; the originals are untouched.
+  - All files were scanned before copying; no secrets and no dataset rows were found.
+  - Redactions in the copies only: the Windows account folder becomes `<user>` (1), the pytest temp-folder user becomes `<user>` (4), and the absolute repository path becomes `<repo>` (49 in 12 files). The folder README lists every one.
+- **HGB model binary.** The `.joblib` (a pickle) is excluded from Git. The metadata JSON and the pipeline stay tracked. `data/models/hgb_uci/README.md` explains how to regenerate it (`python -m backend.external_data.hgb_uci_pipeline`, needs the UCI CSV) and that it is research-only.
+- **Held back from the checkpoint** (left on disk, not staged):
+  - `audit_script.py`, `verify_tables.py`, `write_report.py`, `python.ipynb`, `setup_db.sql`, `log.txt`, `test_results.txt`: scratch, or one-off scripts outside the project structure.
+  - `docs/PROJECT_AUDIT_REPORT.md`, `docs/PROJECT_EXECUTIVE_SUMMARY.md`, `docs/AI_BUSINESS_RISK_FULL_PROJECT_REPORT.md`: stale or contradicted claims.
+  - The 4 Kaggle CSVs and `risk_reports.json`: Kaggle-derived row-level data, licence unverified ("redistribution not recommended").
+  - The HGB `.joblib`.
+- **Rerun after these changes** (`.tmp/ckpt2_*.txt`):
+  - pytest: 986 collected, **983 passed, 0 failed, 3 xfailed**; coverage 90% (8248 statements, 866 missed).
+  - `ruff check backend scripts`: 0 findings. Mypy: 0 errors over 189 files.
+  - A whole-tree `ruff check .` reports 59 findings, all in notebooks and the held-back `verify_tables.py` / `write_report.py`. They pre-exist, are outside the documented lint scope, and are not in the checkpoint.
+- **Proposed staging, explicit paths only:** 49 modified tracked files and 86 new files (optionally `cv.log` with `-f`). 8 untracked files are held back. Nothing is staged until approved.
+
+## Next recommended actions
+1. Review the checkpoint diff and staging list, then approve `git add` / `git commit` / `git push` separately.
+2. Phase D (agents): fix the numeric-verifier tokenizer (identifier digits read as claims), escalate failed verification to `needs_review` (`MAX_REGEN_ATTEMPTS` unused), fix the interrupt payload and the runner's interrupt handling, and correct the graph comments. Then turn the 3 strict xfails into passing tests.
+3. Answer the pending decisions above (rank stability, unverified engine imputations and market inputs, concentration spec, `include_ml` default, XGBoost, labelled dataset, migration 0002 design, deleting `.tmp/pg_throwaway_data`).

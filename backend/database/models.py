@@ -68,6 +68,9 @@ class Company(Base):
     data_origin: Mapped[str] = mapped_column(Text, nullable=False)
     generator_config: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
     edgar_cik: Mapped[str | None] = mapped_column(Text)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utc_now
     )

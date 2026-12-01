@@ -16,7 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # Single source of truth for the formula-registry version. Every formula output
 # stamps this value (requirements.md FR2) and it bumps on any formula/band change
 # (risk-engine.md §1). ``registry`` re-exports it for backwards compatibility.
-REGISTRY_VERSION = "1.0.0"
+REGISTRY_VERSION = "1.1.0"
 
 # Stage 5 frozen minimums (approved Stage 5 design; metric formulas unchanged).
 MIN_BETA_ALIGNED_OBS = 120  # risk-engine.md §4: beta min 120 obs, 252d window target

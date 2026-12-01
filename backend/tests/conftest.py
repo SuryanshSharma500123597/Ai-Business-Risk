@@ -7,8 +7,14 @@ module-level singletons like backend.app.main.app see the test database.
 from __future__ import annotations
 
 import os
+import secrets
+import uuid
 
 os.environ.setdefault("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+# Per-session random signing key (never a committed value) and a cheap scrypt cost so the
+# auth tests run fast. Production defaults live in backend/core/config.py.
+os.environ.setdefault("JWT_SECRET_KEY", secrets.token_urlsafe(48))
+os.environ.setdefault("PASSWORD_SCRYPT_LOG_N", "10")
 
 from collections.abc import Iterator  # noqa: E402
 
@@ -17,8 +23,9 @@ from sqlalchemy import create_engine  # noqa: E402
 from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 from sqlalchemy.pool import StaticPool  # noqa: E402
 
+from backend.app.rate_limit import login_throttle, register_throttle  # noqa: E402
 from backend.core.config import get_settings  # noqa: E402
-from backend.database.models import Base  # noqa: E402
+from backend.database.models import Base, User  # noqa: E402
 from backend.database.session import reset_engine_cache  # noqa: E402
 
 GOLDEN_UPDATE_OPTION = "--regen-golden"
@@ -50,6 +57,8 @@ def _isolated_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("DATABASE_URL", "sqlite+pysqlite:///:memory:")
     get_settings.cache_clear()
     reset_engine_cache()
+    login_throttle.reset()
+    register_throttle.reset()
     yield
     get_settings.cache_clear()
     reset_engine_cache()
@@ -68,3 +77,12 @@ def db_session() -> Iterator[Session]:
     with factory() as session:
         yield session
     engine.dispose()
+
+
+@pytest.fixture()
+def owner_id(db_session: Session) -> uuid.UUID:
+    """A persisted user that can own companies (``companies.user_id`` is NOT NULL)."""
+    user = User(email="owner@example.com", password_hash="!unusable", role="analyst")
+    db_session.add(user)
+    db_session.flush()
+    return user.id

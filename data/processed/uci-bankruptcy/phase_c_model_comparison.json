@@ -1,0 +1,2774 @@
+{
+  "title": "Phase C: supervised model comparison on UCI 572 (Taiwanese Bankruptcy)",
+  "environment": {
+    "python": "3.12.10",
+    "sklearn": "1.9.1",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "scipy": "1.18.1",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "cpu_threads": 16,
+    "note": "timings measured on a shared 16-thread Windows machine with 4 parallel outer-fold workers; indicative only"
+  },
+  "protocol": {
+    "outer_cv": "RepeatedStratifiedKFold(n_splits=5, n_repeats=5, random_state=42), 25 folds",
+    "inner_cv_for_threshold_and_calibration": "StratifiedKFold(5, shuffle, random_state=42) inside each outer training fold only",
+    "threshold_rule": "maximise F1 on inner out-of-fold training predictions (precision_recall_curve thresholds, predict >= threshold)",
+    "calibration": "cross-fitted: calibrator fitted on inner out-of-fold training predictions; choice between sigmoid (Platt on logit(p)) and isotonic by Brier of 5-fold cross-fitted calibrated OOF predictions; threshold for the calibrated variant re-chosen on cross-fitted calibrated OOF predictions; final calibrator fitted on all inner OOF predictions and applied to the outer test fold",
+    "ece": "10 equal-width bins on [0,1], count-weighted mean |observed rate - mean predicted|",
+    "selection_metric": "average precision (accuracy never used)",
+    "ci95": "mean +/- t(0.975, 24) * SE; ci95_naive uses SE=std/sqrt(25) (optimistic, folds share training data); ci95_nadeau_bengio uses SE=std*sqrt(1/25 + 1/4) (corrected resampled t)",
+    "models": {
+      "HGB_default": "HistGradientBoostingClassifier(random_state=42)",
+      "HGB_balanced": "HistGradientBoostingClassifier(class_weight='balanced', random_state=42)",
+      "RandomForest_balanced_subsample": "RandomForestClassifier(class_weight='balanced_subsample', n_estimators=300,\n                       n_jobs=4, random_state=42)",
+      "LogisticRegression_balanced": "Pipeline(steps=[('scale', StandardScaler()),\n                ('clf',\n                 LogisticRegression(class_weight='balanced', max_iter=5000,\n                                    random_state=42))])"
+    },
+    "not_evaluated": "XGBoost and LightGBM were NOT evaluated: not installed and installation was prohibited. sklearn HistGradientBoostingClassifier is a LightGBM-style histogram gradient-boosting implementation (binned features, leaf-wise growth, native missing-value handling) and is the representative of that family here.",
+    "n_features": 94
+  },
+  "data_audit": {
+    "shape": [
+      6819,
+      96
+    ],
+    "n_features": 94,
+    "positives": 220,
+    "prevalence": 0.03226279513125092,
+    "dup_rows_full": 0,
+    "dup_rows_features_only": 0,
+    "constant_cols": [
+      " Net Income Flag"
+    ],
+    "n_inside_01": 70,
+    "n_outside_01": 24,
+    "n_negative_min": 0,
+    "n_max_gt_1": 24,
+    "n_max_gt_1e6": 24,
+    "n_binary_cols": 1,
+    "binary_cols": [
+      "Liability-Assets Flag"
+    ],
+    "near_dup_max_identical_cols": {
+      "max": 16,
+      "n_rows_ge_50": 0,
+      "n_rows_ge_70": 0,
+      "n_rows_ge_85": 0,
+      "median": 6.0,
+      "q99": 13.0
+    },
+    "near_dup_pairs_ge70_label_agree_frac": null,
+    "near_dup_ge70_n_rows_label_pos": 0,
+    "per_feature_ranges": [
+      {
+        "feature": "ROA(C) before interest and depreciation before interest",
+        "min": 0.0,
+        "q01": 0.33787646858089954,
+        "q25": 0.476527080388047,
+        "median": 0.502705601325988,
+        "q75": 0.535562813825379,
+        "q99": 0.6643816116608978,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "ROA(A) before interest and % after tax",
+        "min": 0.0,
+        "q01": 0.3524792847797642,
+        "q25": 0.53554295682512,
+        "median": 0.559801569995639,
+        "q75": 0.58915721761884,
+        "q99": 0.7206617967727867,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "ROA(B) before interest and depreciation after tax",
+        "min": 0.0,
+        "q01": 0.371831468494031,
+        "q25": 0.527276620804112,
+        "median": 0.552277959205525,
+        "q75": 0.584105144815033,
+        "q99": 0.7083944536645431,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Operating Gross Margin",
+        "min": 0.0,
+        "q01": 0.5807937560356885,
+        "q25": 0.6004446590466855,
+        "median": 0.605997492036495,
+        "q75": 0.613914152697502,
+        "q99": 0.652017469263034,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Realized Sales Gross Margin",
+        "min": 0.0,
+        "q01": 0.5812587382349129,
+        "q25": 0.600433848859165,
+        "median": 0.605975871661454,
+        "q75": 0.6138420847806975,
+        "q99": 0.6519900834546482,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Operating Profit Rate",
+        "min": 0.0,
+        "q01": 0.9975820518183087,
+        "q25": 0.998969203197885,
+        "median": 0.999022239374566,
+        "q75": 0.999094514164357,
+        "q99": 0.9994032008892517,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Pre-tax net Interest Rate",
+        "min": 0.0,
+        "q01": 0.7952177305993752,
+        "q25": 0.797385863236893,
+        "median": 0.797463610578231,
+        "q75": 0.797578848185589,
+        "q99": 0.7981566299045326,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "After-tax net Interest Rate",
+        "min": 0.0,
+        "q01": 0.8073152786067008,
+        "q25": 0.809311597146491,
+        "median": 0.809375198550956,
+        "q75": 0.809469266134837,
+        "q99": 0.8099667475973382,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Non-industry income and expenditure/revenue",
+        "min": 0.0,
+        "q01": 0.3021976811889845,
+        "q25": 0.30346627659685,
+        "median": 0.303525492830123,
+        "q75": 0.303585192461218,
+        "q99": 0.3048202110563236,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Continuous interest rate (after tax)",
+        "min": 0.0,
+        "q01": 0.77956795118921,
+        "q25": 0.7815668165898519,
+        "median": 0.781634957112874,
+        "q75": 0.7817353784192015,
+        "q99": 0.7822679383611072,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Operating Expense Rate",
+        "min": 0.0,
+        "q01": 0.0001023382971069,
+        "q25": 0.0001566874492428,
+        "median": 0.0002777588583625,
+        "q75": 4145000000.0,
+        "q99": 9790000000.0,
+        "max": 9990000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Research and development expense rate",
+        "min": 0.0,
+        "q01": 0.0,
+        "q25": 0.000128187953762,
+        "median": 509000000.0,
+        "q75": 3450000000.0,
+        "q99": 9440000000.0,
+        "max": 9980000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Cash flow rate",
+        "min": 0.0,
+        "q01": 0.4375511772057403,
+        "q25": 0.4615577531181065,
+        "median": 0.465079724549793,
+        "q75": 0.471003917029432,
+        "q99": 0.516604010971037,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Interest-bearing debt interest rate",
+        "min": 0.0,
+        "q01": 0.0,
+        "q25": 0.0002030203020302,
+        "median": 0.0003210321032103,
+        "q75": 0.0005325532553255,
+        "q99": 758199999.9999971,
+        "max": 990000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Tax rate (A)",
+        "min": 0.0,
+        "q01": 0.0,
+        "q25": 0.0,
+        "median": 0.0734892195566353,
+        "q75": 0.205840672132807,
+        "q99": 0.6435610891790663,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Net Value Per Share (B)",
+        "min": 0.0,
+        "q01": 0.14051409548691615,
+        "q25": 0.173612574269942,
+        "median": 0.184400151700308,
+        "q75": 0.199570182461759,
+        "q99": 0.310390628292107,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Net Value Per Share (A)",
+        "min": 0.0,
+        "q01": 0.140027811723063,
+        "q25": 0.173612574269942,
+        "median": 0.184400151700308,
+        "q75": 0.199570182461759,
+        "q99": 0.310390628292107,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Net Value Per Share (C)",
+        "min": 0.0,
+        "q01": 0.140027811723063,
+        "q25": 0.1736757827314485,
+        "median": 0.184400151700308,
+        "q75": 0.199612321436096,
+        "q99": 0.310390628292107,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Persistent EPS in the Last Four Seasons",
+        "min": 0.0,
+        "q01": 0.1638612082821219,
+        "q25": 0.214711165736976,
+        "median": 0.22454382149948,
+        "q75": 0.2388200813085,
+        "q99": 0.33212063912262396,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Cash Flow Per Share",
+        "min": 0.0,
+        "q01": 0.2819742519629338,
+        "q25": 0.317747754120393,
+        "median": 0.322487090613284,
+        "q75": 0.3286234703260945,
+        "q99": 0.36801301549126386,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Revenue Per Share (Yuan ¥)",
+        "min": 0.0,
+        "q01": 0.001469818654808886,
+        "q25": 0.01563138073415305,
+        "median": 0.0273757127516373,
+        "q75": 0.0463572152396509,
+        "q99": 0.21524600329718524,
+        "max": 3020000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Operating Profit Per Share (Yuan ¥)",
+        "min": 0.0,
+        "q01": 0.06663626740493442,
+        "q25": 0.0960833808321798,
+        "median": 0.104226040224737,
+        "q75": 0.1161550362348345,
+        "q99": 0.20060581385880577,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Per Share Net profit before tax (Yuan ¥)",
+        "min": 0.0,
+        "q01": 0.12277472320554353,
+        "q25": 0.170369812457634,
+        "median": 0.179709271672818,
+        "q75": 0.193492505837162,
+        "q99": 0.2827596595616476,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Realized Sales Gross Profit Growth Rate",
+        "min": 0.0,
+        "q01": 0.021671274392881336,
+        "q25": 0.022064532735505453,
+        "median": 0.0221023731764072,
+        "q75": 0.022153148426612798,
+        "q99": 0.024486012793435066,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Operating Profit Growth Rate",
+        "min": 0.0,
+        "q01": 0.846385795206861,
+        "q25": 0.8479841081819834,
+        "median": 0.848043533745768,
+        "q75": 0.8481225403945605,
+        "q99": 0.8509069659771678,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "After-tax Net Profit Growth Rate",
+        "min": 0.0,
+        "q01": 0.6784933875230285,
+        "q25": 0.6892699337448115,
+        "median": 0.689438526343149,
+        "q75": 0.6896471679790515,
+        "q99": 0.6972833722166787,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Regular Net Profit Growth Rate",
+        "min": 0.0,
+        "q01": 0.6785088970033398,
+        "q25": 0.689270265563206,
+        "median": 0.689438555196922,
+        "q75": 0.6896470092832976,
+        "q99": 0.6967836127417341,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Continuous Net Profit Growth Rate",
+        "min": 0.0,
+        "q01": 0.21661176935034948,
+        "q25": 0.2175795122117655,
+        "median": 0.217598046961963,
+        "q75": 0.217621501194243,
+        "q99": 0.21855932318492238,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Total Asset Growth Rate",
+        "min": 0.0,
+        "q01": 0.000102098343486038,
+        "q25": 4860000000.0,
+        "median": 6400000000.0,
+        "q75": 7390000000.0,
+        "q99": 9758199999.999996,
+        "max": 9990000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Net Value Growth Rate",
+        "min": 0.0,
+        "q01": 0.00032435855634103,
+        "q25": 0.0004409688868264,
+        "median": 0.0004619555222076,
+        "q75": 0.000499362141038,
+        "q99": 0.0011991019816224393,
+        "max": 9330000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Total Asset Return Growth Rate Ratio",
+        "min": 0.0,
+        "q01": 0.2618762617432451,
+        "q25": 0.263758926420651,
+        "median": 0.264049545034229,
+        "q75": 0.264388341065032,
+        "q99": 0.26775765205026,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Cash Reinvestment %",
+        "min": 0.0,
+        "q01": 0.3211307328340975,
+        "q25": 0.37474851905666695,
+        "median": 0.380425468499683,
+        "q75": 0.386731120301032,
+        "q99": 0.4210130024961815,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Current Ratio",
+        "min": 0.0,
+        "q01": 0.0023898334170563617,
+        "q25": 0.00755504663011965,
+        "median": 0.0105871744549939,
+        "q75": 0.0162695280201934,
+        "q99": 0.0745945504070188,
+        "max": 2750000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Quick Ratio",
+        "min": 0.0,
+        "q01": 0.000408266135320886,
+        "q25": 0.004725903227376101,
+        "median": 0.0074124720675444,
+        "q75": 0.01224910697241505,
+        "q99": 0.0658596084527883,
+        "max": 9230000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Interest Expense Ratio",
+        "min": 0.0,
+        "q01": 0.6242364899110971,
+        "q25": 0.63061225188696,
+        "median": 0.630698209613567,
+        "q75": 0.631125258558102,
+        "q99": 0.6382891261763538,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Total debt/Total net worth",
+        "min": 0.0,
+        "q01": 0.000493256367466396,
+        "q25": 0.0030070491250148,
+        "median": 0.005546284390702,
+        "q75": 0.00927329266179695,
+        "q99": 0.039332585560692614,
+        "max": 9940000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Debt ratio %",
+        "min": 0.0,
+        "q01": 0.0141488043051063,
+        "q25": 0.0728905281615624,
+        "median": 0.111406717658796,
+        "q75": 0.148804305106267,
+        "q99": 0.2386673519363906,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Net worth/Assets",
+        "min": 0.0,
+        "q01": 0.761332648063609,
+        "q25": 0.8511956948937329,
+        "median": 0.888593282341204,
+        "q75": 0.927109471838438,
+        "q99": 0.985851195694894,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Long-term fund suitability ratio (A)",
+        "min": 0.0,
+        "q01": 0.00491070983882388,
+        "q25": 0.0052436836906082,
+        "median": 0.0056646361117639,
+        "q75": 0.00684743246553585,
+        "q99": 0.04839199067211144,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Borrowing dependency",
+        "min": 0.0,
+        "q01": 0.36963718146295,
+        "q25": 0.3701678435547765,
+        "median": 0.372624322553083,
+        "q75": 0.3762707372009225,
+        "q99": 0.4002007680900414,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Contingent liabilities/Net worth",
+        "min": 0.0,
+        "q01": 0.0053658477137564,
+        "q25": 0.0053658477137564,
+        "median": 0.0053658477137564,
+        "q75": 0.00576435604952715,
+        "q99": 0.01004258067661111,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Operating profit/Paid-in capital",
+        "min": 0.0,
+        "q01": 0.06700294754669663,
+        "q25": 0.0961046786197013,
+        "median": 0.104133079290635,
+        "q75": 0.115927337274252,
+        "q99": 0.1993398146791081,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Net profit before tax/Paid-in capital",
+        "min": 0.0,
+        "q01": 0.12751708015986774,
+        "q25": 0.169376366789835,
+        "median": 0.178455621747983,
+        "q75": 0.191606967800317,
+        "q99": 0.27692768267853124,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Inventory and accounts receivable/Net value",
+        "min": 0.0,
+        "q01": 0.3939216503242803,
+        "q25": 0.3974026791778925,
+        "median": 0.40013102490143,
+        "q75": 0.404550770809581,
+        "q99": 0.4342003126913289,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Total Asset Turnover",
+        "min": 0.0,
+        "q01": 0.0089955022488755,
+        "q25": 0.0764617691154423,
+        "median": 0.118440779610195,
+        "q75": 0.176911544227886,
+        "q99": 0.5229685157421283,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Accounts Receivable Turnover",
+        "min": 0.0,
+        "q01": 0.00033514248323570603,
+        "q25": 0.0007101336065656,
+        "median": 0.0009678106580909,
+        "q75": 0.0014547594168788,
+        "q99": 0.025451918882452556,
+        "max": 9740000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Average Collection Days",
+        "min": 0.0,
+        "q01": 0.000410491125750832,
+        "q25": 0.0043865304397204,
+        "median": 0.0065725374332349,
+        "q75": 0.00897287558119175,
+        "q99": 0.02241019225760721,
+        "max": 9730000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Inventory Turnover Rate (times)",
+        "min": 0.0,
+        "q01": 0.000102067391075464,
+        "q25": 0.0001728255554827,
+        "median": 0.0007646742653862,
+        "q75": 4620000000.0,
+        "q99": 9730000000.0,
+        "max": 9990000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Fixed Assets Turnover Frequency",
+        "min": 0.0,
+        "q01": 0.0001036401915149,
+        "q25": 0.0002330013064716,
+        "median": 0.000593094234655,
+        "q75": 0.0036523711287173,
+        "q99": 9460000000.0,
+        "max": 9990000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Net Worth Turnover Rate (times)",
+        "min": 0.0,
+        "q01": 0.01035161290322581,
+        "q25": 0.0217741935483871,
+        "median": 0.0295161290322581,
+        "q75": 0.0429032258064516,
+        "q99": 0.175441935483871,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Revenue per person",
+        "min": 0.0,
+        "q01": 0.002278747998766142,
+        "q25": 0.010432854016421151,
+        "median": 0.0186155134174464,
+        "q75": 0.0358547655068079,
+        "q99": 0.277771073542584,
+        "max": 8810000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Operating profit per person",
+        "min": 0.0,
+        "q01": 0.35728477420230187,
+        "q25": 0.392437981954275,
+        "median": 0.395897876574478,
+        "q75": 0.40185093055335697,
+        "q99": 0.5050901155559573,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Allocation rate per person",
+        "min": 0.0,
+        "q01": 0.00022631532095891604,
+        "q25": 0.004120528997963601,
+        "median": 0.0078443733586557,
+        "q75": 0.015020308976719,
+        "q99": 0.16560510164993464,
+        "max": 9570000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Working Capital to Total Assets",
+        "min": 0.0,
+        "q01": 0.6844053059617183,
+        "q25": 0.774308962762401,
+        "median": 0.81027522898466,
+        "q75": 0.8503828485419616,
+        "q99": 0.9597363274154959,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Quick Assets/Total Assets",
+        "min": 0.0,
+        "q01": 0.04082157670280719,
+        "q25": 0.24197285659394002,
+        "median": 0.386450924981744,
+        "q75": 0.540593673285078,
+        "q99": 0.8664960609266673,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Current Assets/Total Assets",
+        "min": 0.0,
+        "q01": 0.0857768474082277,
+        "q25": 0.35284541721511353,
+        "median": 0.514829793890847,
+        "q75": 0.6890506806831516,
+        "q99": 0.9581493515203525,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Cash/Total Assets",
+        "min": 0.0,
+        "q01": 0.002647754223989618,
+        "q25": 0.03354322123979425,
+        "median": 0.0748874639354301,
+        "q75": 0.1610731518633315,
+        "q99": 0.6765464444859506,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Quick Assets/Current Liability",
+        "min": 0.0,
+        "q01": 0.000549138285835022,
+        "q25": 0.00523977582664085,
+        "median": 0.0079088979804512,
+        "q75": 0.0129509103075746,
+        "q99": 0.06661983483725709,
+        "max": 8820000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Cash/Current Liability",
+        "min": 0.0,
+        "q01": 0.00017290692054684802,
+        "q25": 0.0019730075415488497,
+        "median": 0.0049038864700734,
+        "q75": 0.0128055731079178,
+        "q99": 0.21521205745236954,
+        "max": 9650000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Current Liability to Assets",
+        "min": 0.0,
+        "q01": 0.011703514864068789,
+        "q25": 0.0533012764320206,
+        "median": 0.0827047949822228,
+        "q75": 0.1195229934695275,
+        "q99": 0.22594050052191153,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Operating Funds to Liability",
+        "min": 0.0,
+        "q01": 0.28461154658718707,
+        "q25": 0.34102297735578047,
+        "median": 0.348596657106137,
+        "q75": 0.3609148870133705,
+        "q99": 0.46781943633589435,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Inventory/Working Capital",
+        "min": 0.0,
+        "q01": 0.27325842298573344,
+        "q25": 0.2770339694810945,
+        "median": 0.277177699032242,
+        "q75": 0.2774287054274715,
+        "q99": 0.28365442035557376,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Inventory/Current Liability",
+        "min": 0.0,
+        "q01": 0.0,
+        "q25": 0.0031631476746991002,
+        "median": 0.0064973353534734,
+        "q75": 0.011146766748190151,
+        "q99": 1415599999.9999766,
+        "max": 9910000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Current Liabilities/Liability",
+        "min": 0.0,
+        "q01": 0.2056602293118863,
+        "q25": 0.6269807662218725,
+        "median": 0.806881404713333,
+        "q75": 0.942026693700069,
+        "q99": 1.0,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Working Capital/Equity",
+        "min": 0.0,
+        "q01": 0.7231977341359583,
+        "q25": 0.733611818564342,
+        "median": 0.736012732265696,
+        "q75": 0.738559910578823,
+        "q99": 0.7439639760516021,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Current Liabilities/Equity",
+        "min": 0.0,
+        "q01": 0.32649349868561006,
+        "q25": 0.328095841686878,
+        "median": 0.329685133135929,
+        "q75": 0.332322404809702,
+        "q99": 0.3540528039122827,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Long-term Liability to Current Assets",
+        "min": 0.0,
+        "q01": 0.0,
+        "q25": 0.0,
+        "median": 0.0019746187761809,
+        "q75": 0.009005945944256601,
+        "q99": 1398199999.9999971,
+        "max": 9540000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Retained Earnings to Total Assets",
+        "min": 0.0,
+        "q01": 0.8539819783880495,
+        "q25": 0.9310965081459854,
+        "median": 0.937672322031461,
+        "q75": 0.9448112860939986,
+        "q99": 0.9705478284788053,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Total income/Total expense",
+        "min": 0.0,
+        "q01": 0.001835222999865354,
+        "q25": 0.0022355962096577498,
+        "median": 0.0023361709310448,
+        "q75": 0.0024918511193838,
+        "q99": 0.003720560233790107,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Total expense/Assets",
+        "min": 0.0,
+        "q01": 0.00429308198081816,
+        "q25": 0.01456705658927065,
+        "median": 0.0226739487842648,
+        "q75": 0.035930137895265155,
+        "q99": 0.12889936786833736,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Current Asset Turnover Rate",
+        "min": 0.0,
+        "q01": 0.00010213083565054,
+        "q25": 0.00014562362973865,
+        "median": 0.0001987815566631,
+        "q75": 0.0004525945407579,
+        "q99": 9788199999.999996,
+        "max": 10000000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Quick Asset Turnover Rate",
+        "min": 0.0,
+        "q01": 0.000101678822242952,
+        "q25": 0.00014171486236355001,
+        "median": 0.0002247727878357,
+        "q75": 4900000000.0,
+        "q99": 9830000000.0,
+        "max": 10000000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Working capitcal Turnover Rate",
+        "min": 0.0,
+        "q01": 0.5937936080294335,
+        "q25": 0.5939344215587965,
+        "median": 0.593962767104877,
+        "q75": 0.5940023454696105,
+        "q99": 0.5945418996531148,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Cash Turnover Rate",
+        "min": 0.0,
+        "q01": 0.000102958570834146,
+        "q25": 0.0002735337396781,
+        "median": 1080000000.0,
+        "q75": 4510000000.0,
+        "q99": 9620000000.0,
+        "max": 10000000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Cash Flow to Sales",
+        "min": 0.0,
+        "q01": 0.67137472224698,
+        "q25": 0.671565259253275,
+        "median": 0.671573958092574,
+        "q75": 0.671586580417158,
+        "q99": 0.6717750505259912,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Fixed Assets to Assets",
+        "min": 0.0,
+        "q01": 0.0037514397822468546,
+        "q25": 0.0853603651897917,
+        "median": 0.196881048224411,
+        "q75": 0.3721999782647555,
+        "q99": 0.790927811620366,
+        "max": 8320000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "Current Liability to Liability",
+        "min": 0.0,
+        "q01": 0.2056602293118863,
+        "q25": 0.6269807662218725,
+        "median": 0.806881404713333,
+        "q75": 0.942026693700069,
+        "q99": 1.0,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Current Liability to Equity",
+        "min": 0.0,
+        "q01": 0.32649349868561006,
+        "q25": 0.328095841686878,
+        "median": 0.329685133135929,
+        "q75": 0.332322404809702,
+        "q99": 0.3540528039122827,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Equity to Long-term Liability",
+        "min": 0.0,
+        "q01": 0.110933233663468,
+        "q25": 0.110933233663468,
+        "median": 0.112340004024972,
+        "q75": 0.117106091075626,
+        "q99": 0.14184960787941767,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Cash Flow to Total Assets",
+        "min": 0.0,
+        "q01": 0.523565616107502,
+        "q25": 0.633265319013864,
+        "median": 0.645366460270721,
+        "q75": 0.6630618534616091,
+        "q99": 0.8060478659012615,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Cash Flow to Liability",
+        "min": 0.0,
+        "q01": 0.39400895177756323,
+        "q25": 0.4571164765642225,
+        "median": 0.459750137932885,
+        "q75": 0.46423584697152853,
+        "q99": 0.5521660287276192,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "CFO to Assets",
+        "min": 0.0,
+        "q01": 0.4291632586280175,
+        "q25": 0.5659869401753586,
+        "median": 0.593266274083544,
+        "q75": 0.6247688757833555,
+        "q99": 0.7353530441035575,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Cash Flow to Equity",
+        "min": 0.0,
+        "q01": 0.2951825061828747,
+        "q25": 0.312994699600273,
+        "median": 0.314952752072916,
+        "q75": 0.317707188742567,
+        "q99": 0.3382179401701844,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Current Liability to Current Assets",
+        "min": 0.0,
+        "q01": 0.003789639339520182,
+        "q25": 0.018033665707965,
+        "median": 0.0275971428517009,
+        "q75": 0.0383746158541899,
+        "q99": 0.11304040893176533,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Liability-Assets Flag",
+        "min": 0.0,
+        "q01": 0.0,
+        "q25": 0.0,
+        "median": 0.0,
+        "q75": 0.0,
+        "q99": 0.0,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Net Income to Total Assets",
+        "min": 0.0,
+        "q01": 0.6797753938576105,
+        "q25": 0.7967498491931705,
+        "median": 0.810619042075101,
+        "q75": 0.8264545295408715,
+        "q99": 0.8882864317939747,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Total assets to GNP price",
+        "min": 0.0,
+        "q01": 0.000173955824099512,
+        "q25": 0.0009036204813306,
+        "median": 0.0020852127088157,
+        "q75": 0.0052697768568805,
+        "q99": 0.16655203860238738,
+        "max": 9820000000.0,
+        "inside_01": false
+      },
+      {
+        "feature": "No-credit Interval",
+        "min": 0.0,
+        "q01": 0.6154255021076147,
+        "q25": 0.623636304973909,
+        "median": 0.623879225987712,
+        "q75": 0.6241681927893561,
+        "q99": 0.6333770304023946,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Gross Profit to Sales",
+        "min": 0.0,
+        "q01": 0.5807903804048482,
+        "q25": 0.6004428952063054,
+        "median": 0.605998288167218,
+        "q75": 0.613913271038147,
+        "q99": 0.6520143757482113,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Net Income to Stockholder's Equity",
+        "min": 0.0,
+        "q01": 0.8260976155039421,
+        "q25": 0.8401148040637195,
+        "median": 0.841178760250192,
+        "q75": 0.8423569700412374,
+        "q99": 0.846425100973634,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Liability to Equity",
+        "min": 0.0,
+        "q01": 0.2751023328378516,
+        "q25": 0.276944242646329,
+        "median": 0.278777583629637,
+        "q75": 0.2814491856088265,
+        "q99": 0.30009855331046664,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Degree of Financial Leverage (DFL)",
+        "min": 0.0,
+        "q01": 0.02532234303584927,
+        "q25": 0.0267911566924924,
+        "median": 0.0268081258982465,
+        "q75": 0.026913184214613348,
+        "q99": 0.03650614676222216,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Interest Coverage Ratio (Interest expense to EBIT)",
+        "min": 0.0,
+        "q01": 0.5552355363847225,
+        "q25": 0.565158395757604,
+        "median": 0.565251928758969,
+        "q75": 0.565724709506105,
+        "q99": 0.5729753085540829,
+        "max": 1.0,
+        "inside_01": true
+      },
+      {
+        "feature": "Equity to Liability",
+        "min": 0.0,
+        "q01": 0.013799879229672253,
+        "q25": 0.024476693570910098,
+        "median": 0.0337976972031022,
+        "q75": 0.052837817459331596,
+        "q99": 0.23394276868659974,
+        "max": 1.0,
+        "inside_01": true
+      }
+    ],
+    "outside_01_features": [
+      "Operating Expense Rate",
+      "Research and development expense rate",
+      "Interest-bearing debt interest rate",
+      "Revenue Per Share (Yuan ¥)",
+      "Total Asset Growth Rate",
+      "Net Value Growth Rate",
+      "Current Ratio",
+      "Quick Ratio",
+      "Total debt/Total net worth",
+      "Accounts Receivable Turnover",
+      "Average Collection Days",
+      "Inventory Turnover Rate (times)",
+      "Fixed Assets Turnover Frequency",
+      "Revenue per person",
+      "Allocation rate per person",
+      "Quick Assets/Current Liability",
+      "Cash/Current Liability",
+      "Inventory/Current Liability",
+      "Long-term Liability to Current Assets",
+      "Current Asset Turnover Rate",
+      "Quick Asset Turnover Rate",
+      "Cash Turnover Rate",
+      "Fixed Assets to Assets",
+      "Total assets to GNP price"
+    ],
+    "csv_sha256": "67bf2e7c75490f7ad3f76bbce57d49cdc25967cdab607527b94f944863fa14d8"
+  },
+  "feature_mapping": {
+    "candidates": [
+      {
+        "uci_column": "Operating Gross Margin",
+        "plausible_period_financials_formula": "gross_profit / revenue",
+        "observed_min": 0.0,
+        "observed_q01": 0.5807937560356885,
+        "observed_median": 0.605997492036495,
+        "observed_q99": 0.652017469263034,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "gross margin",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Gross Profit to Sales",
+        "plausible_period_financials_formula": "gross_profit / revenue",
+        "observed_min": 0.0,
+        "observed_q01": 0.5807903804048482,
+        "observed_median": 0.605998288167218,
+        "observed_q99": 0.6520143757482113,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "identical summary stats to Operating Gross Margin",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Realized Sales Gross Margin",
+        "plausible_period_financials_formula": "gross_profit / revenue",
+        "observed_min": 0.0,
+        "observed_q01": 0.5812587382349129,
+        "observed_median": 0.605975871661454,
+        "observed_q99": 0.6519900834546482,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "name only",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Operating Profit Rate",
+        "plausible_period_financials_formula": "ebit / revenue",
+        "observed_min": 0.0,
+        "observed_q01": 0.9975820518183087,
+        "observed_median": 0.999022239374566,
+        "observed_q99": 0.9994032008892517,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "operating margin; median 0.999 is not a plausible margin",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Net Income to Total Assets",
+        "plausible_period_financials_formula": "net_income / total_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.6797753938576105,
+        "observed_median": 0.810619042075101,
+        "observed_q99": 0.8882864317939747,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "ROA-like; median 0.81 is not a plausible ROA",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Net Income to Stockholder's Equity",
+        "plausible_period_financials_formula": "net_income / equity",
+        "observed_min": 0.0,
+        "observed_q01": 0.8260976155039421,
+        "observed_median": 0.841178760250192,
+        "observed_q99": 0.846425100973634,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "ROE-like; q01..q99 = 0.826..0.846",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Current Ratio",
+        "plausible_period_financials_formula": "current_assets / current_liabilities",
+        "observed_min": 0.0,
+        "observed_q01": 0.0023898334170563617,
+        "observed_median": 0.0105871744549939,
+        "observed_q99": 0.0745945504070188,
+        "observed_max": 2750000000.0,
+        "inside_01": false,
+        "note": "median 0.011: cannot be a raw current ratio",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Quick Ratio",
+        "plausible_period_financials_formula": "(current_assets - inventory) / current_liabilities",
+        "observed_min": 0.0,
+        "observed_q01": 0.000408266135320886,
+        "observed_median": 0.0074124720675444,
+        "observed_q99": 0.0658596084527883,
+        "observed_max": 9230000000.0,
+        "inside_01": false,
+        "note": "median 0.007: cannot be a raw quick ratio",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Cash/Total Assets",
+        "plausible_period_financials_formula": "cash / total_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.002647754223989618,
+        "observed_median": 0.0748874639354301,
+        "observed_q99": 0.6765464444859506,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "inside [0,1]; plausible as a raw ratio",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Cash/Current Liability",
+        "plausible_period_financials_formula": "cash / current_liabilities",
+        "observed_min": 0.0,
+        "observed_q01": 0.00017290692054684802,
+        "observed_median": 0.0049038864700734,
+        "observed_q99": 0.21521205745236954,
+        "observed_max": 9650000000.0,
+        "inside_01": false,
+        "note": "contains values up to 9.65e9",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Debt ratio %",
+        "plausible_period_financials_formula": "total_liabilities / total_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.0141488043051063,
+        "observed_median": 0.111406717658796,
+        "observed_q99": 0.2386673519363906,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "inside [0,1]; plausible, but the '%' unit is undocumented",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Net worth/Assets",
+        "plausible_period_financials_formula": "equity / total_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.761332648063609,
+        "observed_median": 0.888593282341204,
+        "observed_q99": 0.985851195694894,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "inside [0,1]; median 0.889 matches (to 3 decimals) 1 - Debt ratio median (0.111)",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Total debt/Total net worth",
+        "plausible_period_financials_formula": "total_debt / equity",
+        "observed_min": 0.0,
+        "observed_q01": 0.000493256367466396,
+        "observed_median": 0.005546284390702,
+        "observed_q99": 0.039332585560692614,
+        "observed_max": 9940000000.0,
+        "inside_01": false,
+        "note": "median 0.0055; max 9.94e9",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Liability to Equity",
+        "plausible_period_financials_formula": "total_liabilities / equity",
+        "observed_min": 0.0,
+        "observed_q01": 0.2751023328378516,
+        "observed_median": 0.278777583629637,
+        "observed_q99": 0.30009855331046664,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "q01..q99 = 0.275..0.300 (extremely narrow)",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Equity to Liability",
+        "plausible_period_financials_formula": "equity / total_liabilities",
+        "observed_min": 0.0,
+        "observed_q01": 0.013799879229672253,
+        "observed_median": 0.0337976972031022,
+        "observed_q99": 0.23394276868659974,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "inside [0,1]",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Current Liability to Assets",
+        "plausible_period_financials_formula": "current_liabilities / total_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.011703514864068789,
+        "observed_median": 0.0827047949822228,
+        "observed_q99": 0.22594050052191153,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "inside [0,1]",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Current Liability to Current Assets",
+        "plausible_period_financials_formula": "current_liabilities / current_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.003789639339520182,
+        "observed_median": 0.0275971428517009,
+        "observed_q99": 0.11304040893176533,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "inside [0,1]; median 0.028",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Working Capital to Total Assets",
+        "plausible_period_financials_formula": "(current_assets - current_liabilities) / total_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.6844053059617183,
+        "observed_median": 0.81027522898466,
+        "observed_q99": 0.9597363274154959,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "median 0.81",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Quick Assets/Total Assets",
+        "plausible_period_financials_formula": "(current_assets - inventory) / total_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.04082157670280719,
+        "observed_median": 0.386450924981744,
+        "observed_q99": 0.8664960609266673,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "name only",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Current Assets/Total Assets",
+        "plausible_period_financials_formula": "current_assets / total_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.0857768474082277,
+        "observed_median": 0.514829793890847,
+        "observed_q99": 0.9581493515203525,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "name only",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Average Collection Days",
+        "plausible_period_financials_formula": "receivables / revenue * days",
+        "observed_min": 0.0,
+        "observed_q01": 0.000410491125750832,
+        "observed_median": 0.0065725374332349,
+        "observed_q99": 0.02241019225760721,
+        "observed_max": 9730000000.0,
+        "inside_01": false,
+        "note": "DSO analogue; median 0.0066 with max 9.7e9",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Accounts Receivable Turnover",
+        "plausible_period_financials_formula": "revenue / receivables",
+        "observed_min": 0.0,
+        "observed_q01": 0.00033514248323570603,
+        "observed_median": 0.0009678106580909,
+        "observed_q99": 0.025451918882452556,
+        "observed_max": 9740000000.0,
+        "inside_01": false,
+        "note": "median 0.00097; max 9.7e9",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Inventory Turnover Rate (times)",
+        "plausible_period_financials_formula": "cogs / inventory",
+        "observed_min": 0.0,
+        "observed_q01": 0.000102067391075464,
+        "observed_median": 0.0007646742653862,
+        "observed_q99": 9730000000.0,
+        "observed_max": 9990000000.0,
+        "inside_01": false,
+        "note": "q99 = 9.7e9",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Total Asset Turnover",
+        "plausible_period_financials_formula": "revenue / total_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.0089955022488755,
+        "observed_median": 0.118440779610195,
+        "observed_q99": 0.5229685157421283,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "inside [0,1]; median 0.118",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Cash Flow to Sales",
+        "plausible_period_financials_formula": "ocf / revenue",
+        "observed_min": 0.0,
+        "observed_q01": 0.67137472224698,
+        "observed_median": 0.671573958092574,
+        "observed_q99": 0.6717750505259912,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "q01..q99 = 0.6714..0.6718 (almost constant)",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Cash Flow to Total Assets",
+        "plausible_period_financials_formula": "ocf / total_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.523565616107502,
+        "observed_median": 0.645366460270721,
+        "observed_q99": 0.8060478659012615,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "name only",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "CFO to Assets",
+        "plausible_period_financials_formula": "ocf / total_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.4291632586280175,
+        "observed_median": 0.593266274083544,
+        "observed_q99": 0.7353530441035575,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "name only",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Cash Flow to Liability",
+        "plausible_period_financials_formula": "ocf / total_liabilities",
+        "observed_min": 0.0,
+        "observed_q01": 0.39400895177756323,
+        "observed_median": 0.459750137932885,
+        "observed_q99": 0.5521660287276192,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "name only",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Interest Coverage Ratio (Interest expense to EBIT)",
+        "plausible_period_financials_formula": "interest_expense / ebit",
+        "observed_min": 0.0,
+        "observed_q01": 0.5552355363847225,
+        "observed_median": 0.565251928758969,
+        "observed_q99": 0.5729753085540829,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "q01..q99 = 0.555..0.573 (almost constant)",
+        "status": "name-based guess only; definition and scaling undocumented"
+      },
+      {
+        "uci_column": "Total expense/Assets",
+        "plausible_period_financials_formula": "(cogs + opex) / total_assets",
+        "observed_min": 0.0,
+        "observed_q01": 0.00429308198081816,
+        "observed_median": 0.0226739487842648,
+        "observed_q99": 0.12889936786833736,
+        "observed_max": 1.0,
+        "inside_01": true,
+        "note": "name only",
+        "status": "name-based guess only; definition and scaling undocumented"
+      }
+    ],
+    "no_source_in_period_financials": [
+      "Per-share columns (Revenue/Operating Profit/Net profit before tax per share, Net Value Per Share, EPS, Cash Flow Per Share): no share count in PeriodFinancials",
+      "Per-person columns (Revenue per person, Operating profit per person, Allocation rate per person): no headcount",
+      "Growth rates (Total Asset, Net Value, Net Profit growth etc.): need prior-period data under undocumented definitions",
+      "Total assets to GNP price: needs a macro price index",
+      "Research and development expense rate, Contingent liabilities/Net worth, Paid-in capital ratios, Retained Earnings ratios, Fixed Assets ratios, Borrowing dependency, Long-term fund suitability: fields not in PeriodFinancials"
+    ]
+  },
+  "reproduction_single_split": {
+    "stored_benchmark": {
+      "average_precision": 0.5237701196611643,
+      "roc_auc": 0.9539944903581268,
+      "threshold": 0.041514055790690334,
+      "precision": 0.45098039215686275,
+      "recall": 0.5227272727272727,
+      "f1": 0.4842105263157895,
+      "confusion_matrix": [
+        [
+          1292,
+          28
+        ],
+        [
+          21,
+          23
+        ]
+      ]
+    },
+    "reproduced": {
+      "average_precision": 0.5237701196611643,
+      "roc_auc": 0.9539944903581268,
+      "threshold": 0.041514055790690334,
+      "precision": 0.45098039215686275,
+      "recall": 0.5227272727272727,
+      "f1": 0.4842105263157895,
+      "confusion_matrix": [
+        [
+          1292,
+          28
+        ],
+        [
+          21,
+          23
+        ]
+      ]
+    },
+    "average_precision_abs_diff": 0.0,
+    "roc_auc_abs_diff": 0.0,
+    "threshold_abs_diff": 0.0,
+    "matched_to_4dp": true,
+    "n_train": 5455,
+    "n_train_pos": 176,
+    "n_test": 1364,
+    "n_test_pos": 44
+  },
+  "repeated_cv": {
+    "HGB_default": {
+      "raw": {
+        "average_precision": {
+          "mean": 0.4875698924721201,
+          "std": 0.06295644253273107,
+          "ci95_naive": [
+            0.4615827502344159,
+            0.5135570347098244
+          ],
+          "ci95_nadeau_bengio": [
+            0.41759737056387847,
+            0.5575424143803618
+          ],
+          "min": 0.38577641634792453,
+          "max": 0.5950495915596695
+        },
+        "roc_auc": {
+          "mean": 0.9392136777172788,
+          "std": 0.013646136602506428,
+          "ci95_naive": [
+            0.9335808293761403,
+            0.9448465260584173
+          ],
+          "ci95_nadeau_bengio": [
+            0.9240467693919663,
+            0.9543805860425914
+          ],
+          "min": 0.9153925619834711,
+          "max": 0.9632986422220691
+        },
+        "precision": {
+          "mean": 0.42939758961136343,
+          "std": 0.0670418923375559,
+          "ci95_naive": [
+            0.4017240565785029,
+            0.45707112264422395
+          ],
+          "ci95_nadeau_bengio": [
+            0.3548843215225461,
+            0.5039108577001807
+          ],
+          "min": 0.3235294117647059,
+          "max": 0.6
+        },
+        "recall": {
+          "mean": 0.5599999999999999,
+          "std": 0.09549962860326149,
+          "ci95_naive": [
+            0.5205796907779435,
+            0.5994203092220564
+          ],
+          "ci95_nadeau_bengio": [
+            0.45385756904551106,
+            0.6661424309544888
+          ],
+          "min": 0.36363636363636365,
+          "max": 0.7272727272727273
+        },
+        "f1": {
+          "mean": 0.48092881280868993,
+          "std": 0.06209459739606752,
+          "ci95_naive": [
+            0.45529742275856694,
+            0.506560202858813
+          ],
+          "ci95_nadeau_bengio": [
+            0.41191418298076,
+            0.5499434426366199
+          ],
+          "min": 0.34782608695652173,
+          "max": 0.6213592233009708
+        },
+        "brier": {
+          "mean": 0.024416119033332063,
+          "std": 0.0020101596677805905,
+          "ci95_naive": [
+            0.02358636590393706,
+            0.025245872162727067
+          ],
+          "ci95_nadeau_bengio": [
+            0.02218194035781821,
+            0.026650297708845916
+          ],
+          "min": 0.020886638162180986,
+          "max": 0.028045874511193714
+        },
+        "ece10": {
+          "mean": 0.022521550171748585,
+          "std": 0.002203274299972564,
+          "ci95_naive": [
+            0.021612083240031513,
+            0.023431017103465658
+          ],
+          "ci95_nadeau_bengio": [
+            0.020072735514780893,
+            0.024970364828716278
+          ],
+          "min": 0.01795199755858291,
+          "max": 0.026241731900223334
+        },
+        "threshold": {
+          "mean": 0.035567446463263604,
+          "std": 0.02159018167473846,
+          "ci95_naive": [
+            0.026655457482507514,
+            0.044479435444019694
+          ],
+          "ci95_nadeau_bengio": [
+            0.01157118175289451,
+            0.0595637111736327
+          ],
+          "min": 0.009190478500103084,
+          "max": 0.09127795937363577
+        },
+        "summed_confusion_matrix_25_folds": {
+          "tn": 32150,
+          "fp": 845,
+          "fn": 484,
+          "tp": 616
+        },
+        "summed_confusion_matrix_per_repeat_avg": {
+          "tn": 6430.0,
+          "fp": 169.0,
+          "fn": 96.8,
+          "tp": 123.2
+        },
+        "fit_time_s_mean": 1.0843056040001102,
+        "fit_time_s_std": 0.2623592458978475,
+        "batch_infer_time_per_row_us_mean": 4.8139992083507765,
+        "n_test_positives_per_fold": {
+          "min": 44,
+          "max": 44
+        }
+      },
+      "calibrated": {
+        "average_precision": {
+          "mean": 0.4712246168315805,
+          "std": 0.06795985447529916,
+          "ci95_naive": [
+            0.4431721676515766,
+            0.49927706601158445
+          ],
+          "ci95_nadeau_bengio": [
+            0.39569108579253726,
+            0.5467581478706237
+          ],
+          "min": 0.3370531111373921,
+          "max": 0.5595708698627336
+        },
+        "roc_auc": {
+          "mean": 0.9384394038600911,
+          "std": 0.013695319473288019,
+          "ci95_naive": [
+            0.9327862538277,
+            0.9440925538924821
+          ],
+          "ci95_nadeau_bengio": [
+            0.9232178315581492,
+            0.9536609761620329
+          ],
+          "min": 0.9153925619834711,
+          "max": 0.962264801157902
+        },
+        "precision": {
+          "mean": 0.4373676824318427,
+          "std": 0.06599596665812596,
+          "ci95_naive": [
+            0.41012588630005126,
+            0.46460947856363416
+          ],
+          "ci95_nadeau_bengio": [
+            0.3640169015258146,
+            0.5107184633378707
+          ],
+          "min": 0.3333333333333333,
+          "max": 0.6153846153846154
+        },
+        "recall": {
+          "mean": 0.5536363636363635,
+          "std": 0.10617147884488654,
+          "ci95_naive": [
+            0.5098109311415872,
+            0.5974617961311398
+          ],
+          "ci95_nadeau_bengio": [
+            0.43563277527220434,
+            0.6716399520005226
+          ],
+          "min": 0.36363636363636365,
+          "max": 0.7272727272727273
+        },
+        "f1": {
+          "mean": 0.48160565365230135,
+          "std": 0.060200602317008016,
+          "ci95_naive": [
+            0.45675606634605864,
+            0.5064552409585441
+          ],
+          "ci95_nadeau_bengio": [
+            0.4146960921356041,
+            0.5485152151689986
+          ],
+          "min": 0.34782608695652173,
+          "max": 0.6213592233009708
+        },
+        "brier": {
+          "mean": 0.022383779883415098,
+          "std": 0.0018247101518185961,
+          "ci95_naive": [
+            0.021630576551869805,
+            0.02313698321496039
+          ],
+          "ci95_nadeau_bengio": [
+            0.020355717846588017,
+            0.024411841920242178
+          ],
+          "min": 0.019220277666417377,
+          "max": 0.025678153308169156
+        },
+        "ece10": {
+          "mean": 0.009591384757624867,
+          "std": 0.003298644196681113,
+          "ci95_naive": [
+            0.008229771355054311,
+            0.010952998160195423
+          ],
+          "ci95_nadeau_bengio": [
+            0.005925128469402055,
+            0.013257641045847679
+          ],
+          "min": 0.005362000423274541,
+          "max": 0.016205204059016997
+        },
+        "threshold": {
+          "mean": 0.2324980048404926,
+          "std": 0.05618484311289646,
+          "ci95_naive": [
+            0.20930604146329196,
+            0.25568996821769324
+          ],
+          "ci95_nadeau_bengio": [
+            0.170051732346866,
+            0.2949442773341192
+          ],
+          "min": 0.13484265436464474,
+          "max": 0.3353484500629358
+        },
+        "summed_confusion_matrix_25_folds": {
+          "tn": 32183,
+          "fp": 812,
+          "fn": 491,
+          "tp": 609
+        },
+        "summed_confusion_matrix_per_repeat_avg": {
+          "tn": 6436.6,
+          "fp": 162.4,
+          "fn": 98.2,
+          "tp": 121.8
+        },
+        "fit_time_s_mean": 1.0843056040001102,
+        "fit_time_s_std": 0.2623592458978475,
+        "batch_infer_time_per_row_us_mean": 4.8139992083507765,
+        "calibrator_chosen_counts": {
+          "sigmoid": 17,
+          "isotonic": 8
+        },
+        "n_test_positives_per_fold": {
+          "min": 44,
+          "max": 44
+        }
+      }
+    },
+    "HGB_balanced": {
+      "raw": {
+        "average_precision": {
+          "mean": 0.4912631357250696,
+          "std": 0.06874979462778179,
+          "ci95_naive": [
+            0.4628846152761694,
+            0.5196416561739697
+          ],
+          "ci95_nadeau_bengio": [
+            0.41485163092508753,
+            0.5676746405250517
+          ],
+          "min": 0.36910944105783833,
+          "max": 0.5931972259870596
+        },
+        "roc_auc": {
+          "mean": 0.9377009103022783,
+          "std": 0.01613547274277298,
+          "ci95_naive": [
+            0.9310405145052788,
+            0.9443613060992778
+          ],
+          "ci95_nadeau_bengio": [
+            0.9197672457784842,
+            0.9556345748260724
+          ],
+          "min": 0.903254132231405,
+          "max": 0.9616789578882073
+        },
+        "precision": {
+          "mean": 0.41541761382271886,
+          "std": 0.054449030598911465,
+          "ci95_naive": [
+            0.3929421586356921,
+            0.4378930690097456
+          ],
+          "ci95_nadeau_bengio": [
+            0.35490059867396634,
+            0.4759346289714714
+          ],
+          "min": 0.32051282051282054,
+          "max": 0.5405405405405406
+        },
+        "recall": {
+          "mean": 0.5636363636363637,
+          "std": 0.08604406584545869,
+          "ci95_naive": [
+            0.5281191188893499,
+            0.5991536083833775
+          ],
+          "ci95_nadeau_bengio": [
+            0.4680032554073628,
+            0.6592694718653646
+          ],
+          "min": 0.38636363636363635,
+          "max": 0.7727272727272727
+        },
+        "f1": {
+          "mean": 0.4722391524952158,
+          "std": 0.04023557817474357,
+          "ci95_naive": [
+            0.45563072211099076,
+            0.48884758287944086
+          ],
+          "ci95_nadeau_bengio": [
+            0.4275195850917798,
+            0.5169587198986518
+          ],
+          "min": 0.39560439560439564,
+          "max": 0.5294117647058822
+        },
+        "brier": {
+          "mean": 0.02475083486130645,
+          "std": 0.003146573670498407,
+          "ci95_naive": [
+            0.023451993086786794,
+            0.026049676635826104
+          ],
+          "ci95_nadeau_bengio": [
+            0.02125359635421676,
+            0.02824807336839614
+          ],
+          "min": 0.020249262633136096,
+          "max": 0.03146876729443636
+        },
+        "ece10": {
+          "mean": 0.020884636168453395,
+          "std": 0.00428281951533788,
+          "ci95_naive": [
+            0.01911677516096974,
+            0.02265249717593705
+          ],
+          "ci95_nadeau_bengio": [
+            0.016124524727750226,
+            0.025644747609156564
+          ],
+          "min": 0.014829720741029341,
+          "max": 0.03035102954907986
+        },
+        "threshold": {
+          "mean": 0.15667707756747762,
+          "std": 0.07698445921092639,
+          "ci95_naive": [
+            0.12489945464084916,
+            0.18845470049410606
+          ],
+          "ci95_nadeau_bengio": [
+            0.07111320924804254,
+            0.2422409458869127
+          ],
+          "min": 0.05012052201523359,
+          "max": 0.31098515672913735
+        },
+        "summed_confusion_matrix_25_folds": {
+          "tn": 32087,
+          "fp": 908,
+          "fn": 480,
+          "tp": 620
+        },
+        "summed_confusion_matrix_per_repeat_avg": {
+          "tn": 6417.4,
+          "fp": 181.6,
+          "fn": 96.0,
+          "tp": 124.0
+        },
+        "fit_time_s_mean": 12.333574860000008,
+        "fit_time_s_std": 2.0249649797196536,
+        "batch_infer_time_per_row_us_mean": 6.25350975837364,
+        "n_test_positives_per_fold": {
+          "min": 44,
+          "max": 44
+        }
+      },
+      "calibrated": {
+        "average_precision": {
+          "mean": 0.4701094354277577,
+          "std": 0.07363725659814897,
+          "ci95_naive": [
+            0.439713469832727,
+            0.5005054010227884
+          ],
+          "ci95_nadeau_bengio": [
+            0.38826579332714245,
+            0.5519530775283729
+          ],
+          "min": 0.3359523966579154,
+          "max": 0.5931972259870596
+        },
+        "roc_auc": {
+          "mean": 0.9368713593652425,
+          "std": 0.01666383955675442,
+          "ci95_naive": [
+            0.9299928644667653,
+            0.9437498542637196
+          ],
+          "ci95_nadeau_bengio": [
+            0.9183504450385759,
+            0.955392273691909
+          ],
+          "min": 0.903254132231405,
+          "max": 0.9616789578882073
+        },
+        "precision": {
+          "mean": 0.4239133178249785,
+          "std": 0.0671187720145255,
+          "ci95_naive": [
+            0.3962080504211748,
+            0.4516185852287822
+          ],
+          "ci95_nadeau_bengio": [
+            0.34931460232737127,
+            0.4985120333225857
+          ],
+          "min": 0.3068181818181818,
+          "max": 0.5862068965517241
+        },
+        "recall": {
+          "mean": 0.5609090909090909,
+          "std": 0.10030085596837637,
+          "ci95_naive": [
+            0.5195069324364526,
+            0.6023112493817292
+          ],
+          "ci95_nadeau_bengio": [
+            0.4494303675359621,
+            0.6723878142822197
+          ],
+          "min": 0.38636363636363635,
+          "max": 0.7727272727272727
+        },
+        "f1": {
+          "mean": 0.47333876291399535,
+          "std": 0.04339646697291491,
+          "ci95_naive": [
+            0.4554255817609679,
+            0.49125194406702277
+          ],
+          "ci95_nadeau_bengio": [
+            0.4251060465494412,
+            0.5215714792785495
+          ],
+          "min": 0.40449438202247195,
+          "max": 0.5294117647058822
+        },
+        "brier": {
+          "mean": 0.022402581791163962,
+          "std": 0.0018413518579683788,
+          "ci95_naive": [
+            0.021642509100941558,
+            0.023162654481386366
+          ],
+          "ci95_nadeau_bengio": [
+            0.02035602344003909,
+            0.024449140142288835
+          ],
+          "min": 0.019476261582826535,
+          "max": 0.026726969017937398
+        },
+        "ece10": {
+          "mean": 0.009397952459660467,
+          "std": 0.002144006575581471,
+          "ci95_naive": [
+            0.008512950042167742,
+            0.010282954877153192
+          ],
+          "ci95_nadeau_bengio": [
+            0.007015010523205078,
+            0.011780894396115855
+          ],
+          "min": 0.0037850087503581023,
+          "max": 0.013434103236107648
+        },
+        "threshold": {
+          "mean": 0.2233599131882228,
+          "std": 0.05131209590528845,
+          "ci95_naive": [
+            0.20217932100161398,
+            0.2445405053748316
+          ],
+          "ci95_nadeau_bengio": [
+            0.16632942336942586,
+            0.28039040300701973
+          ],
+          "min": 0.16137784541851177,
+          "max": 0.3333333333333333
+        },
+        "summed_confusion_matrix_25_folds": {
+          "tn": 32102,
+          "fp": 893,
+          "fn": 483,
+          "tp": 617
+        },
+        "summed_confusion_matrix_per_repeat_avg": {
+          "tn": 6420.4,
+          "fp": 178.6,
+          "fn": 96.6,
+          "tp": 123.4
+        },
+        "fit_time_s_mean": 12.333574860000008,
+        "fit_time_s_std": 2.0249649797196536,
+        "batch_infer_time_per_row_us_mean": 6.25350975837364,
+        "calibrator_chosen_counts": {
+          "isotonic": 10,
+          "sigmoid": 15
+        },
+        "n_test_positives_per_fold": {
+          "min": 44,
+          "max": 44
+        }
+      }
+    },
+    "RandomForest_balanced_subsample": {
+      "raw": {
+        "average_precision": {
+          "mean": 0.42386257245175507,
+          "std": 0.06485469912396753,
+          "ci95_naive": [
+            0.3970918684044001,
+            0.45063327649911006
+          ],
+          "ci95_nadeau_bengio": [
+            0.3517802458027404,
+            0.4959448991007697
+          ],
+          "min": 0.24956831529492443,
+          "max": 0.5258225537435739
+        },
+        "roc_auc": {
+          "mean": 0.9377557401675449,
+          "std": 0.013639835892941883,
+          "ci95_naive": [
+            0.9321254926314879,
+            0.9433859877036019
+          ],
+          "ci95_nadeau_bengio": [
+            0.9225958347242299,
+            0.95291564561086
+          ],
+          "min": 0.9005423553719009,
+          "max": 0.9619632641808533
+        },
+        "precision": {
+          "mean": 0.38168839284953776,
+          "std": 0.05679521790698161,
+          "ci95_naive": [
+            0.35824447914042384,
+            0.4051323065586517
+          ],
+          "ci95_nadeau_bengio": [
+            0.31856372332562854,
+            0.444813062373447
+          ],
+          "min": 0.27956989247311825,
+          "max": 0.4772727272727273
+        },
+        "recall": {
+          "mean": 0.510909090909091,
+          "std": 0.10124058300594145,
+          "ci95_naive": [
+            0.46911903218022194,
+            0.5526991496379601
+          ],
+          "ci95_nadeau_bengio": [
+            0.39838591413169616,
+            0.6234322676864857
+          ],
+          "min": 0.22727272727272727,
+          "max": 0.6818181818181818
+        },
+        "f1": {
+          "mean": 0.43076965268898104,
+          "std": 0.05798535123521476,
+          "ci95_naive": [
+            0.40683447608700996,
+            0.45470482929095213
+          ],
+          "ci95_nadeau_bengio": [
+            0.36632221734423903,
+            0.49521708803372305
+          ],
+          "min": 0.2777777777777778,
+          "max": 0.5
+        },
+        "brier": {
+          "mean": 0.02365031226615431,
+          "std": 0.0014642486942390925,
+          "ci95_naive": [
+            0.023045900111373155,
+            0.024254724420935465
+          ],
+          "ci95_nadeau_bengio": [
+            0.022022882733688406,
+            0.025277741798620215
+          ],
+          "min": 0.021604512870641905,
+          "max": 0.027669028999674165
+        },
+        "ece10": {
+          "mean": 0.008562932379196314,
+          "std": 0.002736509764160845,
+          "ci95_naive": [
+            0.007433356665969791,
+            0.009692508092422836
+          ],
+          "ci95_nadeau_bengio": [
+            0.005521456690265651,
+            0.011604408068126976
+          ],
+          "min": 0.00405233553436048,
+          "max": 0.014309122034727317
+        },
+        "threshold": {
+          "mean": 0.1884,
+          "std": 0.04315261461543377,
+          "ci95_naive": [
+            0.17058747615294356,
+            0.20621252384705646
+          ],
+          "ci95_nadeau_bengio": [
+            0.14043831172629379,
+            0.23636168827370624
+          ],
+          "min": 0.12,
+          "max": 0.2833333333333333
+        },
+        "summed_confusion_matrix_25_folds": {
+          "tn": 32057,
+          "fp": 938,
+          "fn": 538,
+          "tp": 562
+        },
+        "summed_confusion_matrix_per_repeat_avg": {
+          "tn": 6411.4,
+          "fp": 187.6,
+          "fn": 107.6,
+          "tp": 112.4
+        },
+        "fit_time_s_mean": 2.4739604480000708,
+        "fit_time_s_std": 0.3104582548880411,
+        "batch_infer_time_per_row_us_mean": 66.71956941620051,
+        "n_test_positives_per_fold": {
+          "min": 44,
+          "max": 44
+        }
+      },
+      "calibrated": {
+        "average_precision": {
+          "mean": 0.4216455355361933,
+          "std": 0.06515473107827849,
+          "ci95_naive": [
+            0.3947509843850494,
+            0.44854008668733725
+          ],
+          "ci95_nadeau_bengio": [
+            0.34922974035478377,
+            0.4940613307176029
+          ],
+          "min": 0.24956831529492443,
+          "max": 0.5258225537435739
+        },
+        "roc_auc": {
+          "mean": 0.9377009465911441,
+          "std": 0.013650845298122612,
+          "ci95_naive": [
+            0.9320661545959837,
+            0.9433357385863045
+          ],
+          "ci95_nadeau_bengio": [
+            0.9225288048172137,
+            0.9528730883650746
+          ],
+          "min": 0.9005423553719009,
+          "max": 0.9619632641808533
+        },
+        "precision": {
+          "mean": 0.3831889525923075,
+          "std": 0.05844901306492587,
+          "ci95_naive": [
+            0.3590623857936519,
+            0.4073155193909631
+          ],
+          "ci95_nadeau_bengio": [
+            0.3182261833717575,
+            0.4481517218128575
+          ],
+          "min": 0.27956989247311825,
+          "max": 0.4897959183673469
+        },
+        "recall": {
+          "mean": 0.5372727272727272,
+          "std": 0.10012045087391283,
+          "ci95_naive": [
+            0.4959450363630836,
+            0.5786004181823708
+          ],
+          "ci95_nadeau_bengio": [
+            0.4259945139493546,
+            0.6485509405960999
+          ],
+          "min": 0.3409090909090909,
+          "max": 0.7045454545454546
+        },
+        "f1": {
+          "mean": 0.4415847012011417,
+          "std": 0.05277179011002599,
+          "ci95_naive": [
+            0.419801576860618,
+            0.4633678255416654
+          ],
+          "ci95_nadeau_bengio": [
+            0.38293184390713,
+            0.5002375584951534
+          ],
+          "min": 0.3092783505154639,
+          "max": 0.5233644859813084
+        },
+        "brier": {
+          "mean": 0.023647629268244274,
+          "std": 0.001385553617498352,
+          "ci95_naive": [
+            0.0230757008446016,
+            0.024219557691886946
+          ],
+          "ci95_nadeau_bengio": [
+            0.02210766485864406,
+            0.025187593677844487
+          ],
+          "min": 0.02180062793610289,
+          "max": 0.027521039025288744
+        },
+        "ece10": {
+          "mean": 0.008794277590395066,
+          "std": 0.003299460971067817,
+          "ci95_naive": [
+            0.007432327039928131,
+            0.010156228140862
+          ],
+          "ci95_nadeau_bengio": [
+            0.0051271135036790655,
+            0.012461441677111065
+          ],
+          "min": 0.0024309697679444436,
+          "max": 0.01745467926825527
+        },
+        "threshold": {
+          "mean": 0.19561290813721322,
+          "std": 0.0326155480188401,
+          "ci95_naive": [
+            0.18214987160865445,
+            0.20907594466577198
+          ],
+          "ci95_nadeau_bengio": [
+            0.15936257288183273,
+            0.2318632433925937
+          ],
+          "min": 0.12861909102567257,
+          "max": 0.25545213210538353
+        },
+        "summed_confusion_matrix_25_folds": {
+          "tn": 32011,
+          "fp": 984,
+          "fn": 509,
+          "tp": 591
+        },
+        "summed_confusion_matrix_per_repeat_avg": {
+          "tn": 6402.2,
+          "fp": 196.8,
+          "fn": 101.8,
+          "tp": 118.2
+        },
+        "fit_time_s_mean": 2.4739604480000708,
+        "fit_time_s_std": 0.3104582548880411,
+        "batch_infer_time_per_row_us_mean": 66.71956941620051,
+        "calibrator_chosen_counts": {
+          "sigmoid": 24,
+          "isotonic": 1
+        },
+        "n_test_positives_per_fold": {
+          "min": 44,
+          "max": 44
+        }
+      }
+    },
+    "LogisticRegression_balanced": {
+      "raw": {
+        "average_precision": {
+          "mean": 0.3419864033916816,
+          "std": 0.06570999305139591,
+          "ci95_naive": [
+            0.31486265136300895,
+            0.3691101554203543
+          ],
+          "ci95_nadeau_bengio": [
+            0.26895346596055597,
+            0.4150193408228073
+          ],
+          "min": 0.2241669261559562,
+          "max": 0.492503296653608
+        },
+        "roc_auc": {
+          "mean": 0.8855970069256907,
+          "std": 0.03179280226335878,
+          "ci95_naive": [
+            0.8724735831533966,
+            0.8987204306979847
+          ],
+          "ci95_nadeau_bengio": [
+            0.8502611070018554,
+            0.9209329068495259
+          ],
+          "min": 0.8130126128609829,
+          "max": 0.9318526170798898
+        },
+        "precision": {
+          "mean": 0.3858647131410258,
+          "std": 0.07148550592930136,
+          "ci95_naive": [
+            0.3563569465680784,
+            0.4153724797139731
+          ],
+          "ci95_nadeau_bengio": [
+            0.3064126200981378,
+            0.46531680618391374
+          ],
+          "min": 0.2894736842105263,
+          "max": 0.5531914893617021
+        },
+        "recall": {
+          "mean": 0.4772727272727273,
+          "std": 0.07981555873373286,
+          "ci95_naive": [
+            0.4443264838995096,
+            0.510218970645945
+          ],
+          "ci95_nadeau_bengio": [
+            0.38856225210235723,
+            0.5659832024430974
+          ],
+          "min": 0.3181818181818182,
+          "max": 0.6818181818181818
+        },
+        "f1": {
+          "mean": 0.4213897320458136,
+          "std": 0.05479082100530224,
+          "ci95_naive": [
+            0.3987731927131612,
+            0.444006271378466
+          ],
+          "ci95_nadeau_bengio": [
+            0.3604928362091272,
+            0.4822866278825
+          ],
+          "min": 0.3076923076923077,
+          "max": 0.5714285714285714
+        },
+        "brier": {
+          "mean": 0.0939475186377027,
+          "std": 0.005537653891453711,
+          "ci95_naive": [
+            0.09166168745742967,
+            0.09623334981797574
+          ],
+          "ci95_nadeau_bengio": [
+            0.08779272982417419,
+            0.10010230745123122
+          ],
+          "min": 0.08173240789575496,
+          "max": 0.10196189939839372
+        },
+        "ece10": {
+          "mean": 0.1523065406395731,
+          "std": 0.0104655133435,
+          "ci95_naive": [
+            0.14798658905230339,
+            0.15662649222684283
+          ],
+          "ci95_nadeau_bengio": [
+            0.14067471501142828,
+            0.16393836626771793
+          ],
+          "min": 0.12119527569602997,
+          "max": 0.1679287319321321
+        },
+        "threshold": {
+          "mean": 0.9056177382800703,
+          "std": 0.02940728630306519,
+          "ci95_naive": [
+            0.8934790070996144,
+            0.9177564694605262
+          ],
+          "ci95_nadeau_bengio": [
+            0.8729332043019414,
+            0.9383022722581992
+          ],
+          "min": 0.8288474539148173,
+          "max": 0.943546241085773
+        },
+        "summed_confusion_matrix_25_folds": {
+          "tn": 32123,
+          "fp": 872,
+          "fn": 575,
+          "tp": 525
+        },
+        "summed_confusion_matrix_per_repeat_avg": {
+          "tn": 6424.6,
+          "fp": 174.4,
+          "fn": 115.0,
+          "tp": 105.0
+        },
+        "fit_time_s_mean": 0.12090706800008774,
+        "fit_time_s_std": 0.029310274645584198,
+        "batch_infer_time_per_row_us_mean": 1.3424660949996599,
+        "n_test_positives_per_fold": {
+          "min": 44,
+          "max": 44
+        }
+      },
+      "calibrated": {
+        "average_precision": {
+          "mean": 0.3117933275305969,
+          "std": 0.0559577294066242,
+          "ci95_naive": [
+            0.28869511208373655,
+            0.33489154297745727
+          ],
+          "ci95_nadeau_bengio": [
+            0.24959947906457536,
+            0.37398717599661846
+          ],
+          "min": 0.21316122090535644,
+          "max": 0.44897604750449827
+        },
+        "roc_auc": {
+          "mean": 0.8910168983410506,
+          "std": 0.026638284799652096,
+          "ci95_naive": [
+            0.8800211548046026,
+            0.9020126418774985
+          ],
+          "ci95_nadeau_bengio": [
+            0.8614099527806726,
+            0.9206238439014286
+          ],
+          "min": 0.8235147150044799,
+          "max": 0.9276945592286502
+        },
+        "precision": {
+          "mean": 0.3793193000739062,
+          "std": 0.06697188546753957,
+          "ci95_naive": [
+            0.35167466445671186,
+            0.4069639356911005
+          ],
+          "ci95_nadeau_bengio": [
+            0.3048838406580202,
+            0.45375475948979216
+          ],
+          "min": 0.2894736842105263,
+          "max": 0.5510204081632653
+        },
+        "recall": {
+          "mean": 0.48545454545454547,
+          "std": 0.08750245962698049,
+          "ci95_naive": [
+            0.4493353053419376,
+            0.5215737855671534
+          ],
+          "ci95_nadeau_bengio": [
+            0.38820051509711706,
+            0.5827085758119739
+          ],
+          "min": 0.3181818181818182,
+          "max": 0.6818181818181818
+        },
+        "f1": {
+          "mean": 0.420375078163589,
+          "std": 0.05503610010936329,
+          "ci95_naive": [
+            0.3976572925929228,
+            0.44309286373425516
+          ],
+          "ci95_nadeau_bengio": [
+            0.3592055684879992,
+            0.48154458783917875
+          ],
+          "min": 0.3076923076923077,
+          "max": 0.5806451612903225
+        },
+        "brier": {
+          "mean": 0.025242336635475184,
+          "std": 0.0015391836357716469,
+          "ci95_naive": [
+            0.024606992857085085,
+            0.025877680413865282
+          ],
+          "ci95_nadeau_bengio": [
+            0.02353162115756607,
+            0.026953052113384297
+          ],
+          "min": 0.021855662207811752,
+          "max": 0.028506163495992186
+        },
+        "ece10": {
+          "mean": 0.006882444483634391,
+          "std": 0.0028428627981554513,
+          "ci95_naive": [
+            0.0057089683956306194,
+            0.008055920571638162
+          ],
+          "ci95_nadeau_bengio": [
+            0.0037227634180685,
+            0.010042125549200281
+          ],
+          "min": 0.0005494763109718033,
+          "max": 0.01116962229316221
+        },
+        "threshold": {
+          "mean": 0.2133651746237364,
+          "std": 0.036396397666274304,
+          "ci95_naive": [
+            0.19834148006536337,
+            0.2283888691821094
+          ],
+          "ci95_nadeau_bengio": [
+            0.1729126390192921,
+            0.25381771022818067
+          ],
+          "min": 0.15625,
+          "max": 0.3
+        },
+        "summed_confusion_matrix_25_folds": {
+          "tn": 32088,
+          "fp": 907,
+          "fn": 566,
+          "tp": 534
+        },
+        "summed_confusion_matrix_per_repeat_avg": {
+          "tn": 6417.6,
+          "fp": 181.4,
+          "fn": 113.2,
+          "tp": 106.8
+        },
+        "fit_time_s_mean": 0.12090706800008774,
+        "fit_time_s_std": 0.029310274645584198,
+        "batch_infer_time_per_row_us_mean": 1.3424660949996599,
+        "calibrator_chosen_counts": {
+          "isotonic": 25
+        },
+        "n_test_positives_per_fold": {
+          "min": 44,
+          "max": 44
+        }
+      }
+    }
+  },
+  "paired_comparisons_raw_variant": [
+    {
+      "a": "HGB_default",
+      "b": "HGB_balanced",
+      "metric": "average_precision",
+      "mean_diff_a_minus_b": -0.0036932432529493877,
+      "std": 0.025354982271440677,
+      "a_better_in_folds": 10,
+      "p_naive": 0.4734724421407809,
+      "p_nadeau_bengio": 0.7890985194512931
+    },
+    {
+      "a": "HGB_default",
+      "b": "HGB_balanced",
+      "metric": "roc_auc",
+      "mean_diff_a_minus_b": 0.0015127674150005176,
+      "std": 0.008331123722346035,
+      "a_better_in_folds": 14,
+      "p_naive": 0.3729571511185399,
+      "p_nadeau_bengio": 0.7389077479782338
+    },
+    {
+      "a": "HGB_default",
+      "b": "RandomForest_balanced_subsample",
+      "metric": "average_precision",
+      "mean_diff_a_minus_b": 0.063707320020365,
+      "std": 0.05067154599558494,
+      "a_better_in_folds": 22,
+      "p_naive": 1.6924701368603642e-06,
+      "p_nadeau_bengio": 0.028255154504409758
+    },
+    {
+      "a": "HGB_default",
+      "b": "RandomForest_balanced_subsample",
+      "metric": "roc_auc",
+      "mean_diff_a_minus_b": 0.001457937549734014,
+      "std": 0.009057516349352684,
+      "a_better_in_folds": 15,
+      "p_naive": 0.4288237913185184,
+      "p_nadeau_bengio": 0.7675866983813319
+    },
+    {
+      "a": "HGB_default",
+      "b": "LogisticRegression_balanced",
+      "metric": "average_precision",
+      "mean_diff_a_minus_b": 0.1455834890804384,
+      "std": 0.06330799649386364,
+      "a_better_in_folds": 25,
+      "p_naive": 3.011297206951506e-11,
+      "p_nadeau_bengio": 0.00026562981435399854
+    },
+    {
+      "a": "HGB_default",
+      "b": "LogisticRegression_balanced",
+      "metric": "roc_auc",
+      "mean_diff_a_minus_b": 0.05361667079158808,
+      "std": 0.031210128109802115,
+      "a_better_in_folds": 25,
+      "p_naive": 8.762440959974994e-09,
+      "p_nadeau_bengio": 0.0039337385172557695
+    },
+    {
+      "a": "RandomForest_balanced_subsample",
+      "b": "LogisticRegression_balanced",
+      "metric": "average_precision",
+      "mean_diff_a_minus_b": 0.08187616906007342,
+      "std": 0.058197662867314114,
+      "a_better_in_folds": 22,
+      "p_naive": 2.8430751593252665e-07,
+      "p_nadeau_bengio": 0.015267178455185573
+    },
+    {
+      "a": "RandomForest_balanced_subsample",
+      "b": "LogisticRegression_balanced",
+      "metric": "roc_auc",
+      "mean_diff_a_minus_b": 0.05215873324185407,
+      "std": 0.030682828456784383,
+      "a_better_in_folds": 23,
+      "p_naive": 1.0622819233085779e-08,
+      "p_nadeau_bengio": 0.004264365723850227
+    }
+  ],
+  "single_split_vs_cv_spread": {
+    "hgb_default_ap_per_fold_min": 0.38577641634792453,
+    "hgb_default_ap_per_fold_max": 0.5950495915596695,
+    "hgb_default_ap_per_fold_median": 0.48241509195117244,
+    "single_split_ap": 0.5237701196611643,
+    "n_folds_with_ap_ge_single_split": 8
+  },
+  "single_row_latency": {
+    "HGB_default": {
+      "single_row_predict_proba_ms_median": 0.8524499999111868,
+      "single_row_predict_proba_ms_p95": 1.0065250010484306
+    },
+    "HGB_balanced": {
+      "single_row_predict_proba_ms_median": 0.8637999999336898,
+      "single_row_predict_proba_ms_p95": 0.9479299988925044
+    },
+    "RandomForest_balanced_subsample": {
+      "single_row_predict_proba_ms_median": 44.686449999971956,
+      "single_row_predict_proba_ms_p95": 46.50243999940357
+    },
+    "LogisticRegression_balanced": {
+      "single_row_predict_proba_ms_median": 0.23209999926621094,
+      "single_row_predict_proba_ms_p95": 0.2709050000703428
+    }
+  },
+  "leakage_validity": {
+    "exact_duplicate_rows": 0,
+    "exact_duplicate_feature_vectors": 0,
+    "exact_duplicates_across_folds": "none possible: zero exact duplicate rows",
+    "near_duplicates": {
+      "max": 16,
+      "n_rows_ge_50": 0,
+      "n_rows_ge_70": 0,
+      "n_rows_ge_85": 0,
+      "median": 6.0,
+      "q99": 13.0
+    },
+    "near_duplicate_note": "max number of exactly-equal columns between any two rows is small (see near_duplicates), so no near-copy rows were found; this does NOT exclude the same company appearing in different years",
+    "group_or_time_structure": "none available: no company id, no date, no horizon. Entity and temporal leakage cannot be excluded; random CV is not out-of-time validation.",
+    "positives_per_test_fold": "about 44 (220/5); fold-level precision/recall/F1 are very noisy"
+  },
+  "artifact": {
+    "path": "data/models/hgb_uci/hist_gradient_boosting_model.joblib",
+    "metadata_path": "data/models/hgb_uci/hist_gradient_boosting_metadata.json",
+    "validation": {
+      "loaded": true,
+      "n_feature_names": 94,
+      "n_features_constant_in_models_py": 95,
+      "threshold": 0.041514055790690334,
+      "heldout_rows": 1364,
+      "heldout_rows_available": 1364,
+      "max_abs_prob_diff_vs_sklearn_batch": 0.0,
+      "exact_mismatches_vs_single_row_predict_proba": 0,
+      "classification_agree": 1364,
+      "inference_ms_per_row_through_module": 6.2264434017595285,
+      "retrain_threshold_equal": true,
+      "retrain_predictions_identical": true
+    },
+    "note": "trained on the 80% split (5455 rows, 176 positives) with the training-only threshold; 94 features; HIST_GRADIENT_BOOSTING_N_FEATURES=95 in backend/ml_engine/models.py is inconsistent with this schema (not edited)"
+  }
+}

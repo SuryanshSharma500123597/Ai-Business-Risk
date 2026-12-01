@@ -38,9 +38,17 @@ FINANCIAL_FIELDS = tuple(f for f in PeriodFinancials.model_fields if f not in PE
 
 
 def save_company(
-    session: Session, dataset: CompanyDataset, *, company_id: UUID | None = None
+    session: Session,
+    dataset: CompanyDataset,
+    *,
+    owner_id: UUID,
+    company_id: UUID | None = None,
 ) -> UUID:
-    """Validate every period, persist and flush; an explicit ID makes retries safe."""
+    """Validate every period, persist and flush; an explicit ID makes retries safe.
+
+    ``owner_id`` is the ``users.id`` that owns the company (``companies.user_id``
+    is NOT NULL since migration 0002). It is applied only when a new row is created.
+    """
     # Revalidate even model_copy/model_construct inputs before touching the session.
     dataset = CompanyDataset.model_validate(dataset.model_dump(mode="json"))
     enforce_coverage_gate(validate_dataset(dataset))
@@ -59,6 +67,7 @@ def save_company(
             else None
         ),
         edgar_cik=dataset.edgar_cik,
+        user_id=owner_id,
     )
     if company_id is not None:
         row.id = company_id

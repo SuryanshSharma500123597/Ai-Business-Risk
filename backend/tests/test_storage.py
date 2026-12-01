@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from sqlalchemy import func, select
@@ -39,14 +39,14 @@ def _series_metadata(source: str = "fixture") -> SourceMetadata:
     )
 
 
-def test_save_load_preserves_nulls_and_is_idempotent(db_session: Session) -> None:
+def test_save_load_preserves_nulls_and_is_idempotent(db_session: Session, owner_id: UUID) -> None:
     generated = generate_company(SyntheticCompanyConfig(seed=1001))
     dataset = CompanyDataset.model_validate(generated.model_dump(mode="json"))
     dataset.periods[0] = dataset.periods[0].model_copy(update={"dividends": None})
     company_id = uuid4()
-    assert save_company(db_session, dataset, company_id=company_id) == company_id
+    assert save_company(db_session, dataset, owner_id=owner_id, company_id=company_id) == company_id
     db_session.commit()
-    assert save_company(db_session, dataset, company_id=company_id) == company_id
+    assert save_company(db_session, dataset, owner_id=owner_id, company_id=company_id) == company_id
     assert db_session.scalar(select(func.count()).select_from(Company)) == 1
     loaded = load_company(db_session, company_id)
     assert loaded is not None
@@ -54,25 +54,27 @@ def test_save_load_preserves_nulls_and_is_idempotent(db_session: Session) -> Non
     assert len(loaded.periods) == len(dataset.periods)
 
 
-def test_caller_can_roll_back_uncommitted_company(db_session: Session) -> None:
+def test_caller_can_roll_back_uncommitted_company(db_session: Session, owner_id: UUID) -> None:
     generated = generate_company(SyntheticCompanyConfig(seed=1006))
     dataset = CompanyDataset.model_validate(generated.model_dump(mode="json"))
     company_id = uuid4()
-    save_company(db_session, dataset, company_id=company_id)
+    save_company(db_session, dataset, owner_id=owner_id, company_id=company_id)
     db_session.rollback()
     assert db_session.get(Company, company_id) is None
 
 
-def test_conflicting_explicit_id_fails_without_overwrite(db_session: Session) -> None:
+def test_conflicting_explicit_id_fails_without_overwrite(
+    db_session: Session, owner_id: UUID
+) -> None:
     generated = generate_company(SyntheticCompanyConfig(seed=1001))
     dataset = CompanyDataset.model_validate(generated.model_dump(mode="json"))
     company_id = uuid4()
-    save_company(db_session, dataset, company_id=company_id)
+    save_company(db_session, dataset, owner_id=owner_id, company_id=company_id)
     db_session.commit()
     conflicting_profile = dataset.profile.model_copy(update={"name": "Other"})
     conflicting = dataset.model_copy(update={"profile": conflicting_profile})
     with pytest.raises(ValueError, match="different dataset"):
-        save_company(db_session, conflicting, company_id=company_id)
+        save_company(db_session, conflicting, owner_id=owner_id, company_id=company_id)
     assert (
         db_session.scalar(select(Company.name).where(Company.id == company_id))
         == dataset.profile.name

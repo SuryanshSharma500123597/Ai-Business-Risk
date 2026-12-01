@@ -1,19 +1,19 @@
 {
-  "composite_score": 40.69888983686948,
+  "composite_score": 43.29195122377425,
   "composite_severity": "Moderate",
   "dimensions": {
     "concentration": {
-      "contribution": 2.6190476190476186,
+      "contribution": 4.130535714285714,
       "effective_weight": 0.14285714285714285,
-      "score": 18.333333333333332,
-      "severity": "Low",
+      "score": 28.91375,
+      "severity": "Moderate",
       "weight": 0.14285714285714285
     },
     "credit": {
-      "contribution": 6.921397082976715,
+      "contribution": 7.770970565119573,
       "effective_weight": 0.14285714285714285,
-      "score": 48.44977958083701,
-      "severity": "Moderate",
+      "score": 54.39679395583701,
+      "severity": "High",
       "weight": 0.14285714285714285
     },
     "financial_strength": {
@@ -45,22 +45,22 @@
       "weight": 0.14285714285714285
     },
     "operational": {
-      "contribution": 6.666666666666666,
+      "contribution": 6.898666476190475,
       "effective_weight": 0.14285714285714285,
-      "score": 46.666666666666664,
+      "score": 48.29066533333333,
       "severity": "Moderate",
       "weight": 0.14285714285714285
     }
   },
   "missing_dimensions": [],
-  "registry_version": "1.0.0",
+  "registry_version": "1.1.0",
   "seed": 1005,
   "sensitivity": {
-    "baseline_score": 40.69888983686948,
-    "max_score": 41.636172621378265,
-    "min_score": 39.76160705236071,
+    "baseline_score": 43.29195122377425,
+    "max_score": 44.296709701118935,
+    "min_score": 42.28719274642957,
     "rank_stability_score": 1.0,
-    "score_range": 1.8745655690175553
+    "score_range": 2.009516954689367
   },
-  "total_contributions": 40.69888983686948
+  "total_contributions": 43.29195122377425
 }

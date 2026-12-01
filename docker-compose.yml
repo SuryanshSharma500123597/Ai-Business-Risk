@@ -6,7 +6,8 @@ services:
       POSTGRES_PASSWORD: abr
       POSTGRES_DB: abr
     ports:
-      - "5432:5432"
+      # Loopback only: the dev database uses a throwaway password and must not be exposed.
+      - "127.0.0.1:5432:5432"
     volumes:
       - abr_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -17,7 +18,25 @@ services:
 
   backend:
     build: .
+    # Check the signing key, apply migrations (idempotent), then start the API.
+    command:
+      [
+        "sh",
+        "-c",
+        'if [ "$${#JWT_SECRET_KEY}" -lt 32 ]; then echo "JWT_SECRET_KEY must be set to 32+ random characters" >&2; exit 1; fi; alembic upgrade head && uvicorn backend.app.main:app --host 0.0.0.0 --port 8000',
+      ]
     environment:
+      # Required, no default. Empty here (instead of `:?`) so `docker compose down/ps` still
+      # work when it is unset; the command above and the app itself refuse to start without it.
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:-}
+      # Per-IP limits assume the app sees real client addresses; Docker NAT may hide them.
+      # Set to 0 to disable if every client appears to come from the gateway address.
+      LOGIN_IP_MAX_ATTEMPTS: ${LOGIN_IP_MAX_ATTEMPTS:-100}
+      REGISTER_IP_MAX_ATTEMPTS: ${REGISTER_IP_MAX_ATTEMPTS:-20}
+      JWT_ACCESS_TOKEN_EXPIRE_MINUTES: ${JWT_ACCESS_TOKEN_EXPIRE_MINUTES:-60}
+      PASSWORD_SCRYPT_LOG_N: ${PASSWORD_SCRYPT_LOG_N:-16}
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_WINDOW_SECONDS: ${LOGIN_WINDOW_SECONDS:-900}
       DATABASE_URL: postgresql+psycopg://abr:abr@db:5432/abr
       LLM_PROVIDER: glm
       LOG_LEVEL: INFO

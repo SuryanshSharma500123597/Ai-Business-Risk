@@ -91,7 +91,8 @@ def guarded_node(
 
     Returns a node function with the same signature that (1) drops and logs
     unauthorized writes and (2) appends wrapper-generated audit records to the
-    returned update. The input state dict is never mutated.
+    returned update. The input state dict is never mutated. A ``findings``
+    write is additionally checked so a specialist can only write its own key.
     """
 
     def wrapped(state: GraphState) -> dict[str, Any]:
@@ -113,7 +114,18 @@ def guarded_node(
             else:
                 owners = field_owners[key]
                 if owners is None or node_name in owners:
-                    update[key] = value
+                    if key == "findings" and isinstance(value, dict):
+                        foreign = sorted(set(value) - {node_name})
+                        if foreign:
+                            detail = (
+                                f"node '{node_name}' may only write its own finding key; "
+                                f"rejected foreign keys {foreign}"
+                            )
+                            violations.append(("finding_ownership_violation", detail))
+                        else:
+                            update[key] = value
+                    else:
+                        update[key] = value
                 else:
                     allowed = sorted(owners)
                     detail = (

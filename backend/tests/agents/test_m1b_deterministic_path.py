@@ -14,7 +14,7 @@ from backend.agents.state import RiskState, RunConfig
 from backend.core.errors import AppError, ErrorCode
 from backend.data_engine.contracts import CompanyDataset, SyntheticCompanyConfig
 from backend.data_engine.ingest.synthetic import generate_company
-from backend.risk_engine.contracts import RiskAssessmentReport
+from backend.risk_engine.contracts import REGISTRY_VERSION, RiskAssessmentReport
 from backend.risk_engine.engine import QuantitativeRiskEngine
 
 RUN_ID = uuid4()
@@ -109,7 +109,7 @@ def test_m1b_quantitative_output_matches_direct_engine_execution() -> None:
         key: dim.weight for key, dim in expected.composite.dimensions.items()
     }
     assert state.composite.weights_version == expected.composite.registry_version
-    assert expected.composite.registry_version == "1.0.0"
+    assert expected.composite.registry_version == REGISTRY_VERSION
     assert state.composite.contributions == {
         key: dim.contribution for key, dim in expected.composite.dimensions.items()
     }

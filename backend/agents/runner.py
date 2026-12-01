@@ -78,7 +78,14 @@ def run_graph_compact(
     )
     initial_state: dict[str, Any] = {name: getattr(seed, name) for name in RiskState.model_fields}
     try:
-        final_state = dict(graph.invoke(initial_state))
+        # M4-C2: the orchestration graph is compiled with an in-memory
+        # checkpointer (frozen agents.md §2 — per-run, in-memory only), which
+        # requires a stable thread identifier; ``run_id`` is the per-run key.
+        # Graphs without a checkpointer ignore the supplied config (verified
+        # against langgraph 1.2.15), so M1b/M1a callers are unaffected.
+        final_state = dict(
+            graph.invoke(initial_state, {"configurable": {"thread_id": str(run_id)}})
+        )
     except (StaleSnapshotError, DuplicateEventError) as exc:
         detail = f"{type(exc).__name__}: {exc}"
         failure_state = RiskState(

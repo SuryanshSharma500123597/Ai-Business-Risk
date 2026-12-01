@@ -105,6 +105,8 @@ class ModelMetadata(BaseModel):
     threshold: float = 0.0
     training_fingerprint: str = ""
     provenance: Provenance = Field(default_factory=Provenance)
+    # HistGradientBoosting model type (Workstream D)
+    hist_gradient_boosting_model_type: str = "hist_gradient_boosting"
 
 
 class MLFinding(BaseModel):

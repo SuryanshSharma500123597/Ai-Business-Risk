@@ -612,7 +612,7 @@ possible; every reported number measured, with scripts in `experiments/`.
 
 ## 28. Security
 
-- **AuthN/Z (Phase 12):** JWT-based sessions; two roles (analyst, admin); password hashing (bcrypt/argon2 via passlib); no SSO.
+- **AuthN/Z (Phase 12):** JWT-based sessions; two roles (analyst, admin); password hashing (bcrypt/argon2 via passlib); no SSO. **Implemented in Phase B as salted scrypt (Python standard library) instead; see `docs/SECURITY_AND_DATABASE_NOTES.md`. passlib 1.7.4 is incompatible with bcrypt 5.x, and bcrypt rejects passwords over 72 bytes.**
 - **Input handling:** Pydantic validation on all payloads; ORM-parameterized queries only; file uploads restricted to validated schemas (JSON/CSV allowlist, size caps).
 - **Secrets:** environment variables only; `.env` git-ignored; `.env.example` documents names (no values); API keys never logged.
 - **LLM-specific:** prompt-injection handling (guardrail 12); no PII in synthetic data (fictional entities); provider calls carry only necessary data.

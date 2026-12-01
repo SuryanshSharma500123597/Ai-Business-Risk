@@ -1,0 +1,14 @@
+{
+ "loaded": true,
+ "n_feature_names": 94,
+ "n_features_constant_in_models_py": 95,
+ "threshold": 0.041514055790690334,
+ "heldout_rows": 1364,
+ "heldout_rows_available": 1364,
+ "max_abs_prob_diff_vs_sklearn_batch": 0.0,
+ "exact_mismatches_vs_single_row_predict_proba": 0,
+ "classification_agree": 1364,
+ "inference_ms_per_row_through_module": 6.2264434017595285,
+ "retrain_threshold_equal": true,
+ "retrain_predictions_identical": true
+}

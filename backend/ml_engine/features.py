@@ -163,6 +163,8 @@ def build_feature_frame(
 ) -> pd.DataFrame:
     """Build the Phase 5 ML feature matrix for one company's periods."""
     del company_id  # identifiers never enter the matrix, by contract
+    if not periods:
+        return pd.DataFrame(columns=_ordered_columns(), dtype=float)
     dicts = [_period_dict(period) for period in periods]
     order = sorted(range(len(dicts)), key=lambda i: str(dicts[i].get("period_end")))
     ordered = [dicts[i] for i in order]

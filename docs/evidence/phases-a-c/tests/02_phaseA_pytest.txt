@@ -1,0 +1,155 @@
+........................................................................ [  9%]
+........................................................................ [ 18%]
+........................................................................ [ 28%]
+........................................................................ [ 37%]
+........................................................................ [ 47%]
+........................................................................ [ 56%]
+........................................................................ [ 66%]
+........................................................................ [ 75%]
+........................................................................ [ 85%]
+........................................................................ [ 94%]
+......................................                                   [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\starlette\testclient.py:53
+  <repo>\.venv\Lib\site-packages\starlette\testclient.py:53: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = Callable[[], AbstractContextManager[anyio.abc.BlockingPortal]]
+
+backend/tests/agents/test_m2_orchestration.py::test_m2_ml_integration_populates_anomalies
+  <repo>\.venv\Lib\site-packages\shap\plots\colors\_colors.py:47: PendingDeprecationWarning: The set_bad function will be deprecated in a future version. Use cmap.with_extremes(bad=...) or Colormap(bad=...) instead.
+    red_blue.set_bad(gray_rgb.tolist(), 1.0)
+
+backend/tests/agents/test_m2_orchestration.py::test_m2_ml_integration_populates_anomalies
+  <repo>\.venv\Lib\site-packages\shap\plots\colors\_colors.py:48: PendingDeprecationWarning: The set_over function will be deprecated in a future version. Use cmap.with_extremes(over=...) or Colormap(over=...) instead.
+    red_blue.set_over(gray_rgb.tolist(), 1.0)
+
+backend/tests/agents/test_m2_orchestration.py::test_m2_ml_integration_populates_anomalies
+  <repo>\.venv\Lib\site-packages\shap\plots\colors\_colors.py:49: PendingDeprecationWarning: The set_under function will be deprecated in a future version. Use cmap.with_extremes(under=...) or Colormap(under=...) instead.
+    red_blue.set_under(gray_rgb.tolist(), 1.0)  # "under" is incorrectly used instead of "bad" in the scatter plot
+
+backend/tests/agents/test_m5_stress.py::test_stress_maps_stress_comparison_from_engine_output
+  <repo>\.venv\Lib\site-packages\_pytest\python.py:171: PytestReturnNotNoneWarning: Test functions should return None, but backend/tests/agents/test_m5_stress.py::test_stress_maps_stress_comparison_from_engine_output returned <class 'list'>.
+  Did you mean to use `assert` instead of `return`?
+  See https://docs.pytest.org/en/stable/how-to/assert.html#return-not-none for more information.
+    warnings.warn(
+
+backend/tests/integration/test_models.py::test_market_cache_composite_pk
+  <repo>\backend\tests\integration\test_models.py:139: SAWarning: New instance <MarketCache at 0x1c7e26867e0> with identity key (<class 'backend.database.models.MarketCache'>, ('^spx', datetime.date(2026, 1, 5), 'stooq'), None) conflicts with persistent instance <MarketCache at 0x1c7e2411d60>
+    db_session.commit()
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=============================== tests coverage ================================
+______________ coverage: platform win32, python 3.12.10-final-0 _______________
+
+Name                                                Stmts   Miss  Cover
+-----------------------------------------------------------------------
+backend\__init__.py                                     0      0   100%
+backend\agents\__init__.py                              1      0   100%
+backend\agents\graph.py                                62      0   100%
+backend\agents\graph_state.py                          55      0   100%
+backend\agents\llm.py                                  40     29    28%
+backend\agents\nodes\__init__.py                        1      0   100%
+backend\agents\nodes\_wrapper.py                       48      2    96%
+backend\agents\nodes\deterministic.py                  56      1    98%
+backend\agents\nodes\mitigation.py                     35      1    97%
+backend\agents\nodes\numeric_verifier.py               74      2    97%
+backend\agents\nodes\orchestration.py                 159     12    92%
+backend\agents\nodes\report.py                         84      7    92%
+backend\agents\nodes\scenario.py                      138      4    97%
+backend\agents\nodes\stress_engine.py                  79     11    86%
+backend\agents\prompts.py                              28      0   100%
+backend\agents\proof_graph.py                          20      0   100%
+backend\agents\runner.py                               32      1    97%
+backend\agents\state.py                               174      0   100%
+backend\agents\tools\__init__.py                        2      0   100%
+backend\agents\tools\executor.py                      153      9    94%
+backend\agents\tools\financial.py                     211     16    92%
+backend\agents\tools\registry.py                       88     11    88%
+backend\agents\tools\system.py                         60      3    95%
+backend\app\__init__.py                                 0      0   100%
+backend\app\api\__init__.py                             0      0   100%
+backend\app\api\auth.py                                24      7    71%
+backend\app\api\companies.py                           34     14    59%
+backend\app\api\deps.py                                29     17    41%
+backend\app\logging.py                                 15      0   100%
+backend\app\main.py                                    36      3    92%
+backend\app\schemas\auth.py                            43     10    77%
+backend\app\schemas\companies.py                       58      8    86%
+backend\app\security.py                                68     45    34%
+backend\app\services\auth.py                           41     27    34%
+backend\app\services\companies.py                      49     35    29%
+backend\core\__init__.py                                0      0   100%
+backend\core\config.py                                 34      0   100%
+backend\core\errors.py                                 22      0   100%
+backend\data_engine\__init__.py                         0      0   100%
+backend\data_engine\cache.py                          146     18    88%
+backend\data_engine\contracts.py                      245     12    95%
+backend\data_engine\features.py                        57      2    96%
+backend\data_engine\ingest\__init__.py                  6      0   100%
+backend\data_engine\ingest\base.py                    186     42    77%
+backend\data_engine\ingest\edgar.py                   105     17    84%
+backend\data_engine\ingest\edgar_map.py                 2      0   100%
+backend\data_engine\ingest\fred.py                     64      7    89%
+backend\data_engine\ingest\stooq.py                    42      8    81%
+backend\data_engine\ingest\synthetic.py               140      1    99%
+backend\data_engine\ingest\world_bank.py               50      9    82%
+backend\data_engine\ingest\yahoo.py                    87     20    77%
+backend\data_engine\macro_inputs.py                    33      3    91%
+backend\data_engine\market_inputs.py                   50      1    98%
+backend\data_engine\normalize\__init__.py               0      0   100%
+backend\data_engine\normalize\currency.py              58      4    93%
+backend\data_engine\normalize\periods.py              104      8    92%
+backend\data_engine\provenance.py                      12      0   100%
+backend\data_engine\risk_inputs.py                     37      0   100%
+backend\data_engine\storage.py                         86      7    92%
+backend\data_engine\validate\__init__.py                0      0   100%
+backend\data_engine\validate\identities.py             53      7    87%
+backend\data_engine\validate\schema_checks.py          91      6    93%
+backend\database\__init__.py                            0      0   100%
+backend\database\models.py                            140      0   100%
+backend\database\session.py                            33      9    73%
+backend\external_data\__init__.py                       7      0   100%
+backend\external_data\bankruptcy.py                    42      7    83%
+backend\external_data\contracts.py                    100      8    92%
+backend\external_data\evaluation.py                    69     16    77%
+backend\external_data\figures.py                      212    135    36%
+backend\external_data\financial_statements.py          72      8    89%
+backend\external_data\preprocessing.py                130     84    35%
+backend\external_data\provenance.py                    46     16    65%
+backend\external_data\risk_mapping.py                  31      0   100%
+backend\external_data\run_experiment.py               183    133    27%
+backend\external_data\stability.py                    162     62    62%
+backend\external_data\uci_bankruptcy.py                95      3    97%
+backend\external_data\uci_benchmark.py                 91      2    98%
+backend\ml_engine\__init__.py                           1      0   100%
+backend\ml_engine\baseline.py                          48      0   100%
+backend\ml_engine\contracts.py                         63      0   100%
+backend\ml_engine\evaluate.py                          77      0   100%
+backend\ml_engine\explain.py                           96      0   100%
+backend\ml_engine\features.py                          86      3    97%
+backend\ml_engine\hist_gradient_boosting.py            80      5    94%
+backend\ml_engine\models.py                           106      0   100%
+backend\ml_engine\train.py                             52      0   100%
+backend\risk_engine\__init__.py                         1      0   100%
+backend\risk_engine\contracts.py                      154      4    97%
+backend\risk_engine\engine.py                         125      2    98%
+backend\risk_engine\metrics\__init__.py                 8      0   100%
+backend\risk_engine\metrics\concentration.py           38      3    92%
+backend\risk_engine\metrics\credit.py                  83      2    98%
+backend\risk_engine\metrics\financial_strength.py      97      3    97%
+backend\risk_engine\metrics\liquidity.py               58      2    97%
+backend\risk_engine\metrics\macro.py                   30      0   100%
+backend\risk_engine\metrics\market.py                  96     10    90%
+backend\risk_engine\metrics\operational.py             42      1    98%
+backend\risk_engine\registry.py                        96      5    95%
+backend\risk_engine\scoring.py                         67      3    96%
+backend\risk_engine\sensitivity.py                     50      3    94%
+backend\simulation\__init__.py                          5      0   100%
+backend\simulation\assumptions.py                     171      3    98%
+backend\simulation\contracts.py                       294      5    98%
+backend\simulation\scenarios.py                       175      0   100%
+backend\simulation\sensitivity.py                      72      2    97%
+backend\simulation\stress.py                          229      8    97%
+backend\simulation\twin.py                            171      4    98%
+-----------------------------------------------------------------------
+TOTAL                                                7791    998    87%
+758 passed, 6 warnings in 122.77s (0:02:02)

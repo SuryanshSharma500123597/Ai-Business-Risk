@@ -1,0 +1,40 @@
+server: PostgreSQL 18.3 on x86_64-windows, compiled by m
+PASS A1 empty upgrade creates exactly the model tables  [missing=set() extra=set()]
+PASS A2 migrated columns match the ORM models
+PASS A3 companies.user_id is NOT NULL, type UUID  [UUID]
+PASS A4 FK companies.user_id -> users.id ON DELETE CASCADE  [[{'name': 'fk_companies_user_id_users', 'constrained_columns': ['user_id'], 'referred_schema': None, 'referred_table': 'users', 'referred_columns': ['id'], 'options': {'ondelete': 'CASCADE'}, 'comment': None}]]
+PASS A5 empty upgrade creates no legacy owner
+PASS A6 downgrade to base leaves only alembic_version
+PASS A7 re-upgrade from scratch succeeds
+PASS B1 legacy owner created exactly once
+PASS B2 all 3 pre-existing companies kept and owned by the legacy owner
+PASS B3 no company has a NULL owner
+PASS B4 company ids and names preserved
+PASS B5 legacy owner password hash is unusable
+PASS B6 downgrade keeps the companies, drops user_id
+PASS B7 re-upgrade reuses the legacy owner (still exactly one) and re-owns all companies
+generated 12 periods to <repo>\.tmp\pg_check_company.json
+PASS C1 generate sample company
+{
+  "required_pct": 100.0,
+  "optional_pct": 95.83333333333333,
+  "missing_required": [],
+  "warnings": [],
+  "issues": [],
+  "blocked": false
+}
+seeded company c17fcdbf-d6f1-40e9-9506-e2ade6cba13c (12 periods)
+PASS C2 seed CLI migrates a fresh PostgreSQL DB and persists a company (with owner)
+PASS C3 seed created one non-login owner and one company with 12 periods
+PASS C4 register stores lower-cased email and scrypt hash on PostgreSQL
+PASS C5 case-insensitive duplicate rejected (lower(email) lookup on PostgreSQL)
+PASS C6 login + token validation roundtrip
+PASS C7 legacy hash upgraded to scrypt on login
+PASS C8 owner can read; other user gets None
+PASS C9 other user cannot delete
+PASS C10 create_admin works on PostgreSQL
+PASS C11 create_admin refuses to take over an existing account
+PASS C12 role CHECK constraint rejects unknown roles
+PASS C13 deleting a user cascades to their companies
+
+27/27 checks passed

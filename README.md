@@ -673,8 +673,8 @@ unlabeled Kaggle datasets. Its **corrected conclusions**, restated in
 [§8](#8-exact-external-evaluation-findings): flag rates are operating points, not prevalence;
 supervised metrics are impossible without labels; the rolling-baseline numbers first reported pooled
 across companies (104/161) were **superseded** by the correct per-company, past-only computation
-(60 of 64 scorable rows); risk-metric coverage on Financial Statements is 15 of 38 with liquidity
-0 of 12 — no score was ever fabricated.
+(60 of 64 scorable rows); risk-metric coverage on Financial Statements is 12 of 40 with liquidity,
+credit and concentration at 0 of 12 — no score was ever fabricated.
 
 → [docs/external-evaluation/external-financial-dataset-evaluation.md](docs/external-evaluation/external-financial-dataset-evaluation.md)
 
@@ -730,9 +730,9 @@ of implementation, and it lets anomaly detection be scored against known injecte
 | Periods | **Annual observations spanning 2009–2023** (9–15 obs/company; 10 of 12 companies have ≥ 12 periods). **These are real annual rows — not fabricated monthly data**, and the Digital Twin (monthly-only) was **not** validated on them |
 | Missingness | **One missing `Market Cap(in B USD)` entry** → dropped by the frozen complete-case contract (161 → **160 modeling rows**); no imputation |
 | Labels | None |
-| Engines/models applied | Frozen Isolation Forest + rolling baseline (per-company, ascending-year, past-only windows, `min_periods = 8`); risk-engine registry mapping (15 of 38 metrics computable, **liquidity 0 of 12** — scores are `None`, never fabricated) |
+| Engines/models applied | Frozen Isolation Forest + rolling baseline (per-company, ascending-year, past-only windows, `min_periods = 8`); risk-engine registry mapping (12 of 40 metrics computable, **liquidity, credit and concentration 0 of 12** — scores are `None`, never fabricated) |
 | Actual results | 27 of 160 modeling rows flagged (16.875% operating point); rolling baseline flagged 60 of 64 scorable periods with **96 unscorable** rows (short within-company history; PYPL contributes 0 scorable rows) — 96/160 excluded with a documented reason, and 0.9375 is the baseline's behavior on the scorable subset, **not** verified anomaly prevalence |
-| Interpretation caveats | Partial metric coverage (15/38) can produce misleading or incomplete composites — the report discloses per-metric availability; a Microsoft FY2023 spot-check matched an SEC 10-K, which does **not** mean every row was independently verified against SEC filings |
+| Interpretation caveats | Partial metric coverage (12/40) can produce misleading or incomplete composites — the report discloses per-metric availability; a Microsoft FY2023 spot-check matched an SEC 10-K, which does **not** mean every row was independently verified against SEC filings |
 | License/provenance | **LICENSING_RESTRICTED / UNVERIFIED** with unresolved attribution caveats (Workstream E) |
 | Local path | `data/raw/kaggle/financial statements/Financial Statements.csv` — **note the space in `financial statements`** (git-ignored) |
 | Derived artifacts | `data/processed/kaggle/financial-statements/*.json` (audit, panel, risk_mapping, …) and `data/processed/kaggle/run_summary.json` — tracked; figures in `docs/assets/external-evaluation/financial-statements/` — tracked |
@@ -885,7 +885,7 @@ rank robustness only — with no labels, stability cannot and does not prove pre
 
 | Dataset | Registry coverage | Detail |
 |---|---|---|
-| Financial Statements | **15 of 38** metrics computable · **23 missing** required inputs | **Liquidity: 0 of 12** — current assets/liabilities are absent, so the dimension returns `None`; no score was fabricated. Partial coverage can make composites misleading; the report discloses per-metric availability |
+| Financial Statements | **12 of 40** metrics computable · **28 missing** required inputs | **Liquidity, credit, concentration: 0 of 12 each** — the source lacks current assets/liabilities and any customer/supplier/product/region shares, so those dimensions return `None`; no score was fabricated. Partial coverage can make composites misleading; the report discloses per-metric availability |
 | Bankruptcy.csv | **Not reliably mappable** | The anonymized `Attr1`–`Attr64` ratios lack sufficient semantics for reliable mapping into the financial risk registry — **no full financial risk grades were obtained** for this dataset |
 
 ### 8.5 Digital Twin validation
@@ -947,7 +947,7 @@ have at least 12 periods.*
 ![Risk engine dimension scores per company with unavailable dimensions shown as None](docs/assets/external-evaluation/financial-statements/risk-dimension-distribution.png)
 
 *Risk-dimension distribution — Phase 4 dimension scores per company (0–100, `None` = unavailable).
-Caveat: only 15 of 38 metrics computable; liquidity is `None` for every company — never read missing
+Caveat: only 12 of 40 metrics computable; liquidity, credit and concentration are `None` for every company — never read missing
 as healthy.*
 
 ![Anomaly score by year with flagged rows marked](docs/assets/external-evaluation/financial-statements/anomaly-results.png)
@@ -959,8 +959,11 @@ rows unscorable for the rolling baseline.*
 
 ![Dimension computability heatmap comparing the two Kaggle datasets](docs/assets/external-evaluation/cross-dataset/risk-dimension-comparison.png)
 
-*Risk-dimension computability — which dimensions can be scored on each dataset (per-column
-availability). This is the honest picture behind the 15-of-38 coverage claim.*
+*Risk-dimension computability — for each dimension, the share of its registry metrics that the
+Risk Engine can compute on each dataset (a metric counts if at least one company produced a valid
+result). Derived from the measured per-metric availability, and the picture behind the 12-of-40
+coverage figure: Bankruptcy is 0 everywhere; Financial Statements is 0.67 financial strength, 0.50
+market, 0.25 macro, 0.17 operational, and 0 for liquidity, credit and concentration.*
 
 ![Top mean absolute attribution features per dataset](docs/assets/external-evaluation/cross-dataset/feature-importance-comparison.png)
 
@@ -1211,8 +1214,8 @@ TypeScript, locked decision D3 / spec §32) is a Phase 11 plan.
    the design of the data (anonymized).
 6. **The UCI benchmark does not establish temporal or production generalization** — single random
    split, no dates/company IDs, no forecast horizon; its models are benchmark-only and not integrated.
-7. **Financial-metric coverage is incomplete on Financial Statements** — 15 of 38 metrics computable,
-   liquidity 0 of 12; partial coverage can yield misleading composites, so missing must never be read
+7. **Financial-metric coverage is incomplete on Financial Statements** — 12 of 40 metrics computable,
+   liquidity, credit and concentration 0 of 12; partial coverage can yield misleading composites, so missing must never be read
    as healthy.
 8. **Anomaly flag rates are threshold-dependent operating points** (16.68% / 16.875%; baseline 60 of
    64 scorable), not ground-truth prevalence, and stability (ρ ≈ 0.96–0.99) is not accuracy.

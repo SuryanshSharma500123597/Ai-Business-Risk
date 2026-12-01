@@ -22,19 +22,20 @@ from backend.database.models import (
 )
 
 
-def make_company(**overrides: object) -> Company:
+def make_company(owner_id: uuid.UUID, **overrides: object) -> Company:
     values: dict[str, object] = {
         "name": "Acme Manufacturing",
         "sector": "manufacturing",
         "currency": "INR",
         "data_origin": "synthetic",
+        "user_id": owner_id,
     }
     values.update(overrides)
     return Company(**values)  # pyright: ignore[reportCallIssue]
 
 
-def test_company_period_financials_roundtrip(db_session: Session) -> None:
-    company = make_company(generator_config={"seed": 1001, "sector": "manufacturing"})
+def test_company_period_financials_roundtrip(db_session: Session, owner_id: uuid.UUID) -> None:
+    company = make_company(owner_id, generator_config={"seed": 1001, "sector": "manufacturing"})
     db_session.add(company)
     db_session.flush()
 
@@ -74,14 +75,14 @@ def test_company_period_financials_roundtrip(db_session: Session) -> None:
     assert loaded_company.data_origin == "synthetic"
 
 
-def test_invalid_data_origin_rejected(db_session: Session) -> None:
-    db_session.add(make_company(data_origin="guessed"))
+def test_invalid_data_origin_rejected(db_session: Session, owner_id: uuid.UUID) -> None:
+    db_session.add(make_company(owner_id, data_origin="guessed"))
     with pytest.raises(IntegrityError):
         db_session.flush()
 
 
-def test_duplicate_period_rejected(db_session: Session) -> None:
-    company = make_company()
+def test_duplicate_period_rejected(db_session: Session, owner_id: uuid.UUID) -> None:
+    company = make_company(owner_id)
     db_session.add(company)
     db_session.flush()
     for _ in range(2):
@@ -98,8 +99,8 @@ def test_duplicate_period_rejected(db_session: Session) -> None:
         db_session.flush()
 
 
-def test_invalid_frequency_rejected(db_session: Session) -> None:
-    company = make_company()
+def test_invalid_frequency_rejected(db_session: Session, owner_id: uuid.UUID) -> None:
+    company = make_company(owner_id)
     db_session.add(company)
     db_session.flush()
     db_session.add(
@@ -167,8 +168,8 @@ def test_macro_cache_roundtrip(db_session: Session) -> None:
     assert row is not None and row.value == 3.63
 
 
-def test_analysis_weights_user_roundtrip(db_session: Session) -> None:
-    company = make_company()
+def test_analysis_weights_user_roundtrip(db_session: Session, owner_id: uuid.UUID) -> None:
+    company = make_company(owner_id)
     db_session.add(company)
     db_session.flush()
 
@@ -207,8 +208,8 @@ def test_analysis_weights_user_roundtrip(db_session: Session) -> None:
     assert user is not None and user.role == "analyst"
 
 
-def test_invalid_analysis_status_rejected(db_session: Session) -> None:
-    company = make_company()
+def test_invalid_analysis_status_rejected(db_session: Session, owner_id: uuid.UUID) -> None:
+    company = make_company(owner_id)
     db_session.add(company)
     db_session.flush()
     db_session.add(Analysis(company_id=company.id, config={}, status="finished"))
@@ -223,8 +224,8 @@ def test_duplicate_user_email_rejected(db_session: Session) -> None:
         db_session.flush()
 
 
-def test_uuid_defaults_generated(db_session: Session) -> None:
-    company = make_company()
+def test_uuid_defaults_generated(db_session: Session, owner_id: uuid.UUID) -> None:
+    company = make_company(owner_id)
     db_session.add(company)
     db_session.flush()
     assert isinstance(company.id, uuid.UUID)

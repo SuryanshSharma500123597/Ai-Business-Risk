@@ -215,6 +215,12 @@ def test_run_cross_dataset_writes_independent_outputs(tmp_path: Path) -> None:
         "flags": list(rng.random(40) < 0.16),
         "preprocessing": {"features": [f"F{i}" for i in range(20)]},
         "global_importance": {f"F{i}": 1.0 / (i + 1) for i in range(20)},
+        "risk_mapping": {
+            "metrics": {
+                "gross_margin": {"dimension": "financial_strength", "statuses": {"valid": 12}},
+                "cash_ratio": {"dimension": "liquidity", "statuses": {"missing_input": 12}},
+            }
+        },
     }
     summary = run_cross_dataset(
         bankruptcy=bankruptcy,

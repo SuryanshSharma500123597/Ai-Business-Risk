@@ -1,47 +1,47 @@
 {
   "composite_scores": {
-    "AAPL": 23.0525,
-    "AIG": 22.16314337745558,
-    "AMZN": 25.652406409706874,
-    "BCS": 29.481451901313488,
-    "GOOG": 21.520130446176307,
-    "INTC": 23.477564404656693,
-    "MCD": 26.979261290532303,
-    "MSFT": 20.803950662293968,
-    "NVDA": 22.27672419417461,
-    "PCG": 29.408533669368204,
-    "PYPL": 21.846171599417797,
-    "SHLDQ": 34.85953459978514
+    "AAPL": 25.620416666666667,
+    "AIG": 24.28638173285004,
+    "AMZN": 29.520276281226977,
+    "BCS": 35.2638445186369,
+    "GOOG": 23.32186233593113,
+    "INTC": 26.25801327365171,
+    "MCD": 31.510558602465125,
+    "MSFT": 22.24759266010762,
+    "NVDA": 24.456752957928583,
+    "PCG": 35.15446717071898,
+    "PYPL": 23.810924065793365,
+    "SHLDQ": 43.33096856634438
   },
   "dataset_id": "financial-statements",
   "dimension_scores": {
     "concentration": {
-      "AAPL": 18.333333333333332,
-      "AIG": 18.333333333333332,
-      "AMZN": 18.333333333333332,
-      "BCS": 18.333333333333332,
-      "GOOG": 18.333333333333332,
-      "INTC": 18.333333333333332,
-      "MCD": 18.333333333333332,
-      "MSFT": 18.333333333333332,
-      "NVDA": 18.333333333333332,
-      "PCG": 18.333333333333332,
-      "PYPL": 18.333333333333332,
-      "SHLDQ": 18.333333333333332
+      "AAPL": null,
+      "AIG": null,
+      "AMZN": null,
+      "BCS": null,
+      "GOOG": null,
+      "INTC": null,
+      "MCD": null,
+      "MSFT": null,
+      "NVDA": null,
+      "PCG": null,
+      "PYPL": null,
+      "SHLDQ": null
     },
     "credit": {
-      "AAPL": 15.0,
-      "AIG": 15.0,
-      "AMZN": 15.0,
-      "BCS": 15.0,
-      "GOOG": 15.0,
-      "INTC": 15.0,
-      "MCD": 15.0,
-      "MSFT": 15.0,
-      "NVDA": 15.0,
-      "PCG": 15.0,
-      "PYPL": 15.0,
-      "SHLDQ": 15.0
+      "AAPL": null,
+      "AIG": null,
+      "AMZN": null,
+      "BCS": null,
+      "GOOG": null,
+      "INTC": null,
+      "MCD": null,
+      "MSFT": null,
+      "NVDA": null,
+      "PCG": null,
+      "PYPL": null,
+      "SHLDQ": null
     },
     "financial_strength": {
       "AAPL": 23.731666666666666,
@@ -100,18 +100,18 @@
       "SHLDQ": 51.45633345190209
     },
     "operational": {
-      "AAPL": 12.5,
-      "AIG": 12.5,
-      "AMZN": 12.5,
-      "BCS": 12.5,
-      "GOOG": 12.5,
-      "INTC": 12.5,
-      "MCD": 12.5,
-      "MSFT": 12.5,
-      "NVDA": 12.5,
-      "PCG": 12.5,
-      "PYPL": 12.5,
-      "SHLDQ": 12.5
+      "AAPL": 10.0,
+      "AIG": 10.0,
+      "AMZN": 10.0,
+      "BCS": 10.0,
+      "GOOG": 10.0,
+      "INTC": 10.0,
+      "MCD": 10.0,
+      "MSFT": 10.0,
+      "NVDA": 10.0,
+      "PCG": 10.0,
+      "PYPL": 10.0,
+      "SHLDQ": 10.0
     }
   },
   "mapping_policy": "exact semantics to canonical PeriodFinancials; total_debt derived",
@@ -177,26 +177,18 @@
     "cr1": {
       "dimension": "concentration",
       "metric_id": "cr1",
-      "sample_values": [
-        0.0,
-        0.0,
-        0.0
-      ],
+      "sample_values": [],
       "statuses": {
-        "valid": 12
+        "missing_input": 12
       },
       "unit": "ratio"
     },
     "cr3": {
       "dimension": "concentration",
       "metric_id": "cr3",
-      "sample_values": [
-        0.0,
-        0.0,
-        0.0
-      ],
+      "sample_values": [],
       "statuses": {
-        "valid": 12
+        "missing_input": 12
       },
       "unit": "ratio"
     },
@@ -346,13 +338,9 @@
     "hhi": {
       "dimension": "concentration",
       "metric_id": "hhi",
-      "sample_values": [
-        0.0,
-        0.0,
-        0.0
-      ],
+      "sample_values": [],
       "statuses": {
-        "valid": 36
+        "missing_input": 12
       },
       "unit": "ratio"
     },
@@ -455,6 +443,15 @@
       },
       "unit": "days_per_year"
     },
+    "receivables_concentration": {
+      "dimension": "credit",
+      "metric_id": "receivables_concentration",
+      "sample_values": [],
+      "statuses": {
+        "missing_input": 12
+      },
+      "unit": "ratio"
+    },
     "revenue_volatility": {
       "dimension": "market",
       "metric_id": "revenue_volatility",
@@ -513,6 +510,15 @@
       },
       "unit": "ratio"
     },
+    "supplier_concentration": {
+      "dimension": "operational",
+      "metric_id": "supplier_concentration",
+      "sample_values": [],
+      "statuses": {
+        "missing_input": 12
+      },
+      "unit": "ratio"
+    },
     "var_95": {
       "dimension": "market",
       "metric_id": "var_95",
@@ -523,6 +529,6 @@
       "unit": "percent"
     }
   },
-  "metrics_computable": 15,
-  "metrics_total": 38
+  "metrics_computable": 12,
+  "metrics_total": 40
 }

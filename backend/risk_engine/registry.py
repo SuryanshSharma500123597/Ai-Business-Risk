@@ -125,8 +125,8 @@ def build_default_registry() -> FormulaRegistry:
         calc_cash_runway_months,
         calc_ccc,
         calc_commodity_exposure_score,
-        calc_cr1,
-        calc_cr3,
+        calc_cr1_buckets,
+        calc_cr3_buckets,
         calc_current_ratio,
         calc_debt_to_ebitda,
         calc_debt_to_equity,
@@ -139,7 +139,7 @@ def build_default_registry() -> FormulaRegistry:
         calc_fx_exposure_score,
         calc_gdp_sensitivity,
         calc_gross_margin,
-        calc_hhi,
+        calc_hhi_buckets,
         calc_inflation_passthrough,
         calc_interest_coverage,
         calc_macro_fx_volatility,
@@ -151,11 +151,13 @@ def build_default_registry() -> FormulaRegistry:
         calc_rate_environment,
         calc_rate_sensitivity,
         calc_receivable_trend,
+        calc_receivables_concentration,
         calc_revenue_volatility,
         calc_roa,
         calc_roe,
         calc_single_source_flags,
         calc_st_obligation_coverage,
+        calc_supplier_concentration,
         calc_var_95,
     )
 
@@ -405,7 +407,7 @@ def build_default_registry() -> FormulaRegistry:
             "credit",
             "ratio",
             [(0.15, 15.0), (0.25, 35.0), (0.45, 60.0), (0.6, 80.0)],
-            calc_hhi,
+            calc_receivables_concentration,
         )
     )
     reg.register(
@@ -484,7 +486,7 @@ def build_default_registry() -> FormulaRegistry:
             "operational",
             "ratio",
             [(0.15, 15.0), (0.25, 35.0), (0.45, 60.0), (0.6, 80.0)],
-            calc_hhi,
+            calc_supplier_concentration,
         )
     )
     reg.register(
@@ -516,7 +518,7 @@ def build_default_registry() -> FormulaRegistry:
             "concentration",
             "ratio",
             [(0.15, 15.0), (0.25, 35.0), (0.45, 60.0), (0.6, 80.0)],
-            calc_hhi,
+            calc_hhi_buckets,
         )
     )
     reg.register(
@@ -526,7 +528,7 @@ def build_default_registry() -> FormulaRegistry:
             "concentration",
             "ratio",
             [(0.3, 20.0), (0.5, 45.0), (0.7, 70.0), (0.9, 90.0)],
-            calc_cr1,
+            calc_cr1_buckets,
         )
     )
     reg.register(
@@ -536,7 +538,7 @@ def build_default_registry() -> FormulaRegistry:
             "concentration",
             "ratio",
             [(0.5, 20.0), (0.7, 40.0), (0.9, 65.0), (1.0, 75.0)],
-            calc_cr3,
+            calc_cr3_buckets,
         )
     )
 

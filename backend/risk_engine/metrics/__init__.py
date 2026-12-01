@@ -3,7 +3,16 @@
 Exports metric functions across all 7 risk dimensions.
 """
 
-from backend.risk_engine.metrics.concentration import calc_cr1, calc_cr3, calc_hhi
+from backend.risk_engine.metrics.concentration import (
+    calc_cr1,
+    calc_cr1_buckets,
+    calc_cr3,
+    calc_cr3_buckets,
+    calc_hhi,
+    calc_hhi_buckets,
+    calc_receivables_concentration,
+    calc_supplier_concentration,
+)
 from backend.risk_engine.metrics.credit import (
     calc_altman_z,
     calc_dso,
@@ -87,6 +96,11 @@ __all__ = [
     "calc_hhi",
     "calc_cr1",
     "calc_cr3",
+    "calc_hhi_buckets",
+    "calc_cr1_buckets",
+    "calc_cr3_buckets",
+    "calc_receivables_concentration",
+    "calc_supplier_concentration",
     "calc_inflation_passthrough",
     "calc_rate_environment",
     "calc_macro_fx_volatility",

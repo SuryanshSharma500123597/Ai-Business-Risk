@@ -75,3 +75,36 @@ def availability_summary(evaluation: dict[str, Any]) -> dict[str, Any]:
         "dimension_scores": dimension_scores,
         "composite_scores": composite_scores,
     }
+
+
+#: Preferred display order of dimensions in cross-dataset comparisons (unknown ones follow, sorted).
+DIMENSION_DISPLAY_ORDER = (
+    "financial_strength",
+    "liquidity",
+    "market",
+    "credit",
+    "operational",
+    "concentration",
+    "macro",
+)
+
+
+def dimension_computability(metric_facts: dict[str, dict[str, Any]]) -> dict[str, float]:
+    """Share of each dimension's registry metrics that are computable on a dataset.
+
+    ``metric_facts`` is ``availability_summary(...)["metrics"]`` (or the same mapping stored in
+    ``risk_mapping.json``). A metric is computable under the same rule as ``metrics_computable``:
+    at least one company produced a VALID/FLAGGED result. The value is therefore the fraction of
+    the dimension's metrics that can be scored (0 = none, 1 = all), derived from evidence, never
+    hand-entered. Dimensions are returned in ``DIMENSION_DISPLAY_ORDER`` (unknown ones last).
+    """
+    totals: dict[str, int] = {}
+    computable: dict[str, int] = {}
+    for facts in metric_facts.values():
+        dimension = str(facts["dimension"])
+        totals[dimension] = totals.get(dimension, 0) + 1
+        if any(status in ("valid", "flagged") for status in facts["statuses"]):
+            computable[dimension] = computable.get(dimension, 0) + 1
+    ordered = [d for d in DIMENSION_DISPLAY_ORDER if d in totals]
+    ordered += sorted(set(totals) - set(ordered))
+    return {d: computable.get(d, 0) / totals[d] for d in ordered}

@@ -42,7 +42,11 @@ from backend.external_data.provenance import (
     sha256_file,
     write_json,
 )
-from backend.external_data.risk_mapping import availability_summary, evaluate_companies
+from backend.external_data.risk_mapping import (
+    availability_summary,
+    dimension_computability,
+    evaluate_companies,
+)
 from backend.ml_engine.explain import (
     attribute_row,
     explain_flagged_period,
@@ -675,20 +679,16 @@ def run_cross_dataset(
         figures_dir / "model-performance-comparison.png",
         title="Cross-dataset - supervised comparison unavailable (neither dataset carries labels)",
     )
+    # Derived from the engine's measured per-metric availability, not hand-entered. Financial
+    # Statements: share of each dimension's metrics computable for at least one company.
+    # Bankruptcy: the Attr columns are anonymised ratios with no balance-sheet semantics, so no
+    # Risk Engine metric is computable (documented in the audit); every dimension is 0.
+    fs_computability = dimension_computability(financial_statements["risk_mapping"]["metrics"])
     coverage_matrix = pd.DataFrame(
         {
-            "bankruptcy": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            "financial-statements": [1.0, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0],
-        },
-        index=[
-            "financial_strength",
-            "liquidity",
-            "market",
-            "credit",
-            "operational",
-            "concentration",
-            "macro",
-        ],
+            "bankruptcy": {dimension: 0.0 for dimension in fs_computability},
+            "financial-statements": fs_computability,
+        }
     )
     figures.risk_dimension_comparison(
         coverage_matrix,

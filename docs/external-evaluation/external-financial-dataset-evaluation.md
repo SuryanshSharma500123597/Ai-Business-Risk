@@ -4,6 +4,23 @@
 **Experiment:** External Kaggle dataset evaluation (master external-data task)
 **External eval version:** 1.0.0 · **Random seed:** 42 · **HEAD at execution:** `046c35e` (Phase 8)
 
+
+> **Regenerated after the Phase C risk-engine fix (2026-12-01, registry 1.0.0 -> 1.1.0).** The concentration metrics
+> used to read no share data at all (a constant 0.0 "dispersed"), which fabricated low-risk credit, operational and
+> concentration scores and inflated the metric coverage. `risk_mapping.json`, `risk_reports.json` and
+> `risk-dimension-distribution.png` were regenerated with the corrected engine (same code path as the experiment,
+> same raw file); the risk figures quoted throughout this report were updated to match. What changed:
+> metrics computable **15 of 38 -> 12 of 40** (the old 38 counted two metrics under a wrong id); credit and
+> concentration are now **unscored (`None`) for all 12 companies** (they were constants 15.0 and 18.33); operational
+> is 10.0 for all (one computable metric; was 12.5); composite scores rose by 1.4-8.5 points (MSFT 20.8 -> 22.2,
+> SHLDQ 34.9 -> 43.3) because they no longer average in the fabricated dimensions. Financial strength, market and
+> macro scores are identical. Everything else in this report (anomaly detection, SHAP, leakage, provenance) is
+> unaffected and was not re-run. The previous files are preserved outside the repo tree in `.tmp/kaggle_risk_backup/`
+> (and the tracked ones in git history). The cross-dataset `risk-dimension-comparison.png` was also regenerated:
+> it used to be drawn from a hard-coded matrix that did not match the engine (it showed financial strength 1.0,
+> liquidity 0.5, macro and operational 0). It is now derived from the measured per-metric availability
+> (`dimension_computability` in `backend/external_data/risk_mapping.py`): financial strength 0.67, market 0.50,
+> macro 0.25, operational 0.17, liquidity/credit/concentration 0, Bankruptcy 0 everywhere.
 ---
 
 ## 1. Executive summary
@@ -29,10 +46,11 @@ The honest answer has two parts:
    "unavailable" notices stating exactly why.
 
 Risk Engine mapping on the Financial Statements panel is **partial by construction**:
-15 of 38 registry metrics are computable from the provided columns; the remaining 23 report
-`MISSING_INPUT` (score `None`). No liquidity score exists for any company because current
-assets/current liabilities are absent from the source. Nothing was interpolated, imputed, or
-fabricated to make scores appear.
+12 of 40 registry metrics are computable from the provided columns; the remaining 28 report
+`MISSING_INPUT` (score `None`). No liquidity, credit or concentration score exists for any company:
+current assets/current liabilities are absent from the source, and it carries no customer,
+supplier, product or region shares. Nothing was interpolated, imputed, or fabricated to make
+scores appear.
 
 ## 2. Research objective
 
@@ -281,20 +299,20 @@ TreeExplainer/TreeSHAP is used anywhere.
 scoring. Evidence in `data/processed/kaggle/financial-statements/risk_mapping.json` and
 `risk_reports.json` (full per-company reports, 12 companies).
 
-**Coverage: 15 of 38 registry metrics computable (39.5 %).**
+**Coverage: 12 of 40 registry metrics computable (30.0 %).**
 
 | Dimension | Score availability (12 companies) | Notes |
 |---|---|---|
 | financial_strength | **12/12 computable** (15.8 – 76.9) | varies by company; driven by profitability/equity inputs |
 | market | **12/12 computable** (25.2 – 51.5) | market-cap-based inputs present |
 | macro | **12/12** (35.0; PCG 55.0) | profile-driven; limited variation |
-| credit | 12/12 but **constant 15.0** | only derived `total_debt` available → identical partial-input score everywhere |
-| operational | 12/12 but **constant 12.5** | headcount-based input identical in form |
-| concentration | 12/12 but **constant 18.33** | single-category source → no real dispersion |
+| credit | **0/12 → `None`** | none of its 5 metrics is computable from the source columns; **no score fabricated** (earlier runs showed a constant 15.0, an artifact of the since-fixed concentration bug) |
+| operational | 12/12 but **constant 10.0** | only one of 6 metrics (`single_source_flags`) is computable, identical for every company |
+| concentration | **0/12 → `None`** | the source has no customer/supplier/product/region shares; **no score fabricated** (earlier constant 18.33 was the same bug) |
 | **liquidity** | **0/12 → `None`** | current assets/liabilities absent; **no score fabricated** |
 
-Composite risk scores (aggregate of *available* dimensions only, frozen semantics):
-MSFT 20.8 … SHLDQ 34.9 (full map in `risk_mapping.json`). The low absolute composites are an
+Composite risk scores (aggregate of the four *available* dimensions only, frozen semantics):
+MSFT 22.2 … SHLDQ 43.3 (full map in `risk_mapping.json`). The low absolute composites are an
 artifact of partial coverage — **they are not comparable to full-input synthetic-environment
 scores** and must not be read as "these companies are low risk".
 
@@ -303,11 +321,12 @@ no balance-sheet semantics; mapping any of them would require inventing field me
 
 ## 15. Missing-input limitations
 
-- 23/38 Risk Engine metrics report `MISSING_INPUT` on FS (all balance-sheet stock variables,
-  cogs/opex/ebit, cash/receivables/inventory, capex/fcf, debt split).
-- Liquidity dimension: no score for any company.
-- Constant dimension scores (credit/operational/concentration) reflect identical available
-  inputs across companies — partial-input behavior, not homogeneity of risk.
+- 28/40 Risk Engine metrics never score on FS: `MISSING_INPUT` for the balance-sheet stock variables,
+  cogs/opex/ebit, cash/receivables/inventory, capex/fcf, debt split and the customer/supplier/product/region
+  shares behind the concentration metrics, and `UNAVAILABLE` for the market-series metrics.
+- Liquidity, credit and concentration dimensions: no score for any company (no computable metric).
+- The operational score is constant (10.0) because only one metric is computable and it is identical
+  across companies — partial-input behavior, not homogeneity of risk.
 - No market price series → no time-series market metrics; no macro API → macro limited to
   dataset profile; no monthly data → Digital Twin not executed.
 - Everything missing stayed missing. Nothing was forward-filled, zero-filled, interpolated,
@@ -326,7 +345,7 @@ no balance-sheet semantics; mapping any of them would require inventing field me
 | Targets | none (recovery failed) | none |
 | Preprocessing | 64 numeric features, complete rows | 20 numeric features, 1 row dropped |
 | Anomaly evaluation | scores/flags only — no outcome evaluation possible | same |
-| Risk Engine | 0/38 metrics | 15/38 metrics |
+| Risk Engine | 0/40 metrics | 12/40 metrics |
 | Explainability | permutation-family Shapley attributions, 100-row sample | permutation-family Shapley attributions, 100-row sample |
 
 **Datasets were never merged, joined, or averaged.** Flag rates are not performance; performance
@@ -361,8 +380,9 @@ or fabricated. Label-gated plot slots contain explicit unavailability notices, n
    raw file hashes unchanged before/after; all artifacts JSON-deterministic (sorted keys).
 3. **Honest unavailability is itself a result.** The system correctly refused to produce
    label-gated metrics instead of laundering unsupervised scores into "accuracy" claims.
-4. **Risk Engine external compatibility is real but partial.** 15/38 metrics compute from real
-   external data with unchanged formulas; 23 stay `MISSING_INPUT`; liquidity refuses to score.
+4. **Risk Engine external compatibility is real but partial.** 12/40 metrics compute from real
+   external data with unchanged formulas; 28 stay `MISSING_INPUT`; liquidity, credit and
+   concentration refuse to score.
    This validates the no-fabrication contract under distribution shift.
 5. **The rule baseline's poor external behavior is diagnostic, not a defect.** A pooled
    rolling window is the wrong shape for cross-sectional/pooled-panel data — the old pooled
@@ -377,8 +397,8 @@ or fabricated. Label-gated plot slots contain explicit unavailability notices, n
   representative sample of "real-world finance".
 - SHAP over 100 sampled rows per dataset; rankings are sample estimates.
 - FS currency units unstated; cross-company magnitude comparisons in "source units" only.
-- 15/38 metric coverage makes composite scores partial-input artifacts, not full risk grades.
-- Constant dimension scores (credit/operational/concentration) carry little discriminative
+- 12/40 metric coverage makes composite scores partial-input artifacts, not full risk grades.
+- The operational score is constant (a single computable metric) and carries no discriminative
   information on this source.
 - Rule baseline: pooled windows assume temporal ordering the data do not have (§11) — now
   applicability-gated (bankruptcy unavailable; FS per-company past-only).
