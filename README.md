@@ -151,21 +151,29 @@ study is complete even when its conclusion is negative or inconclusive.
   into the graph, so specialist findings carry no verified drivers; run budgets and timeouts,
   guardrails 11 and 13 and provider retries are not implemented; mitigation and report text are
   deterministic templates.
-- **Deferred API:** SSE progress events, `/metrics`, standalone simulations and EDGAR import (5 of
-  the 26 api.md operations).
+- **Remaining API:** SSE progress events and `/metrics` are approved for Stage 3 but not yet
+  implemented; standalone simulations and EDGAR import are formally deferred (5 of the 26 api.md
+  operations in total).
 - **No frontend and no deployed service** (Phases 11–12); Docker assets are written but the stack has
   not been booted on this machine, and no CI exists.
 - **External research is not wired into the product:** benchmark models (including HGB) stay in the
-  offline benchmark path; no research artifact is imported by any engine, API or agent.
+  offline benchmark path; no research artifact is imported by any engine, API or agent. HGB is
+  retained as the planned supervised model (2026-12-02, [§1.8](#18-next-planned-milestone)) but is
+  not integrated or production-ready; XGBoost is out of the current implementation scope.
 
 ### 1.8 Next planned milestone
 
 M8 P1 (backend completion) is done. After a project-wide reassessment, 14 decisions and an execution
 order were approved on 2026-12-01 and recorded in
 [docs/PROJECT_DEVELOPMENT_PROGRESS.md](docs/PROJECT_DEVELOPMENT_PROGRESS.md) ("Approved decisions
-after the post-M8 P1 reassessment") as **approved scope, not completed implementation**. The
-remaining candidates — the frontend (spec Phase 11 / execution phase F), the remaining agent capabilities, the deferred APIs,
-CI and deployment — are listed with their open decisions in
+after the post-M8 P1 reassessment") as **approved scope, not completed implementation**. On 2026-12-02 the
+ML direction was set to two models (decision 15 in the progress record, section "Revision 2026-12-02"): Isolation Forest (unsupervised, existing) and
+HistGradientBoosting (supervised, not yet integrated). Each is meant to report separate findings
+alongside the authoritative deterministic engine; XGBoost is out of the current scope;
+`include_ml` stays `False`; HGB's training dataset, label and feature schema are unresolved, and
+neither model has passed production acceptance. The remaining candidates — the frontend (spec
+Phase 11 / execution phase F), the remaining agent capabilities, the HGB work, SSE and `/metrics`
+(approved for Stage 3), CI and deployment — are listed with their open decisions in
 [docs/PROJECT_DEVELOPMENT_PROGRESS.md](docs/PROJECT_DEVELOPMENT_PROGRESS.md) ("Next recommended
 actions") and [docs/audits/M8_P1_FINAL_AUDIT.md](docs/audits/M8_P1_FINAL_AUDIT.md). See
 [§15](#15-future-roadmap) for the roadmap.
@@ -191,7 +199,7 @@ benchmark) · **Planned** · **Written, unverified** (assets exist, not exercise
 | UCI supervised benchmark | Fixed-seed stratified split, four classifiers, out-of-fold threshold selection, held-out evaluation, leakage checks | [Plan](docs/external-evaluation/uci-bankruptcy-benchmark-plan.md), [report](docs/external-evaluation/uci-bankruptcy-benchmark-report.md), `data/processed/uci-bankruptcy/benchmark_results.json` | Completed research · Benchmark-only models | No temporal validation; models not integrated into the product |
 | Dataset provenance &amp; licensing | Three-way separation of download location, original source and license; ratings and redistribution rules | [Provenance audit](docs/external-evaluation/dataset-provenance-and-licensing.md) | Completed research | Kaggle source/license applicability remains UNVERIFIED |
 | LangGraph orchestration | Frozen topology implemented in `backend/agents/graph.py`: supervisor, four specialists, ML anomaly, aggregator, gate with one bounded replan, scenario translation with a `scenario_confirm` pause/resume, stress, mitigation, report, numeric verifier; persisted agent steps and LLM calls | `backend/agents/`, [agents.md](docs/01_architecture/agents.md), [progress record](docs/PROJECT_DEVELOPMENT_PROGRESS.md) | Implemented &amp; tested, with documented gaps | Tool wiring (D3) and verified drivers; run budgets; guardrails 11 and 13; provider retries; mitigation/report are templates |
-| FastAPI | App factory, health, JWT auth and 35 operations (21 of 26 api.md + 14 extensions): companies, ingestion, analyses, results, scenarios, weights, audit, breach policies, stress tests, trace, explanations | `backend/app/`, [§13.1](#131-api), [Postman guide](docs/postman/README.md) | Implemented &amp; tested | SSE, `/metrics`, simulations, EDGAR import (deferred) |
+| FastAPI | App factory, health, JWT auth and 35 operations (21 of 26 api.md + 14 extensions): companies, ingestion, analyses, results, scenarios, weights, audit, breach policies, stress tests, trace, explanations | `backend/app/`, [§13.1](#131-api), [Postman guide](docs/postman/README.md) | Implemented &amp; tested | SSE and `/metrics` (approved for Stage 3, not implemented); simulations and EDGAR import (formally deferred) |
 | Database and migrations | 21 tables, Alembic chain `0001`→`0005` with a model-agreement test, SQLite for tests, PostgreSQL via psycopg | `backend/database/`, [§13.2](#132-database-scaffolding) | Implemented &amp; tested (SQLite; PostgreSQL 18.3 verified locally) | PostgreSQL 16 / compose unverified; CI |
 | Frontend | None — no `frontend/` directory exists | Repository tree; approved stack in spec §32 | Planned | Phase 11 (React + Vite + TypeScript per locked decision D3) |
 | Deployment | `Dockerfile` (python:3.12-slim, uvicorn) and `docker-compose.yml` (Postgres 16 + backend + healthchecks) written to the frozen topology | `Dockerfile`, `docker-compose.yml` | Written, unverified | Stack not booted here (no Docker on this machine); no CI (`.github/` absent) |
@@ -568,9 +576,9 @@ for its numbers and caveats. A study is complete even when its result is negativ
 |---|---|
 | Isolation Forest (`backend/ml_engine/`) | **Implemented** — the core ML anomaly detector (Phase 5) |
 | Rolling z-score/IQR rule baseline | **Implemented** — deterministic baseline (Phase 5) |
-| DummyClassifier, Logistic Regression, Random Forest, HistGradientBoosting | **Benchmark-only** — evaluated solely inside the UCI study; **not** part of any product engine |
+| DummyClassifier, Logistic Regression, Random Forest, HistGradientBoosting | **Benchmark-only** — evaluated solely inside the UCI study; **not** part of any product engine (HGB retained as the planned supervised model on 2026-12-02; not integrated, not production-ready) |
 | Explainability | Permutation-family Shapley estimator (`shap.Explainer` → `PermutationExplainer` at SHAP 0.52.0) — descriptive attribution of the model, **not causal** |
-| XGBoost | **Not installed, not evaluated** |
+| XGBoost | **Not installed, not evaluated** — out of the current implementation scope (2026-12-02); research mentions preserved |
 | LangGraph multi-agent orchestration (Phase 9) | **Implemented with documented gaps** (execution phase D) — see [§2](#2-current-implementation-status) |
 | FastAPI | **Domain API implemented** — 35 operations ([§13.1](#131-api)); no frontend |
 
@@ -1219,9 +1227,10 @@ recorded in [docs/PROJECT_DEVELOPMENT_PROGRESS.md](docs/PROJECT_DEVELOPMENT_PROG
 operation is exercised end to end by the Postman collection
 ([docs/postman/README.md](docs/postman/README.md)).
 
-**Not implemented (deferred):** SSE progress events (`/analyses/{id}/events`), `/metrics`,
-standalone simulations (`/scenarios/{id}/simulate`, `/simulations`), EDGAR import, and the
-counterfactual and narrative explanation layers (`/explanations` lists them as `unavailable`).
+**Not implemented:** SSE progress events (`/analyses/{id}/events`) and `/metrics` (approved for
+Stage 3); standalone simulations (`/scenarios/{id}/simulate`, `/simulations`) and EDGAR import
+(formally deferred); and the counterfactual and narrative explanation layers (still deferred;
+`/explanations` lists them as `unavailable`).
 
 ### 13.2 Database scaffolding
 
@@ -1269,7 +1278,8 @@ TypeScript, locked decision D3 / spec §32) is a Phase 11 plan.
    and their narratives are unverified LLM text (or `degraded` without an LLM); every number still
    comes from the deterministic engines.
 3. **The domain API is partial against the frozen spec.** 21 of 26 api.md operations are
-   implemented; SSE events, `/metrics`, standalone simulations and EDGAR import are deferred.
+   implemented; SSE events and `/metrics` are approved for Stage 3 but not implemented, and
+   standalone simulations and EDGAR import are formally deferred.
    Execution is single-worker and in-process (paused runs live in memory).
 4. **No frontend and no verified deployment.** Docker assets are written but unbooted here
    (PostgreSQL 16 unverified; PostgreSQL 18.3 verified locally); there is no CI.
@@ -1337,8 +1347,9 @@ was written; everything else stays **planned** until its approval gate passes.
 ### Milestone 2 — Phase 10 domain API integration
 
 - **Status:** implemented in execution phase E (`ee613b4`) and M8 P1 (`029109f`, `e31c3a9`,
-  `9d77759`, `028b38b`): 21 of 26 api.md operations plus 14 documented extensions; SSE,
-  `/metrics`, simulations and EDGAR import deferred. **Objective:** expose verified engine capabilities over the frozen REST/SSE
+  `9d77759`, `028b38b`): 21 of 26 api.md operations plus 14 documented extensions; SSE and
+  `/metrics` approved for Stage 3 (not implemented); simulations and EDGAR import formally
+  deferred. **Objective:** expose verified engine capabilities over the frozen REST/SSE
   contract ([api.md](docs/01_architecture/api.md)) — that frozen spec, not invention, defines the
   endpoints; any endpoint beyond it requires change-control approval first.
 - **Dependencies:** Phase 9 for agent execution routes; Phase 2 foundation (done).
@@ -1459,8 +1470,8 @@ was written; everything else stays **planned** until its approval gate passes.
 | [docs/audits/POST_PHASE_E_M1-M8_REASSESSMENT.md](docs/audits/POST_PHASE_E_M1-M8_REASSESSMENT.md) | Post-Phase E reassessment (dated record) |
 | [docs/audits/M1-M8_PHASE_E_AUDIT.md](docs/audits/M1-M8_PHASE_E_AUDIT.md) | Phase E audit (dated record) |
 | [docs/SECURITY_AND_DATABASE_NOTES.md](docs/SECURITY_AND_DATABASE_NOTES.md) | Security and database notes (Phase B) |
-| [docs/ml-engine/model-comparison.md](docs/ml-engine/model-comparison.md) | Supervised model comparison; HGB kept research-only |
-| [docs/ml-engine/hgb-inference.md](docs/ml-engine/hgb-inference.md) | HGB offline inference (research/benchmark only) |
+| [docs/ml-engine/model-comparison.md](docs/ml-engine/model-comparison.md) | Supervised model comparison (Phase C); its findings remain valid evidence, its "research-only" recommendation is superseded as current direction by decision 15 ([§1.8](#18-next-planned-milestone)) |
+| [docs/ml-engine/hgb-inference.md](docs/ml-engine/hgb-inference.md) | HGB offline inference (not integrated today; "research/benchmark only" is superseded as current direction by decision 15, [§1.8](#18-next-planned-milestone)) |
 | [docs/ml-engine/feature-compatibility.md](docs/ml-engine/feature-compatibility.md) | UCI versus application feature spaces |
 | [docs/postman/README.md](docs/postman/README.md) | Postman collection, isolated Newman runner, TEST-ONLY fake LLM |
 | [docs/evidence/phases-a-c/README.md](docs/evidence/phases-a-c/README.md) | Reproducible evidence for phases A–C |

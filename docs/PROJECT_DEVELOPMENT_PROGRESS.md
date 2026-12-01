@@ -4,7 +4,7 @@ Resumable status log. Every number below was measured in this working tree unles
 Raw outputs: `.tmp/` (local scratch, git-ignored since the Phase A-C checkpoint); the reproducible subset is copied, with personal paths redacted, to `docs/evidence/phases-a-c/`.
 
 ## Current phase
-Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 (the approved D2 scope) complete: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) committed and pushed (`029109f`); step 6 (migration 0005 and run instrumentation) committed and pushed (`e31c3a9`); step 7 (explanations) committed and pushed (`9d77759`); step 8 (Postman and HTTP integration tests) committed and pushed (`028b38b`); step 9 (documentation and final audit) committed and pushed (`3e56a0e`) - see `docs/audits/M8_P1_FINAL_AUDIT.md`. M8 as a whole stays partially complete (21 of 26 api.md operations; SSE, `/metrics`, simulations and EDGAR import deferred). Phases F-H not started. Post-M8 P1 reassessment: 14 decisions approved on 2026-12-01 (section "Approved decisions after the post-M8 P1 reassessment"); none implemented yet.
+Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) complete, committed and pushed (`56f3788`). Phase E (FastAPI backend) core workflow complete, committed and pushed (`ee613b4`). M8 P1 (the approved D2 scope) complete: steps 1-5 (D1 rank stability, migration 0004, breach policies, scenarios on existing analyses, stress tests) committed and pushed (`029109f`); step 6 (migration 0005 and run instrumentation) committed and pushed (`e31c3a9`); step 7 (explanations) committed and pushed (`9d77759`); step 8 (Postman and HTTP integration tests) committed and pushed (`028b38b`); step 9 (documentation and final audit) committed and pushed (`3e56a0e`) - see `docs/audits/M8_P1_FINAL_AUDIT.md`. M8 as a whole stays partially complete (21 of 26 api.md operations; SSE and `/metrics` are approved for Stage 3 but not implemented; standalone simulations and EDGAR import are formally deferred). Phases F-H not started. Post-M8 P1 reassessment: 14 decisions approved on 2026-12-01 (section "Approved decisions after the post-M8 P1 reassessment"); none implemented yet. Revised 2026-12-02: the ML direction is two models, Isolation Forest (unsupervised) and HGB (supervised), XGBoost out of the current scope (decision 15; decision 6 partly superseded, decision 7 reaffirmed); nothing implemented and no model production-ready.
 
 ## Baseline (before any change)
 - Tests: 756 collected, 745 passed, 11 failed, 0 skipped. Coverage 87% (7792 statements, 1021 missed).
@@ -199,6 +199,8 @@ Reported by the agent, **not independently verified:** silent imputations withou
 - Pre-existing, left alone: string shares like `"0.5"` raise in the pure list functions (the new wrappers ignore non-numeric shares).
 
 ### 3. Supervised distress model (HGB) - verified, kept as a research/standalone model
+*Status note (2026-12-02): the "research/standalone" conclusion of this section is superseded as current direction by decision 15 (the two-model strategy). The measurements, results and dated conclusions below are unchanged historical evidence, and the blockers it lists remain valid.*
+
 Independently re-verified by me (not using the agent's code): 6819 rows, **94** model features (95 minus the constant ` Net Income Flag`), 220 positives (3.23%), 0 duplicates; the single 80/20 split reproduces **AP 0.523770 / ROC-AUC 0.953994** exactly; the saved artifact loads through the existing loader and matches sklearn `predict_proba` with 0 difference on 195 sampled held-out rows; missing features -> `insufficient_features`.
 Repeated 5x5 stratified CV (agent-run; means with Nadeau-Bengio 95% CI):
 | Model | AP | ROC-AUC | F1 at training-chosen threshold |
@@ -213,12 +215,14 @@ HGB beats logistic regression on AP in 25/25 folds; beats random forest on AP (c
 - **Fixed after review:** `HIST_GRADIENT_BOOSTING_N_FEATURES` 95 -> 94 (the old test asserted the wrong value and was corrected); inference results now carry `feature_schema_version`/`model_version` from the artifact in every case (successful results used to omit them); `feature-compatibility.md`, `hgb-inference.md` corrected.
 
 ### 4. XGBoost - not evaluated
+*Status note (2026-12-02): this Phase C recommendation stands as a dated record. XGBoost is now out of the current implementation scope (decision 15); the reasoning below is unchanged historical evidence.*
+
 Not installed and not referenced in code. Evaluating it needs a package install, which is an approval item. Recommendation: **do not install it**. sklearn's `HistGradientBoostingClassifier` is the same histogram-gradient-boosting family; the comparison CIs are wide (HGB vs random forest is only marginally separable), so an XGBoost run could not be distinguished from HGB on 220 positives, and it would not address the real blockers (input compatibility, labels, validation). Revisit only if a larger, app-compatible labelled dataset exists.
 
 ### 5. Recommended ML architecture (nothing here replaces an existing model)
 1. **Deterministic risk engine = the authoritative score** (`dimension_scores`, `composite`). Keep. Fix the verified defects (concentration, Spearman) and document the silent imputations once approved.
 2. **Isolation Forest = per-company anomaly detection**, monthly series of at least 17 periods (7 warm-up + 10 complete rows). Keep, now crash-free and honest about excluded periods. Not applicable to annual data.
-3. **Supervised distress prediction = separate pipeline, not yet available.** HGB stays research. Making it real needs a labelled dataset whose features the application can compute (documented definitions, entity/time-aware validation), then a new artifact trained on those features; sourcing such data (licensing, downloads) needs your approval.
+3. **Supervised distress prediction = separate pipeline, not yet available.** HGB stays research. Making it real needs a labelled dataset whose features the application can compute (documented definitions, entity/time-aware validation), then a new artifact trained on those features; sourcing such data (licensing, downloads) needs your approval. *(Status note 2026-12-02: "HGB stays research" is superseded as current direction by decision 15; the blockers named here remain valid and unresolved.)*
 4. **Scenario / stress analysis = simulation engine + agent segment (Phase D).**
 Outputs stay separate: composite score, anomaly list and (future) predicted probability are different quantities and must not be merged into one number or labelled with the same word.
 
@@ -365,7 +369,7 @@ Everything was inspected before building: the API had 9 routes (health, auth, co
 - `edgar-import`;
 - the normalized result tables (`risk_assessments`, `risk_factors`, `mitigations`, `simulation_runs`, `stress_comparisons`) - derivable later from `agent_runs.final_state`. **Later:** `risk_assessments`/`risk_factors` were added in the P0 follow-up (migration 0003) and `simulation_runs`/`stress_comparisons` in M8 P1 step 2 (migration 0004); `mitigations` remains deferred.
 
-The supervised HGB model gets no endpoint: it is research-only and not validated on application data (Phase C).
+The supervised HGB model gets no endpoint: it is research-only and not validated on application data (Phase C). *(Status note 2026-12-02: still true today, no endpoint exists. As a standing direction "research-only" is superseded by decision 15, and any supervised endpoint needs specification and `api.md` change control first.)*
 
 ### Verification
 - **Tests:** full suite (`.tmp/phaseE1_pytest.txt`) **1091 passed, 0 failed; coverage 90%** (9195 statements, 906 missed). New app code is covered at 92-100%. Ruff (`backend scripts`) and Mypy (200 files) are clean.
@@ -423,7 +427,7 @@ Approved plan: D1 rank stability; D2 scope (essential: stress tests, breach-poli
 scenarios on existing analyses, deterministic and SHAP explanations, agent-step and LLM-call
 instrumentation, full Postman coverage). Deferred: standalone simulations, SSE (FR10 stays an
 outstanding Must requirement), `/metrics`, EDGAR import, counterfactual and narrative
-explanations, stress dimension deltas. Single-worker, in-process execution is kept (no queue).
+explanations, stress dimension deltas. *(Status after the 2026-12-01 decisions: SSE and `/metrics` approved for Stage 3, not implemented; simulations and EDGAR import formally deferred.)* Single-worker, in-process execution is kept (no queue).
 
 ### Step 1 - D1 rank stability (committed, `029109f`)
 - **Method** (`backend/risk_engine/sensitivity.py`): each available dimension with weight > 0
@@ -908,8 +912,8 @@ README spec phases 0-14); each decision lists what it affects.
 | 3 | **Guardrails 11 and 13** (master spec section 24). Guardrail 11 at the spec's thresholds: human review when the composite is > 85, at least 3 guardrail events, coverage < 70%, or agents disagree on a dimension's direction. Guardrail 13: see "Guardrail 13 scope" below. No thresholds invented or changed. | Approved - not yet implemented (Stage 2); guardrail 13 cost ceiling unresolved | M4; eight-phase 3; spec Phase 9 |
 | 4 | **SSE (FR10, Must).** Simple in-process Server-Sent Events: an event buffer per run, replay with `Last-Event-ID` from stored event rows, single worker; the restart limitation documented. Replay dependency below. | Approved - not yet implemented (Stage 3) | M8; eight-phase 5; A-H E/F; spec Phase 10 |
 | 5 | **Optional APIs.** `/metrics` with `prometheus_client`: **in scope** (the dependency is added only when Stage 3 is approved). Standalone simulations: **formally deferred**. EDGAR import (FR12, Should): **formally deferred**. Multi-scenario matrix (FR14, Could): **formally deferred**. Deferred means not cancelled; the requirement priorities are unchanged. | `/metrics` in scope - not yet implemented (Stage 3); three items formally deferred | M8; eight-phase 5; spec Phases 10, 12 |
-| 6 | **M7 closed as a documented research outcome.** HGB stays offline research/benchmark work: the 94 UCI 572 features cannot be mapped to the application's 27 features (`docs/ml-engine/feature-compatibility.md`), and the Kaggle datasets have no labels. XGBoost is not installed. Supervised prediction is not integrated and is not claimed. | Approved - documentation only | M7; eight-phase 4; A-H C |
-| 7 | **`include_ml` stays opt-in** (default `False`), with the baseline caveat shown (PR-AUC 0.5250 vs 0.8304 for the rule baseline on the pinned fixture). No default or scoring change. | Approved - current behaviour kept; caveat display not yet implemented | M6, M7; eight-phase 4 |
+| 6 | **PARTLY SUPERSEDED 2026-12-02 by decision 15** *(original text kept for the record).* **M7 closed as a documented research outcome.** HGB stays offline research/benchmark work: the 94 UCI 572 features cannot be mapped to the application's 27 features (`docs/ml-engine/feature-compatibility.md`), and the Kaggle datasets have no labels. XGBoost is not installed. Supervised prediction is not integrated and is not claimed. | Partly superseded (decision 15): the "M7 closed" and "HGB stays offline" parts; "XGBoost is not installed" still applies, now as out of scope | M7; eight-phase 4; A-H C |
+| 7 | **REAFFIRMED 2026-12-02 (decision 15)** *(original text kept for the record).* **`include_ml` stays opt-in** (default `False`), with the baseline caveat shown (PR-AUC 0.5250 vs 0.8304 for the rule baseline on the pinned fixture). No default or scoring change. | Reaffirmed: the default stays `False`; any change needs a separate decision after integration and acceptance testing (decision 15); caveat display not yet implemented | M6, M7; eight-phase 4 |
 | 8 | **Frontend: React + Vite + TypeScript**, seven MVP views: companies; analysis progress; risks; explanations; scenario lab; stress testing; trace/audit. | Approved - not yet implemented (Stage 4) | A-H F; eight-phase 6; spec Phase 11 |
 | 9 | **Runtime: Docker Desktop** for the local demo. Compose is verified only after you confirm installation; cloud hosting optional. | User action required (install); pending verification (Stage 7) | A-H H; eight-phase 8; spec Phases 12-14 |
 | 10 | **CI: GitHub Actions** running pytest, Ruff and Mypy. The 69-file formatting change is its own format-only commit. | Approved - not yet implemented (Stage 1) | M6; A-H G; eight-phase 7; NFR7 |
@@ -917,6 +921,7 @@ README spec phases 0-14); each decision lists what it affects.
 | 12 | **Single-worker execution** kept for the initial demo; limitations documented, especially that a paused run is lost on process restart. | Approved - documentation only | M8; eight-phase 5 and 8 |
 | 13 | **Existing blockers kept as they are:** engine imputations documented only (no score change, no registry bump); current Concentration interpretation retained; migration 0002 design retained; the throwaway PostgreSQL cluster (`.tmp/pg_throwaway_data`) preserved until the end of the project. | Approved - documentation only | M1-M8 engine scope; A-H B, C |
 | 14 | **Evaluation:** measure B1, B2 and B3 (B3 with an automatically measured hallucination metric); B4 only if time permits. | Approved - not yet implemented (Stage 6) | M6; spec Phase 13 |
+| 15 | **Two-model ML strategy (added 2026-12-02).** Two models only: **Isolation Forest** (unsupervised, existing) and **HistGradientBoosting** (supervised, to be prepared for eventual integration). Each reports separate findings to the assessment; the deterministic engine stays authoritative. **XGBoost is out of the current implementation scope.** `include_ml` stays `False`. Details, superseded wording, verified facts and unresolved issues in "Revision 2026-12-02" below. | Approved strategy - not implemented; no model is production-ready; HGB's training dataset, label and feature schema are unresolved (a gate, not a decision) | M7 (reopened for HGB), M6, M8; eight-phase 4; A-H C; spec Phase 5 and 13 |
 
 **Tool ownership (frozen permission matrix, `backend/agents/tools/registry.py`)**
 
@@ -968,14 +973,174 @@ SSE and its replay are not implemented.
 Approving this record authorises none of Stages 1-7, and approving one stage does not authorise the
 next. Installing Docker Desktop and configuring the GLM key remain your actions.
 
+## Revision 2026-12-02 - two-model ML strategy (Isolation Forest + HGB)
+After the 2026-12-01 record you decided to simplify the ML strategy to **two models only**. This
+replaces an earlier 2026-12-02 wording ("Option A": benchmark HGB against XGBoost and select a
+winner), which was never committed and is withdrawn. The revision is **approved strategy, not
+implemented work**. It authorises no stage, no dataset download, no package installation, no model
+training and no code or artifact change. Nothing has passed production acceptance. The section above
+("Approved decisions ...") is kept as written except that its rows 6 and 7 are marked (partly superseded, reaffirmed) and a
+new row 15 is added.
+
+**Decision 15 - target ML architecture**
+1. **Two models only.** **Isolation Forest (IF)**, unsupervised, and **HistGradientBoosting (HGB)**,
+   supervised.
+2. **Architecture.** Business financial and operational data feeds two independent models: IF
+   identifies unusual patterns and anomalies; HGB estimates a business-risk outcome by supervised
+   learning. Each provides its own findings to the AI Business Risk assessment. Outputs are **not
+   averaged and not blended**, and neither replaces the composite score: the **deterministic risk
+   engine stays authoritative**, and model findings are presented separately, alongside the
+   deterministic calculations, explanations, scenarios and existing safeguards.
+3. **Isolation Forest** is retained by your decision; its implementation and research are kept. Its
+   evaluation and integration are to be inspected and improved where necessary (a held-out
+   evaluation is missing; see "Unresolved"). The original specification's condition (retained only
+   if it beats the rule baseline) is not removed or overridden: it is to be addressed through WP-3,
+   the proposed held-out evaluation, which is not yet approved or run. No production-performance
+   claim is made.
+4. **HGB** is retained as the supervised risk-prediction model and is to be prepared for eventual
+   production integration. It is **not production-ready** until the dataset, label, feature schema,
+   training, evaluation and integration requirements below are resolved and accepted.
+5. **XGBoost is out of the current implementation scope:** not installed, not benchmarked, not
+   integrated, no further implementation time. Existing mentions and research files are preserved
+   and no history is rewritten. Revisiting it needs a new decision.
+6. **`include_ml` stays `False`** (decision 7). Any change needs a separate decision after
+   integration and acceptance testing. Neither model has passed production acceptance.
+7. **Fallback preserved:** when a model artifact is missing or invalid the pipeline reports
+   `unavailable` / `insufficient_features` with no fabricated value, as it does today.
+8. **Specification change control** (section 13, D4, FR4, section 18; `api.md`; the agent state
+   contract) is required before production integration of HGB.
+
+**Superseded, revised and reaffirmed wording**
+
+| Earlier wording | Status | Replacement |
+|---|---|---|
+| "Option A": benchmark HGB and XGBoost, select the winner (first 2026-12-02 draft, never committed) | **Withdrawn** | Decision 15: two models; XGBoost out of scope; no winner selection. |
+| Decision 6: M7 closed as a research outcome; HGB stays offline; XGBoost not installed; supervised prediction not integrated | **Partly superseded** | "M7 closed" and "HGB stays offline research" are superseded: HGB is retained for eventual integration. Still true today and still stated: HGB is not integrated, no supervised prediction is claimed, XGBoost is not installed (now because it is out of scope). The decision-6 evidence (94 UCI features vs 27 application features; unlabelled Kaggle files) is not withdrawn; it is the set of blockers below. |
+| Decision 7: `include_ml` stays opt-in (default `False`) with the baseline caveat | **Reaffirmed** | Unchanged: default `False`; any change is a separate decision after integration and acceptance testing. The caveat stays: IF PR-AUC 0.5250 vs 0.8304 for the rule baseline on the pinned synthetic fixture (an anomaly metric, unrelated to HGB's UCI average precision 0.5238). |
+| Blocker 6 (XGBoost: do not install) | **Reaffirmed in effect** | XGBoost is out of scope; not installed. |
+| Blocker 7 (supervised model direction) | **Superseded** | The direction is chosen (HGB); the labelled, application-compatible dataset is not. |
+| `docs/ml-engine/*`, the audits, and this document's Phase C sections 3-5 and Phase E note: "HGB research-only; do not wire" | **Superseded as current direction by decision 15; kept as historical evidence** | Findings, results and dated conclusions are unchanged. Historical status notes were added only in this document (Phase C sections 3-5 and the Phase E note); the README index entries for `model-comparison.md` and `hgb-inference.md` also received their own separate status annotations. `docs/ml-engine/*`, the audits and `data/models/hgb_uci/README.md` are not edited here and are listed under "Unresolved" for a separate decision. |
+| Decision 14 (B1, B2, B3 evaluation) | **Unchanged**; one question opened | B2 ("standalone ML") is defined in the specification as Isolation Forest. Whether HGB takes part in B2 or B3 is not decided. |
+
+**Facts verified from repository evidence (2026-12-02)**
+
+| Item | Verified fact | Evidence |
+|---|---|---|
+| UCI 572 file | 6,819 rows x 96 columns; 220 positives (3.2263%); 94 usable features after dropping the constant ` Net Income Flag`; 0 missing cells; 0 duplicate rows; 70 of 94 features inside [0, 1] and 24 with maximum above 1e6; no company-identifier or date column; the zip holds only `data.csv`; SHA-256 `67bf2e7c...fa14d8` | Recomputed from `data/raw/uci/data.csv`; agrees with `benchmark_results.json` and `phase_c_model_comparison.json`. The raw file is git-ignored. |
+| UCI 572 licence | CC BY 4.0 (DOI 10.24432/C5004D), read from the UCI page on 2026-10-10 | `docs/external-evaluation/ground-truth-feasibility.md`; not re-verified now (no network use) |
+| Recorded HGB experiments (two protocols, never combined) | Single stratified 80/20 split, seed 42 (train 5,455 rows / 176 positives; test 1,364 / 44): HGB AP 0.5238, ROC-AUC 0.9540. Repeated stratified 5x5 CV (25 folds): HGB default AP 0.4876, ROC-AUC 0.9392, F1 0.4809. Context models: random forest 0.4955 / 0.9528 (single split) and 0.4239 (CV AP); logistic regression 0.319 / 0.9171 and 0.342. **These results do not establish production readiness.** | `data/processed/uci-bankruptcy/benchmark_results.json`; `data/processed/uci-bankruptcy/phase_c_model_comparison.json`; `docs/ml-engine/model-comparison.md` |
+| XGBoost | Never evaluated: no result exists. Not installed (import fails) and not in `pyproject.toml`. Mentioned in research text, in one code comment (`backend/external_data/uci_benchmark.py`), and in the recorded Phase C evidence: the `not_evaluated` note in `data/processed/uci-bankruptcy/phase_c_model_comparison.json`, the script `docs/evidence/phases-a-c/supervised-cv/aggregate.py` that writes it, and that script's `phase_c_out.json` output. The tracked copy of that output is `docs/evidence/phases-a-c/supervised-cv/phase_c_out.json`; the script itself writes `.tmp/phase_c/phase_c_out.json`, a git-ignored scratch path. The tracked copy differs from the data JSON in one unrelated note string, and the `not_evaluated` note is identical in both. All are preserved unchanged; XGBoost is out of the current scope. | `.venv`; `pyproject.toml`; the files named; `docs/ml-engine/model-comparison.md` |
+| HGB artifact and callers | `data/models/hgb_uci/`: metadata tracked, `.joblib` git-ignored; 94 feature names; schema `uci572-94-v1`; threshold 0.041514; seed 42. The inference module exists, but only the research pipeline and tests reference it: no graph node, API route or agent uses it. | `hist_gradient_boosting_metadata.json`; reference search over `backend/` |
+| HGB 95 vs 94 and schema-version mismatch (investigated; no change made) | **Code:** `HIST_GRADIENT_BOOSTING_N_FEATURES = 94` (95 is the raw column count including the constant column; corrected in Phase C; a test asserts 94). Inference results take `feature_schema_version` and `model_version` from the artifact metadata (`uci572-94-v1`, `1.0.0`). The literal `"1.0.0"` appears only when no artifact metadata exists (an `unavailable` result), and that string equals the 27-feature Phase 5 schema constant, so such a result can mislabel its schema (low severity). `ModelMetadata.feature_schema_version` also defaults to that Phase 5 value if omitted. Inference checks feature names, not the schema version. **Documentation:** `docs/ml-engine/hgb-inference.md` still says 95 features (section 1) and schema `1.0.0` (sections 4.2 and 5) while its own section 3 says 94: stale text, not a code defect. | `backend/ml_engine/models.py`; `hist_gradient_boosting.py`; `contracts.py`; `docs/ml-engine/hgb-inference.md` |
+| Application schema | 27 features (14 ratios, cash conversion cycle, 6 deltas, 6 rolling volatilities); rolling features need 8 observations | `backend/ml_engine/features.py`; `docs/ml-engine/feature-compatibility.md` |
+| Schema compatibility | The 94-feature UCI schema and the 27-feature application schema are **not compatible**: 0 of 94 UCI columns are established as equivalent to an application quantity (definitions and scaling undocumented; columns visibly rescaled). No mapping is validated. | `docs/ml-engine/feature-compatibility.md`; `model-comparison.md` section 1 |
+| Isolation Forest integration | Node `ml_anomaly` runs only when `include_ml` is true (default `False` in `agents/state.py` and the API schema). It builds the 27 features, **fits a new Isolation Forest per run on that company's own complete rows** (200 trees, seed 42, median/IQR scaling) and flags periods at a fixed expected rate of 4/24 of the training decisions. It skips below 10 complete rows (annual series cannot qualify). It writes only the `ml` state field (anomalies with SHAP drivers), never the composite score. Served by `GET /analyses/{id}/anomalies` and the explanation SHAP layer. | `backend/agents/nodes/orchestration.py`; `backend/ml_engine/models.py` |
+| Isolation Forest training data | There is none in production: no pretrained artifact and no external training dataset (`ml_engine/train.py` persistence exists but the node does not use it). External runs on the Kaggle files are descriptive only (no labels). | same; `data/processed/kaggle/*/provenance.json` |
+| Isolation Forest evidence | On the pinned 24-period synthetic fixture the rule baseline scores higher (PR-AUC 0.8304 vs 0.5250; verdict `baseline_wins_or_tie`); the evaluation is in-sample on one synthetic company. **No held-out evaluation exists**, so removal is not supported either. | `docs/05_ml_engine/phase-report.md` |
+| Kaggle files | `Bankruptcy.csv`: 5,000 x 65 (`ID` + `Attr1`-`Attr64`), no label column, content-equal to an upstream test file, licence unverified. `Financial Statements.csv`: 161 x 23, 12 companies, 2009-2023, no target column, licence declared ODbL and unverified. Neither can train a supervised model. | the raw files; `provenance.json`; `audit.json` |
+| Synthetic generator | Labels injected anomalies, not bankruptcy or distress, so it cannot supply supervised distress labels; it is the only labelled source for anomaly evaluation. | `docs/05_ml_engine/phase-report.md`; specification section 18 |
+| Frozen specification | Section 13 lists "training models beyond the focused anomaly detector" as out of scope; D4, FR4 and section 18 define Isolation Forest as the one model, retained only if it beats the rule baseline. `api.md` has no bankruptcy or supervised-prediction endpoint. The agent state `ml` field is anomaly-only (`MLFindings`, extra fields forbidden). | `docs/master-project-specification.md`; `docs/01_architecture/api.md`; `backend/agents/state.py` |
+
+**Unresolved issues (nothing here is decided or assumed)**
+1. **HGB feature-count inconsistency (95 vs 94):** investigated above; a documentation inconsistency
+   in `hgb-inference.md` plus a low-severity fallback label in code. Not corrected here
+   (`hgb-inference.md` is outside the authorised files; code is out of scope).
+2. **Dataset provenance conflict (three positions; unresolved):** (a) `ground-truth-feasibility.md`
+   section 5.1 calls UCI 572 the "origin lineage" of the 64-attribute Kaggle file (its section 6
+   calls the Kaggle rows the "Taiwan anonymized set", and `external-financial-dataset-evaluation.md`
+   says "Taiwanese lineage" in section 5.1 and its limitations), but gives no source for it. (b)
+   `dataset-provenance-and-licensing.md` section 2.3 identifies Polish EMIS data as the source and
+   says UCI 572 is not the source; that rests on a secondary source (a university course readme, no
+   licence stated), so it is secondary evidence, not proof. (c) The UCI benchmark plan, report and
+   audit record (`benchmark_results.json`) and the README treat the two as independent and never
+   joined, which describes the method, not the origin. A read-only comparison on 2026-12-02 found
+   different feature counts (64 vs 95), no shared column names and different value ranges; that does
+   not establish an origin. No lineage is declared here and the datasets are not combined.
+3. **Older research-only recommendations** remain in `docs/ml-engine/`, the audits
+   (`M1-M8_PHASE_E_AUDIT.md`, `POST_PHASE_E_M1-M8_REASSESSMENT.md`, `M8_P1_FINAL_AUDIT.md`),
+   `data/models/hgb_uci/README.md` and, as dated historical text, this document's Phase C sections
+   3-5 and Phase E note (now marked with status notes). They are superseded as current direction by
+   decision 15; their findings, experiment results and dated conclusions remain valid evidence. The
+   files outside the two authorised documents still need a separate decision on how to label them.
+4. **Isolation Forest has no held-out evaluation.** A plan is proposed in work package WP-3 below;
+   no thresholds or seeds are set here, and the specification's "retained only if it beats the rule
+   baseline" rule still applies unless changed through change control.
+5. **No shared training dataset is approved for HGB.** Examined: UCI 572 (labelled, CC BY 4.0, but
+   not computable from application data and with no company or time structure); its Kaggle mirror
+   (same data, licence unverified); the Florida-UCLA-LoPucki database (blocked: access terms,
+   all-positive); no other candidate identified. The feasibility survey was targeted, not
+   exhaustive.
+6. **No verified application-compatible feature mapping exists.** (a) Train on the 94 UCI columns:
+   valid as research, but the model could not score an application company. (b) Map UCI columns to
+   application quantities: needs UCI definitions and scaling this repository does not have. (c) Train
+   on application-computable features: needs a labelled dataset of firm-period financials with those
+   fields; none is identified. Without (b) or (c) HGB cannot be integrated honestly.
+7. **The HGB target is undefined for the application.** The UCI label is bankruptcy under Taiwan Stock
+   Exchange rules with no stated horizon; "business-risk outcome" needs an explicit definition and
+   horizon. Entity and temporal leakage cannot be excluded or measured (no identifiers, no dates).
+8. **Specification and API change control:** see decision 15, item 8. The specification was not
+   edited. A supervised endpoint and a supervised state field also need change control.
+9. **HGB acceptance criteria are not set.** They must be written down and approved before the HGB
+   training and evaluation run; any further dataset's licence is unverified.
+
+**Requirements before HGB integration (all unmet today)**
+- **Dataset and label:** one approved labelled dataset, recorded with its source, verified licence,
+  SHA-256, label definition, horizon and class counts.
+- **Feature schema:** one frozen feature list with definitions and units, each computable from
+  application data with the same definition and tested; no zero-filling, no synthetic features, no
+  arbitrary imputation (the standing rules of `feature-compatibility.md`).
+- **Training and leakage control:** seeded, stratified splits (entity-grouped and out-of-time wherever
+  identifiers or dates exist, and the limitation stated where they do not); preprocessing, thresholds,
+  calibration and any hyperparameters chosen inside training folds only; target and identifiers never
+  in the features; duplicates checked across splits; the held-out set scored once.
+- **Evaluation:** average precision as the primary metric, with ROC-AUC, precision, recall and F1 at a
+  training-chosen threshold, Brier score and calibration error; repeated cross-validation with
+  corrected confidence intervals; no-skill baseline and existing comparators for context; results
+  stated with the dataset-prevalence caveat; acceptance criteria approved in advance.
+- **Integration (separate from research):** versioned artifact with metadata and hash (joblib files are
+  loaded only from trusted local paths) and a schema-version check on input; a separate output field;
+  no change to deterministic goldens or the composite; fallback and human-review safeguards unchanged
+  and tested; specification, `api.md` and state-contract change control approved.
+
+**Proposed ML work packages (2026-12-02; NOT approved)**
+The approved Stage 0-7 table above is **unchanged and not renumbered**. An earlier draft of this
+proposal inserted ML stages and renumbered the table to 0-11; it was never approved and is withdrawn.
+Instead the ML work is proposed as a separate list of work packages (WP-1 to WP-6) that attach to the
+approved stages without changing their numbers or scope. The four planning structures (M1-M8, A-H,
+the eight-phase roadmap, the README spec phases 0-14) are not merged or renumbered. Approving this
+list authorises nothing until each package is approved on its own.
+
+| WP | Scope (research and integration kept apart) | Depends on / blocked by | Placement against the approved stages |
+|---|---|---|---|
+| WP-1 | **Documentation reconciliation:** correct `hgb-inference.md` (95 vs 94, schema `1.0.0`); label the outdated research-only recommendations in `docs/ml-engine/` and the audits; settle the dataset-lineage wording. Documentation only. | none; needs your approval to edit those files | Any time; fits beside Stage 1 |
+| WP-2 | **HGB dataset, label and feature-schema gate:** choose and verify the training dataset (source, licence, hash, label, horizon); freeze application-computable features with definitions and tests; write the HGB evaluation protocol and acceptance criteria; open the specification change-control entry. Analysis and documentation; no training. | Your decisions on the unresolved items 5-7 and 9; approval for any new dataset access | Independent of Stages 1-3; blocks WP-4 |
+| WP-3 | **Isolation Forest held-out evaluation:** write the plan, then run it as research: score held-out synthetic series (different seeds from any fitting data) against the rule baseline with the specification's anomaly metrics; no change to the production node unless separately approved. | Plan approved by you; independent of WP-2 | Can run in parallel with Stages 1-2; informs WP-5 and acceptance |
+| WP-4 | **HGB training and evaluation (research):** train and evaluate HGB only, on the WP-2 dataset and features, under the WP-2 protocol; record results and produce a candidate artifact; no integration. | WP-2 approved; **blocked until a compatible dataset and feature schema exist** | After WP-2; before WP-5 |
+| WP-5 | **Model-output validation and integration:** change control approved; artifact management and trust rules; a supervised graph node writing a separate field next to IF's `ml`; persistence (a migration only if needed); read-only API exposure with `api.md` change control; deterministic fallback; tests proving the composite and goldens are unchanged and that IF and HGB findings stay separate. | WP-4 accepted by you; WP-2 change control; Stage 2 (verifier and guardrails must know the new field) | Must precede the Stage 4 display of ML findings and the Stage 5 acceptance run; if Stage 3 is done first, WP-5 adds the node's events to SSE |
+| WP-6 | **ML acceptance and evaluation decisions:** ML acceptance criteria (fallback, no composite change, human-review safeguards, `include_ml` default decision) added to the Stage 5 acceptance matrix; decide whether HGB takes part in B2 or B3 at Stage 6. | WP-5; Stages 4-5 | Folded into Stages 5 and 6; no new stage |
+
+**Proposed annotations to the approved stages (none applied; need your approval):** Stage 4 shows IF
+and HGB findings separately once WP-5 is complete; Stage 5 includes the WP-6 ML criteria; Stage 6
+settles HGB's role in B2/B3. These would be documentation-only notes recording the dependency on
+WP-5 and WP-6; they do not change the approved scope of any stage. Stage 7 is not annotated: any
+handling of model artifacts (`.joblib` files stay git-ignored and are loaded only from trusted
+paths) would be decided under WP-5 and approved separately. Stages 1, 2, 3 and 7 carry no annotation
+and keep their approved scope; the API, SSE, `/metrics`, frontend, acceptance, evaluation and Docker
+work already approved is preserved.
+
+**Dependencies and blockers in one line each:** WP-4 and everything after it are blocked by the
+missing dataset, label definition and feature schema (WP-2); WP-5 is also blocked by specification
+change control and Stage 2; WP-3 and WP-1 are not blocked. If no dataset passes WP-2, HGB cannot be
+integrated and you decide how to continue (for example, keep HGB as documented research).
+
 ## Blockers needing your decision
 1. ~~**Rank-stability score is vacuous**~~ - **decided (D1, Option A extended) and implemented** in M8 P1 step 1.
 2. **Other agent-reported engine issues (not verified, not changed):** silent imputations without a MISSING status (quick-ratio inventory -> 0, DSCR interest/short-term debt -> 0, missing operating cash flow scored "not constrained", empty commodity exposure -> 0), and the graph aggregator passing no market inputs so market/equity/rate metrics are never scored. Fixing them changes scores and goldens (another registry bump). - **decided 2026-12-01 (decision 13):** documented as a known limitation; no engine change.
 3. **Concentration spec ambiguity:** keep customers/suppliers in the Concentration `hhi` average (current, literal section 7) or exclude them (literal "no double counting" in sections 5-6)? - **decided 2026-12-01 (decision 13):** keep the current interpretation.
 4. ~~Regenerate the stale Kaggle evaluation artifacts~~ and ~~the hard-coded cross-dataset matrix~~ - both done (section 2b).
-5. **`include_ml` default:** currently `False`. Leave it, or enable automatically when a series is eligible (monthly, >= 17 periods)? - **decided 2026-12-01 (decision 7):** keep opt-in.
-6. **XGBoost:** recommendation is not to install it (see Phase C section 4). - **decided 2026-12-01 (decision 6):** not installed.
-7. **Supervised model direction:** a labelled, application-compatible dataset is needed; choosing/downloading one needs your approval. - **decided 2026-12-01 (decision 6):** M7 closed as a research outcome.
+5. **`include_ml` default:** currently `False`. Leave it, or enable automatically when a series is eligible (monthly, >= 17 periods)? - **decided 2026-12-01 (decision 7), reaffirmed 2026-12-02 (decision 15):** the default stays `False`; any change is a separate decision after integration and acceptance testing.
+6. **XGBoost:** recommendation is not to install it (see Phase C section 4). - **decided 2026-12-01 (decision 6), reaffirmed in effect 2026-12-02 (decision 15):** XGBoost is out of the current implementation scope; it is not installed and existing research mentions are preserved.
+7. **Supervised model direction:** a labelled, application-compatible dataset is needed; choosing/downloading one needs your approval. - **decided 2026-12-01 (decision 6), superseded 2026-12-02 (decision 15):** the direction is now HGB as the supervised model alongside Isolation Forest; the labelled, application-compatible dataset is still unresolved.
 8. **Legacy owner design for migration 0002:** placeholder-owner backfill is in place; the alternative is refusing to migrate populated databases. - **decided 2026-12-01 (decision 13):** keep the current design.
 9. **Permission to delete** `.tmp/pg_throwaway_data` (82 MB throwaway PostgreSQL cluster created by me). - **decided 2026-12-01 (decision 13):** keep the cluster until the end of the project.
 
@@ -1020,5 +1185,8 @@ Git state when prepared: branch `main`, 3 commits ahead of `origin/main`, 0 behi
 1. Approve Stage 1 (GitHub Actions CI and the separate format-only commit) when ready.
 2. User actions that unblock later stages: install Docker Desktop (decision 9) and add a GLM key
    to the local `.env` (decision 11).
-3. Then follow the implementation stages in "Approved decisions after the post-M8 P1
+3. Review the 2026-12-02 two-model revision: the unresolved dataset, label, feature-schema and
+   Isolation Forest evaluation items, the specification change-control point, and the proposed
+   ML work packages WP-1 to WP-6 (decision 15; the Stage 0-7 table is unchanged).
+4. Then follow the implementation stages in "Approved decisions after the post-M8 P1
    reassessment", one approved stage at a time.
