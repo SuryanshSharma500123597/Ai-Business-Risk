@@ -1,19 +1,17 @@
-"""M1b deterministic path graph — the approved minimal integration topology.
+"""Graph builders for Phase 9.
 
-Strictly sequential (single writer, no fan-out)::
+- ``build_deterministic_graph`` — the M1b minimal path, strictly sequential::
 
-    START -> validate_data -> aggregator -> finalize -> END
+      START -> validate_data -> aggregator -> finalize -> END
 
-``validate_data`` fills ``data`` (fail-fast ``failed`` on coverage-gate
-failure); ``aggregator`` fills ``dimension_scores``/``composite`` from the
-committed ``data.financials`` payload; ``finalize`` sets ``completed`` unless
-the run already failed. All three nodes run through the M1a
-``guarded_node`` wrapper with the frozen ``FIELD_OWNERS`` policy, so every
-state write passes ownership validation and every execution emits exactly
-one wrapper-generated audit event through the pure reducers.
-
-This is NOT the full Phase 9 production topology (no supervisor,
-specialists, scenario/stress path) — that remains separately gated.
+  ``validate_data`` fills ``data`` (fail-fast ``failed`` on coverage-gate
+  failure); ``aggregator`` fills ``dimension_scores``/``composite`` from the
+  committed ``data.financials`` payload; ``finalize`` sets ``completed`` unless
+  the run already ended ``failed``/``needs_review``. All three nodes run through
+  the M1a ``guarded_node`` wrapper with the frozen ``FIELD_OWNERS`` policy.
+- ``build_orchestration_graph`` — the M2-M5 orchestration topology (supervisor,
+  specialists, ML, aggregator, gate, scenario segment and M5 stress/mitigation/
+  report/verifier chain); see its docstring.
 """
 
 from __future__ import annotations
@@ -21,6 +19,7 @@ from __future__ import annotations
 from typing import Any
 
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 
 from backend.agents.graph_state import GraphState
@@ -42,7 +41,11 @@ from backend.agents.nodes.orchestration import (
     supervisor_gate,
 )
 from backend.agents.nodes.report import make_report_node
-from backend.agents.nodes.scenario import guardrail_scenario_bounds, make_scenario_translator_node
+from backend.agents.nodes.scenario import (
+    guardrail_scenario_bounds,
+    make_scenario_translator_node,
+    route_after_bounds,
+)
 from backend.agents.nodes.stress_engine import make_stress_engine_node
 from backend.risk_engine.engine import QuantitativeRiskEngine
 
@@ -87,11 +90,13 @@ def build_orchestration_graph(
 
         START -> validate_data -> supervisor -> financial -> market
              -> operational -> macro -> ml_anomaly -> aggregator
-             -> supervisor_gate -> (bounded replan back to supervisor)
-             -> [scenario_translator -> guardrail_scenario_bounds]
-                  (only when config.scenario_request.kind != "none")
-             -> stress_engine -> mitigation -> report -> numeric_verifier
-             -> finalize -> END
+             -> supervisor_gate -+-> supervisor            (bounded replan, once)
+                                 +-> finalize              (no scenario, or failed)
+                                 +-> scenario_translator   (scenario requested)
+                                       -> guardrail_scenario_bounds
+                                       -+-> stress_engine -> mitigation -> report
+                                        +-> report         (bounds ``block``)
+                                       report -> numeric_verifier -> finalize -> END
 
     - ``supervisor`` plans; the four specialists run in the fixed frozen order
       (each reads its ask from the plan and is skipped when the plan omits it).
@@ -100,17 +105,21 @@ def build_orchestration_graph(
     - ``supervisor_gate`` returns a ``Command``: it routes back to ``supervisor``
       exactly once (bounded replan) when findings are incomplete, otherwise to
       the frozen forward target — ``scenario_translator`` when a scenario is
-      requested, else ``finalize``. Failed runs go straight to ``finalize``.
-    - The two scenario nodes are raw control nodes (self-auditing; see the
-      registration comment below). The ``scenario_confirm`` interrupt is C3 —
-      not wired here.
-    - ``finalize`` is the M1b terminal (``completed`` unless already ``failed``).
+      requested, else ``finalize``. Failed runs go straight to ``finalize``, so
+      a run without a scenario never executes the scenario or M5 nodes.
+    - ``scenario_translator`` raises the ``scenario_confirm`` interrupt for an
+      AI-origin (``text``) scenario before committing it; ``params`` scenarios
+      never interrupt.
+    - ``route_after_bounds`` enforces the bounds node's verdict: a ``block``
+      skips ``stress_engine`` and ``mitigation``.
+    - ``numeric_verifier`` sets ``needs_review`` when verification fails.
+    - ``finalize`` is the M1b terminal (``completed`` unless the run already
+      ended ``failed`` or ``needs_review``).
 
     The compiled graph carries an in-memory checkpointer (frozen agents.md §2:
     per-run, no cross-restart resume); ``run_graph_compact`` supplies
-    ``thread_id = run_id``. M5 stress, mitigation, report, and verifier nodes
-    are wired after the scenario segment. ``build_deterministic_graph`` is unchanged.
-    Typed as ``Any`` for the same langgraph generic-arity reason as M1b.
+    ``thread_id = run_id``. Typed as ``Any`` for the same langgraph
+    generic-arity reason as M1b.
     """
     resolved_engine = engine or QuantitativeRiskEngine()
     builder = StateGraph(GraphState)
@@ -135,7 +144,13 @@ def build_orchestration_graph(
     # supervisor_gate is a raw routing node: it returns a Command (atomic bounded
     # replan) and emits its own audit event through the system path, so it is
     # intentionally not wrapped by guarded_node.
-    builder.add_node("supervisor_gate", supervisor_gate)
+    # ``destinations`` declares the Command targets for graph introspection
+    # (``get_graph()``) only; routing itself is decided by the returned Command.
+    builder.add_node(
+        "supervisor_gate",
+        supervisor_gate,
+        destinations=("supervisor", "scenario_translator", "finalize"),
+    )
     # M4-C2 scenario nodes are raw control nodes for the same reason as
     # supervisor_gate: both emit domain audit records (degrade/block/verified)
     # through the trusted system path, which guarded_node would strip. Their
@@ -164,28 +179,21 @@ def build_orchestration_graph(
     builder.add_edge("ml_anomaly", "aggregator")
     builder.add_edge("aggregator", "supervisor_gate")
     # M4-C2 scenario segment (frozen agents.md §2): entered only when the gate
-    # routes here (config.scenario_request.kind != "none"); terminates at
-    # finalize. C3 inserts the scenario_confirm interrupt after the bounds node.
+    # routes here (config.scenario_request.kind != "none").
     builder.add_edge("scenario_translator", "guardrail_scenario_bounds")
-    # C3: scenario_confirm interrupt wired after bounds check.
-    # The graph pauses when guardrail_scenario_bounds triggers an interrupt
-    # (via the scenario_translator node's interrupt call). After resume,
-    # the lambda routes to stress_engine regardless of interrupt state,
-    # since the interrupt handling is internal to the translator node.
+    # The scenario_confirm interrupt currently lives INSIDE scenario_translator
+    # (it pauses the translator before it commits an AI-origin scenario), not
+    # after the bounds node as the frozen topology draws it. The bounds node's
+    # verdict is enforced here: a ``block`` skips stress/mitigation.
     builder.add_conditional_edges(
         "guardrail_scenario_bounds",
-        lambda state: state.get("interrupt", None),
-        {
-            "scenario_confirm": "stress_engine",
-            None: "stress_engine",
-        },
+        route_after_bounds,
+        {"stress_engine": "stress_engine", "report": "report"},
     )
-    # M5 segment (frozen agents.md §2): stress_engine -> mitigation ->
-    # report -> numeric_verifier -> finalize. Entered only when the gate
-    # routes to scenario_translator (scenario requested) OR directly from
-    # the gate when no scenario is requested (bypassing the M4 segment but
-    # still proceeding through M5 nodes for deterministic runs).
-    builder.add_edge("stress_engine", "mitigation")
+    # M5 segment (frozen agents.md §2): stress_engine -> mitigation -> report
+    # -> numeric_verifier -> finalize. Reached only through the scenario
+    # segment: a run without a scenario goes from supervisor_gate straight to
+    # finalize and never executes any M5 node.
     builder.add_edge("stress_engine", "mitigation")
     builder.add_edge("mitigation", "report")
     builder.add_edge("report", "numeric_verifier")
@@ -194,4 +202,31 @@ def build_orchestration_graph(
     # Frozen agents.md §2: the orchestration graph checkpoints in memory per
     # run (thread_id = run_id, supplied by the runner). No cross-restart
     # resume is claimed; deterministic/proof graphs stay checkpointer-free.
-    return builder.compile(checkpointer=MemorySaver())
+    return builder.compile(checkpointer=_checkpointer())
+
+
+def _state_model_allowlist() -> list[tuple[str, str]]:
+    """Every Pydantic model defined in ``backend.agents.state``, as (module, name)."""
+    from pydantic import BaseModel
+
+    from backend.agents import state as state_module
+
+    return sorted(
+        (obj.__module__, obj.__name__)
+        for obj in vars(state_module).values()
+        if isinstance(obj, type)
+        and issubclass(obj, BaseModel)
+        and obj.__module__ == state_module.__name__
+    )
+
+
+def _checkpointer() -> MemorySaver:
+    """In-memory checkpointer whose deserializer accepts only the run-state models.
+
+    Without an explicit allowlist, langgraph 1.2 deserializes any importable type
+    from a checkpoint and warns that this "will be blocked in a future version";
+    once blocked, resuming an interrupted run would fail. The allowlist keeps
+    resume working and restricts it to the project's own state models.
+    """
+    serde = JsonPlusSerializer(allowed_msgpack_modules=_state_model_allowlist())
+    return MemorySaver(serde=serde)

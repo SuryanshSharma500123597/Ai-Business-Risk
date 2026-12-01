@@ -87,6 +87,11 @@ def _candidate_json(**overrides: Any) -> str:
     return json.dumps(_candidate_dict(**overrides))
 
 
+def _echo_confirm(payload: dict[str, Any], *args: Any, **kwargs: Any) -> dict[str, Any]:
+    """Stand-in for ``interrupt``: a human who confirms exactly what was shown."""
+    return {"decision": "confirm", "params": payload["params"]}
+
+
 def _stored_form_scenario() -> ValidatedScenario:
     """A canonical stored scenario produced by the real engine."""
     validated = validate_params(
@@ -191,7 +196,7 @@ def test_params_missing_payload_degrades_without_llm_call() -> None:
 def test_text_request_translates_via_model_protocol(monkeypatch: pytest.MonkeyPatch) -> None:
     model = FakeChatModel(responses={"scenario": _candidate_json()})
     node = make_scenario_translator_node(model)
-    monkeypatch.setattr("backend.agents.nodes.scenario.interrupt", lambda *a, **k: "confirm")
+    monkeypatch.setattr("backend.agents.nodes.scenario.interrupt", _echo_confirm)
     update = node(_state(kind="text", text="Revenue will fall 10% next quarter"))
     scenario: ValidatedScenario = update["scenario"]
     assert scenario.provenance == "ai"  # AI origin forces confirmation later (FD-3)
@@ -199,7 +204,9 @@ def test_text_request_translates_via_model_protocol(monkeypatch: pytest.MonkeyPa
     assert scenario.params["revenue_change_pct"] == -10.0
     assert scenario.mapping_notes == ["mapped the stated revenue decline"]
     assert model.calls == {"scenario": 1}
-    assert len(update["guardrail_events"]) == 1  # success: lifecycle only
+    # lifecycle + the scenario_confirm "confirmed" record (one domain event)
+    assert [e.rule for e in update["guardrail_events"]] == ["node_execution", "scenario_confirm"]
+    assert update["guardrail_events"][1].action == "confirmed"
 
 
 def test_text_missing_request_degrades_without_llm_call() -> None:
@@ -245,11 +252,12 @@ def test_malformed_output_retries_bounded_then_degrades() -> None:
 def test_malformed_output_recovers_on_retry(monkeypatch: pytest.MonkeyPatch) -> None:
     model = FakeChatModel(responses={"scenario": ["garbage first", _candidate_json()]})
     node = make_scenario_translator_node(model)
-    monkeypatch.setattr("backend.agents.nodes.scenario.interrupt", lambda *a, **k: "confirm")
+    monkeypatch.setattr("backend.agents.nodes.scenario.interrupt", _echo_confirm)
     update = node(_state(kind="text", text="any request"))
     assert update["scenario"].provenance == "ai"
     assert model.calls == {"scenario": 2}
-    assert len(update["guardrail_events"]) == 1  # no degrade/block on success
+    # no degrade/block on success: lifecycle + the "confirmed" record only
+    assert [e.rule for e in update["guardrail_events"]] == ["node_execution", "scenario_confirm"]
 
 
 def test_invalid_candidate_retries_bounded_then_blocks() -> None:
@@ -453,6 +461,13 @@ def _c3_graph(model: FakeChatModel | None = None) -> Any:
     return build_orchestration_graph(lambda: _c3_dataset(), model=model or _c3_model())
 
 
+def _confirm_shown(paused: dict[str, Any]) -> Command:
+    """Resume as a human who confirms exactly the candidate the interrupt showed."""
+    return Command(
+        resume={"decision": "confirm", "params": paused["__interrupt__"][0].value["params"]}
+    )
+
+
 def _c3_invoke(
     graph: Any,
     state: dict[str, Any],
@@ -473,15 +488,22 @@ def test_interrupt_surfaced_for_ai_text_request() -> None:
     thread_id = uuid4()
     paused = _c3_invoke(graph, _c3_initial_state(_c3_config()), thread_id)
     assert "__interrupt__" in paused
-    assert paused["__interrupt__"][0].value == "scenario_confirm"
+    assert paused["__interrupt__"][0].value["type"] == "scenario_confirm"
     assert paused.get("scenario") is None
 
 
-def test_interrupt_value_is_scenario_confirm() -> None:
+def test_interrupt_payload_shows_the_validated_candidate() -> None:
     graph = _c3_graph()
     thread_id = uuid4()
     paused = _c3_invoke(graph, _c3_initial_state(_c3_config()), thread_id)
-    assert paused["__interrupt__"][0].value == "scenario_confirm"
+    payload = paused["__interrupt__"][0].value
+    assert set(payload) == {"type", "params", "provenance", "mapping_notes", "clamped"}
+    assert payload["type"] == "scenario_confirm"
+    assert payload["provenance"] == "ai"
+    assert payload["params"]["name"] == "Revenue contraction"
+    assert payload["params"]["revenue_change_pct"] == -10.0
+    assert payload["mapping_notes"] == ["mapped the stated revenue decline"]
+    assert payload["clamped"] == []
 
 
 # --- no-interrupt paths ----------------------------------------------------
@@ -525,7 +547,7 @@ def test_resume_confirm_commits_scenario() -> None:
     paused = _c3_invoke(graph, _c3_initial_state(_c3_config()), thread_id)
     assert "__interrupt__" in paused
 
-    resumed = _c3_invoke(graph, {}, thread_id, input=Command(resume="confirm"))
+    resumed = _c3_invoke(graph, {}, thread_id, input=_confirm_shown(paused))
     assert "__interrupt__" not in resumed
     validated = RiskState.model_validate(resumed)
     assert validated.status == "completed"
@@ -556,7 +578,9 @@ def test_resume_requires_same_thread_id() -> None:
     # Resuming on a different thread has no pending interrupt for this graph:
     # it starts a fresh run and completes normally (no scenario requested in
     # the new initial state — kind defaults to text but the state is empty).
-    resumed = _c3_invoke(graph, {}, thread_b, input=Command(resume="confirm"))
+    resumed = _c3_invoke(
+        graph, {}, thread_b, input=Command(resume={"decision": "confirm", "params": {}})
+    )
     assert "__interrupt__" not in resumed
 
 
@@ -566,8 +590,8 @@ def test_resume_requires_same_thread_id() -> None:
 def test_guardrail_events_after_confirm() -> None:
     graph = _c3_graph()
     thread_id = uuid4()
-    _c3_invoke(graph, _c3_initial_state(_c3_config()), thread_id)
-    resumed = _c3_invoke(graph, {}, thread_id, input=Command(resume="confirm"))
+    paused = _c3_invoke(graph, _c3_initial_state(_c3_config()), thread_id)
+    resumed = _c3_invoke(graph, {}, thread_id, input=_confirm_shown(paused))
     validated = RiskState.model_validate(resumed)
     events = validated.guardrail_events
     # scenario_translator: lifecycle (no domain event on success — C2 convention)
@@ -605,8 +629,8 @@ def test_guardrail_events_after_cancel() -> None:
 def test_bounds_node_verifies_confirmed_scenario() -> None:
     graph = _c3_graph()
     thread_id = uuid4()
-    _c3_invoke(graph, _c3_initial_state(_c3_config()), thread_id)
-    resumed = _c3_invoke(graph, {}, thread_id, input=Command(resume="confirm"))
+    paused = _c3_invoke(graph, _c3_initial_state(_c3_config()), thread_id)
+    resumed = _c3_invoke(graph, {}, thread_id, input=_confirm_shown(paused))
     validated = RiskState.model_validate(resumed)
     events = validated.guardrail_events
     bounds = [e for e in events if e.rule == "scenario_bounds"]
@@ -638,8 +662,8 @@ def test_bounds_node_lifecycle_only_after_cancel() -> None:
 def test_finalize_completes_after_confirm() -> None:
     graph = _c3_graph()
     thread_id = uuid4()
-    _c3_invoke(graph, _c3_initial_state(_c3_config()), thread_id)
-    resumed = _c3_invoke(graph, {}, thread_id, input=Command(resume="confirm"))
+    paused = _c3_invoke(graph, _c3_initial_state(_c3_config()), thread_id)
+    resumed = _c3_invoke(graph, {}, thread_id, input=_confirm_shown(paused))
     validated = RiskState.model_validate(resumed)
     assert validated.status == "completed"
 

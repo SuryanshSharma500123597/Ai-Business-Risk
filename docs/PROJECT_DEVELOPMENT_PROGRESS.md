@@ -4,7 +4,7 @@ Resumable status log. Every number below was measured in this working tree unles
 Raw outputs: `.tmp/` (local scratch, git-ignored since the Phase A-C checkpoint); the reproducible subset is copied, with personal paths redacted, to `docs/evidence/phases-a-c/`.
 
 ## Current phase
-Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Git checkpoint for A-C prepared locally (not staged or committed; see "Checkpoint preparation"). Phases D-H not started.
+Phase A (stabilization) - complete. Phase B (security and database) - complete, independently reviewed, PostgreSQL-verified. Phase C (ML architecture) - analysis and safe fixes complete; items needing your approval are listed under Decisions. Phase A-C checkpoint committed and pushed (`83164e7`). Phase D (LangGraph) in progress: verifier, escalation, routing and topology fixes done; the interrupt/resume design awaits a decision. Phases E-H not started.
 
 ## Baseline (before any change)
 - Tests: 756 collected, 745 passed, 11 failed, 0 skipped. Coverage 87% (7792 statements, 1021 missed).
@@ -228,6 +228,57 @@ Modified: `backend/risk_engine/{metrics/concentration.py,metrics/__init__.py,reg
 Created: `backend/tests/agents/test_ml_anomaly_node.py` (29 tests), `backend/external_data/hgb_uci_pipeline.py` + `backend/tests/unit/test_hgb_uci_pipeline.py`, `data/models/hgb_uci/*`, `data/processed/uci-bankruptcy/phase_c_model_comparison.json`, `docs/ml-engine/model-comparison.md`.
 Untouched: the simulation engine, database, API, and the engine's other metrics and weights.
 Agents used: ml-researcher (supervised work, reported Sonnet 5.5), project-explorer (engine inventory, reported Haiku 5.5, not verifiable). No model settings changed.
+
+## Phase D - LangGraph orchestration (in progress)
+Reproduced first on the real graph (`.tmp/phaseD_probe.py`), then fixed. Phase A-C commit `83164e7` is the baseline.
+
+### Fixed
+| Defect (reproduced) | Fix | Files |
+|---|---|---|
+| The numeric verifier failed every real scenario run (8 false mismatches from `MIT-DSCR-002`, `dscr_below_1_2`, version `1.1.0`, and the "12 KPI deltas" / "2 breach(es)" counts), yet the run ended `completed`. | The tokenizer extracts only standalone claims; digits inside identifiers, rule names and dotted versions are ignored. The result pack now includes the delta, breach and mitigation counts the report states. The mismatch text is readable (`number 0.5% not found ...`). | `nodes/numeric_verifier.py` |
+| A failed verification was never escalated (`MAX_REGEN_ATTEMPTS` unused, no `status` write). | Any failed or impossible verification (mismatch, no report, empty pack) sets `needs_review`, and `finalize` preserves it. No regeneration loop: the report node is deterministic, so regenerating would reproduce the same text. This is documented in the module; the loop becomes meaningful only with an LLM report. | `nodes/numeric_verifier.py`, `nodes/deterministic.py` |
+| `report.result_pack_ref` was `str(id(pack))`, a memory address. | `sha256:` over the canonical JSON of the pack (stable across runs, changes with any value). | `nodes/report.py` |
+| The edge after `guardrail_scenario_bounds` read a non-existent `interrupt` key and mapped both outcomes to `stress_engine`, so a bounds `block` was not enforced. | `route_after_bounds`: a `scenario_bounds`/`block` verdict skips `stress_engine` and `mitigation` and goes to `report` (which discloses the missing stress results). | `nodes/scenario.py`, `graph.py` |
+| Duplicate `stress_engine -> mitigation` edge; graph docstrings claimed that runs without a scenario still pass through the M5 nodes, and that the interrupt was "not wired". | Duplicate removed. Docstrings and comments now describe the actual routing (a run without a scenario goes gate -> finalize; the interrupt lives inside the translator). | `graph.py` |
+| The drawn graph (`get_graph()`) stopped at `supervisor_gate` and showed a false `supervisor_gate -> END` edge, because the gate's `Command` targets were undeclared. The M2 "no fan-out" test passed only because of that truncation. | `destinations=` declared (drawing only; routing unchanged). The topology test now counts only unconditional edges toward fan-out and asserts that the conditional sources are exactly the gate and the bounds router. | `graph.py`, `test_m2_orchestration.py` |
+| The checkpointer deserialized state types with no allowlist. LangGraph warns this "will be blocked in a future version", which would break resume. | `MemorySaver` now uses a serializer with an explicit allowlist of the `backend.agents.state` models. Resume verified with `LANGGRAPH_STRICT_MSGPACK=true`. | `graph.py` |
+
+Tests: the 3 strict xfails are now passing tests. New tests cover the tokenizer (ids, versions, units, currency, counts), escalation paths, the stable pack reference, a failed verification ending the run `needs_review`, a bounds block skipping stress and mitigation, the full drawn topology, and `finalize` preserving terminal statuses. Full suite (`.tmp/phaseD1_pytest.txt`): **1013 passed, 0 failed, 0 xfailed; coverage 89%** (8276 statements, 881 missed). Agent tests re-run after the last change: 258 passed. Ruff and Mypy clean.
+
+### Interrupt / resume - resolved with your decisions ("confirm echoes params", "paused outcome + resume fn")
+- **Defect (reproduced):** LangGraph re-executes `scenario_translator` from the top on resume, so the model was called again. The committed scenario could differ from the one the human confirmed: in the probe, the paused candidate differed from the committed `ai shock 7`, -35%. The interrupt payload was just the string `"scenario_confirm"`, so the human never saw the candidate. The C3 tests missed it because their fake model always returns the same answer.
+- **Fix** (`nodes/scenario.py`, no contract change):
+  - The interrupt payload now shows the validated candidate: `{type: "scenario_confirm", params, provenance, mapping_notes, clamped}`.
+  - The resume value must be `"cancel"` / `{"decision": "cancel"}`, or `{"decision": "confirm", "params": <the params shown>, "mapping_notes"?: [...]}`. A bare `"confirm"` is rejected (`ValueError`) because it doesn't say which scenario was confirmed.
+  - The confirmed params are revalidated deterministically (`validate_params` + engine `confirm`) and committed with provenance `ai`; the re-translation is discarded.
+  - The audit trail records `scenario_confirm`/`confirmed`, noting when the confirmed params differ from the re-translation. Out-of-bounds confirmed params give `scenario_confirm`/`block` and commit nothing.
+  - **Known cost:** the model is still re-called on resume. If it is unavailable at that moment, translation degrades before the interrupt is reached and the run continues without a scenario, with a `degrade` event. This is tested.
+- **Runner** (`runner.py`):
+  - `run_graph_compact` no longer crashes on a paused run. It returns `status="awaiting_confirmation"` (a runner-only outcome; `RiskState` statuses are unchanged), `pending_confirmation` holding the payload, and the in-flight state (`running`, no scenario).
+  - New `resume_graph_compact(graph, ids, config, decision)` resumes on the same thread. It raises `RUN_STATE_INVALID` when no confirmation is pending (before, a resume on such a thread started an empty run). Other interrupts are refused, also with `RUN_STATE_INVALID`.
+- **Tests:** new `test_scenario_confirm_resume.py` (24 tests) uses a model whose translation changes on every call. It covers:
+  - the shown scenario is committed, not the re-translation (the model is verifiably called twice);
+  - echoed notes, cancel, out-of-bounds confirm blocked, bare confirm rejected, provider down on resume;
+  - resume with nothing pending, or after completion, raises;
+  - parser accept/reject cases, payload shape;
+  - checkpointer allowlist and the paused state's round-trip.
+
+  The C3 tests in `test_m4_scenario.py` were moved to the new contract: the payload is asserted field by field and confirm echoes the shown params.
+
+### Phase D status after the interrupt fix (`.tmp/phaseD2_*.txt`)
+**1037 passed, 0 failed, 0 xfailed; coverage 90%** (8336 statements, 867 missed). `ruff check backend scripts` clean; Mypy clean over 190 files. Nothing committed yet.
+
+Against the Phase D acceptance criteria:
+- **Normal run works:** yes. No scenario goes gate -> finalize.
+- **Scenario runs work end to end:** yes, for params, for text with confirm or cancel, and for a bounds block.
+- **M5 is genuinely exercised:** yes, with real graph runs asserting node order, channels, verification and escalation.
+- **Numeric outputs are verified:** yes. Real runs pass, and mismatches give `needs_review`.
+- **No unexplained routing:** yes. The full topology is drawn and asserted.
+- **Existing functionality intact:** yes (full suite).
+
+Not done in Phase D (candidates for later):
+- `agents.md` (frozen) still draws the interrupt after the bounds node, while the code pauses inside the translator. The difference is recorded here rather than by editing the frozen document.
+- No API endpoint uses `resume_graph_compact` yet (Phase E).
 
 ## Blockers needing your decision
 1. **Rank-stability score is vacuous:** it ranks dimension scores under weight perturbations, and scores do not depend on weights, so it is always 1.0. Options: rank by contribution (weight x score), or drop the metric. (Spearman formula itself is now correct.)

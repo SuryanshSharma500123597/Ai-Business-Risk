@@ -155,7 +155,9 @@ def make_aggregator_node(
 
 
 def finalize(state: GraphState) -> dict[str, Any]:
-    """Terminal node: set the completed status unless the run already failed."""
-    if state.get("status") == "failed":
+    """Terminal node: set ``completed`` unless the run already reached a terminal
+    non-success status (``failed``, or ``needs_review`` set by the numeric
+    verifier), which is preserved."""
+    if state.get("status") in ("failed", "needs_review"):
         return {}
     return {"status": "completed"}

@@ -57,11 +57,18 @@ def test_m2_topology_is_sequential_no_fanout() -> None:
         "macro", "ml_anomaly", "aggregator", "supervisor_gate", "finalize",
     }
     assert expected <= nodes
+    # Parallel fan-out means two or more UNCONDITIONAL edges from one node (all of them
+    # would run). Conditional edges (the gate's Command targets, the bounds router) are
+    # mutually exclusive choices: exactly one is taken.
     out_degree: dict[str, int] = {}
     for edge in drawable.edges:
+        if edge.conditional:
+            continue
         src = str(edge.source)
         out_degree[src] = out_degree.get(src, 0) + 1
     assert max(out_degree.values()) <= 1  # strictly sequential, no parallel fan-out
+    conditional_sources = {str(e.source) for e in drawable.edges if e.conditional}
+    assert conditional_sources == {"supervisor_gate", "guardrail_scenario_bounds"}
 
 
 def test_m2_normal_path_completes_with_all_findings() -> None:

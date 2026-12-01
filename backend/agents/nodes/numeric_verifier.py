@@ -15,8 +15,22 @@ Verifies numeric claims in the report against the committed result pack
 5. Every verification result (pass or mismatch list) is persisted in
    ``verification`` state and visible via guardrail events.
 
-Writes ``verification`` (VerificationResult) — the channel owned by
-``numeric_verifier`` per the frozen FIELD_OWNERS contract.
+Regeneration (step 4): the current ``report`` node is deterministic (no LLM,
+no feedback input), so regenerating it would reproduce the identical text and
+cannot clear a mismatch. The verifier therefore escalates on the first failed
+attempt (``attempts=1``, within ``MAX_REGEN_ATTEMPTS``) instead of looping;
+the bounded loop becomes meaningful only once an LLM report node consumes
+mismatch feedback. Any failed or impossible verification sets the terminal
+``needs_review`` status (``numeric_verifier`` is a frozen ``status`` owner),
+and ``finalize`` preserves it.
+
+Tokenization (step 2): only standalone numeric claims are extracted. Digits
+inside identifiers and codes are not claims and are ignored, e.g.
+``MIT-DSCR-002``, ``dscr_below_1_2``, ``seed_1001``, ``v2`` and dotted versions
+such as ``1.1.0``.
+
+Writes ``verification`` (VerificationResult) and, on failure, ``status`` — the
+channels owned by ``numeric_verifier`` per the frozen FIELD_OWNERS contract.
 
 Raw control node (deterministic, no LLM): emits exactly one ``node_execution``
 lifecycle event plus at most one domain event per execution.
@@ -44,9 +58,17 @@ COUNT_TOL = 1.0
 #: Max regeneration attempts before terminal needs_review (agents.md §6).
 MAX_REGEN_ATTEMPTS = 2
 
-#: Regex for numeric tokens with optional unit/scale suffix.
+#: Regex for standalone numeric claims with an optional currency prefix and
+#: unit/scale suffix. The lookbehinds reject numbers glued to a word character
+#: or a dot (``seed_1001``, ``v2``, the ``0`` of ``1.1.0``) or hyphen-joined to
+#: an alphanumeric (``MIT-DSCR-002``); the lookahead rejects numbers followed by
+#: a word character or another ``.digit`` (``1_2``, ``1.1.0``, ``3rd``).
 _NUMBER_RE = re.compile(
-    r"(-?\d+(?:\.\d+)?)\s*(%|pp|months?|M|bn|\$|₹|×)?"
+    r"(?<![\w.])(?<![A-Za-z0-9]-)"
+    r"([$₹])?"
+    r"(-?\d+(?:\.\d+)?)"
+    r"(?:\s*(%|pp|months?|M|bn|×))?"
+    r"(?![\w]|\.\d)"
 )
 
 
@@ -98,18 +120,28 @@ def _build_result_pack(state: GraphState) -> dict[str, float]:
     if comparison is not None:
         for key, value in comparison.deltas.items():
             pack[f"stress.deltas.{key}"] = float(value)
+        # Counts the report states ("12 KPI deltas", "2 breach(es)") are computed
+        # values too; they come from the same committed comparison.
+        pack["stress.deltas.count"] = float(len(comparison.deltas))
+        pack["stress.breaches.count"] = float(len(comparison.breaches))
     mitigations = state.get("mitigations") or []
     for idx, m in enumerate(mitigations):
         pack[f"mitigations[{idx}].confidence"] = float(m.confidence)
+    if mitigations:
+        pack["mitigations.count"] = float(len(mitigations))
     return pack
 
 
 def _extract_numbers(text: str) -> list[tuple[float, str]]:
-    """Extract numeric tokens with their unit suffix from report text."""
+    """Extract standalone numeric claims with their unit from report text.
+
+    The unit is the suffix (``%``, ``pp``, ``months``, ``M``, ``bn``, ``×``) or,
+    when there is none, a currency prefix (``$``, ``₹``).
+    """
     found: list[tuple[float, str]] = []
     for match in _NUMBER_RE.finditer(text):
-        value = float(match.group(1))
-        unit = (match.group(2) or "").strip()
+        value = float(match.group(2))
+        unit = (match.group(3) or match.group(1) or "").strip()
         found.append((value, unit))
     return found
 
@@ -134,9 +166,7 @@ def _verify_text_against_pack(text: str, pack: dict[str, float]) -> list[str]:
     for value, unit in _extract_numbers(text):
         matched = any(_matches(pv, value, unit) for pv in pack.values())
         if not matched:
-            mismatches.append(
-                f"number {value}{unit + ' ' if unit else ''}not found in result pack"
-            )
+            mismatches.append(f"number {value}{unit} not found in result pack")
     return mismatches
 
 
@@ -166,6 +196,7 @@ def make_numeric_verifier_node() -> Any:
                     mismatches=["no report to verify"],
                     attempts=0,
                 ),
+                "status": "needs_review",
             }
         pack = _build_result_pack(state)
         if not pack:
@@ -186,28 +217,34 @@ def make_numeric_verifier_node() -> Any:
                     mismatches=["empty result pack"],
                     attempts=0,
                 ),
+                "status": "needs_review",
             }
         # Gather all report text for extraction.
         report_text = report.summary + " " + " ".join(
             s.body_md for s in report.sections
         )
         mismatches = _verify_text_against_pack(report_text, pack)
+        # One attempt: the deterministic report cannot change on regeneration
+        # (see module docstring), so a failure escalates immediately.
         attempts = 1
         passed = len(mismatches) == 0
+        detail = (
+            f"verification {'passed' if passed else 'failed'}: "
+            f"{len(mismatches)} mismatch(es) in {attempts} attempt(s)"
+        )
+        if not passed:
+            detail += "; deterministic report cannot be regenerated, escalated to needs_review"
         events.append(
             _domain_event(
                 state,
                 rule="numeric_verifier",
                 severity="info" if passed else "block",
                 action="executed" if passed else "mismatch",
-                detail=(
-                    f"verification {'passed' if passed else 'failed'}: "
-                    f"{len(mismatches)} mismatch(es) in {attempts} attempt(s)"
-                ),
+                detail=detail,
                 seq_offset=1,
             )
         )
-        return {
+        update: dict[str, Any] = {
             "guardrail_events": events,
             "verification": VerificationResult(
                 passed=passed,
@@ -215,5 +252,8 @@ def make_numeric_verifier_node() -> Any:
                 attempts=attempts,
             ),
         }
+        if not passed:
+            update["status"] = "needs_review"
+        return update
 
     return numeric_verifier

@@ -1,7 +1,9 @@
 """Phase 9 M4-C1: scenario translation + deterministic bounds guardrail nodes.
 
-Scope (approved C1 checkpoint): node foundations only — no graph routing, no
-interrupt, no persistence (those belong to C2/C3).
+Scope: the C1 node foundations, the C3 ``scenario_confirm`` interrupt inside
+the translator (pause/resume contract documented next to
+``confirmation_payload``), and ``route_after_bounds`` (enforces a bounds
+``block``). No persistence.
 
 - ``scenario_translator`` reads ``config.scenario_request`` (never the
   supervisor's plan — the frozen agents.md §3 contract): a ``params`` request
@@ -309,19 +311,15 @@ def make_scenario_translator_node(model: ChatModel | None) -> Any:
         if validated is None:
             return {"guardrail_events": events}
         # C3: AI-origin candidates are awaiting confirmation -- interrupt before
-        # committing to state.scenario. Resume with Command(resume="confirm")
-        # or Command(resume="cancel") on the same thread_id. Form/preset
-        # requests validate directly (VALIDATED) and never interrupt.
+        # committing to state.scenario. Form/preset requests validate directly
+        # (VALIDATED) and never interrupt. See ``confirmation_payload`` and
+        # ``parse_confirmation`` for the pause/resume contract.
         if (
             validated.confirmation_status
             is ScenarioConfirmationStatus.AWAITING_CONFIRMATION
         ):
-            resume_value = interrupt("scenario_confirm")
-            if resume_value == "confirm":
-                # Re-validate deterministically (bounds/version may have
-                # changed), then flip to VALIDATED and commit.
-                validated = confirm_scenario(validated)
-            elif resume_value == "cancel":
+            decision = parse_confirmation(interrupt(confirmation_payload(validated)))
+            if decision.action == "cancel":
                 events.append(
                     _domain_event(
                         state,
@@ -334,13 +332,118 @@ def make_scenario_translator_node(model: ChatModel | None) -> Any:
                     )
                 )
                 return {"guardrail_events": events}
-            else:
-                raise ValueError(
-                    f"unexpected scenario_confirm resume value: {resume_value!r}"
-                )
+            committed, domain = _commit_confirmed(validated, decision)
+            events.append(_domain_event(state, domain))
+            if committed is None:
+                return {"guardrail_events": events}
+            validated = committed
         return {"guardrail_events": events, "scenario": _to_state_scenario(validated)}
 
     return scenario_translator
+
+
+# --- scenario_confirm pause / resume contract --------------------------------
+#
+# LangGraph resumes an interrupted node by re-executing it from the top, so on
+# resume the translator calls the model again and may produce a DIFFERENT
+# candidate. What gets committed must therefore be what the human confirmed,
+# never the re-translation: the interrupt payload shows the validated
+# candidate, and a confirmation must echo the params being confirmed. Those
+# params are re-validated deterministically (``validate_params`` + engine
+# ``confirm``) and committed with ``provenance="ai"``; the re-translated
+# candidate is discarded. (Known cost: the model is re-called on resume. If it
+# is unavailable at that moment, translation degrades before the interrupt is
+# reached and the run continues without a scenario, with a ``degrade`` event.)
+
+#: Interrupt payload ``type`` (the frozen interrupt name, agents.md §2).
+CONFIRM_INTERRUPT = "scenario_confirm"
+
+
+class ConfirmationDecision(NamedTuple):
+    """A parsed resume value for the ``scenario_confirm`` interrupt."""
+
+    action: Literal["confirm", "cancel"]
+    params: dict[str, Any] | None = None
+    mapping_notes: list[str] | None = None
+
+
+def confirmation_payload(validated: EngineValidatedScenario) -> dict[str, Any]:
+    """What the human is asked to confirm: the bounded, validated candidate."""
+    return {
+        "type": CONFIRM_INTERRUPT,
+        "params": validated.params.model_dump(mode="json"),
+        "provenance": validated.origin.value,
+        "mapping_notes": list(validated.mapping_notes),
+        "clamped": list(validated.clamped),
+    }
+
+
+def parse_confirmation(value: Any) -> ConfirmationDecision:
+    """Parse a ``Command(resume=...)`` value; anything malformed raises ``ValueError``.
+
+    Accepted: ``"cancel"``, ``{"decision": "cancel"}``, or
+    ``{"decision": "confirm", "params": {...}}`` with optional
+    ``"mapping_notes": [str, ...]``. A bare ``"confirm"`` is rejected because
+    it does not say WHICH scenario was confirmed (see the contract above).
+    """
+    if value == "cancel" or value == {"decision": "cancel"}:
+        return ConfirmationDecision("cancel")
+    if value == "confirm":
+        raise ValueError(
+            "scenario_confirm resume must echo the confirmed params: "
+            "{'decision': 'confirm', 'params': {...}}"
+        )
+    if (
+        isinstance(value, dict)
+        and value.get("decision") == "confirm"
+        and isinstance(value.get("params"), dict)
+        and set(value) <= {"decision", "params", "mapping_notes"}
+    ):
+        notes = value.get("mapping_notes")
+        if notes is not None and not (
+            isinstance(notes, list) and all(isinstance(n, str) for n in notes)
+        ):
+            raise ValueError("scenario_confirm 'mapping_notes' must be a list of strings")
+        return ConfirmationDecision("confirm", dict(value["params"]), notes)
+    raise ValueError(f"unexpected scenario_confirm resume value: {value!r}")
+
+
+def _commit_confirmed(
+    retranslated: EngineValidatedScenario, decision: ConfirmationDecision
+) -> tuple[EngineValidatedScenario | None, _Domain]:
+    """Validate and confirm the human-confirmed params (never the re-translation)."""
+    if decision.params is None:
+        raise ValueError("a 'confirm' decision must carry params")
+    same_as_retranslation = decision.params == retranslated.params.model_dump(mode="json")
+    if decision.mapping_notes is not None:
+        notes = decision.mapping_notes
+    else:
+        # Notes describe a translation; keep them only if they describe these params.
+        notes = list(retranslated.mapping_notes) if same_as_retranslation else []
+    try:
+        pending = validate_params(
+            decision.params,
+            origin=ScenarioOrigin.AI,
+            mapping_notes=notes,
+            source_text=retranslated.provenance.source_text,
+            model=retranslated.provenance.model,
+        )
+        committed = confirm_scenario(pending)
+    except AppError as exc:
+        if exc.code not in _VALIDATION_CODES:
+            raise
+        return None, _Domain(
+            rule="scenario_confirm",
+            severity="block",
+            action="denied",
+            detail=f"confirmed scenario failed validation ({exc.code}); no scenario committed",
+        )
+    detail = "confirmed scenario committed"
+    if not same_as_retranslation:
+        detail += " (differs from the re-translated candidate; the confirmed params were used)"
+    return committed, _Domain(
+        rule="scenario_confirm", severity="info", action="confirmed", detail=detail
+    )
 
 
 def guardrail_scenario_bounds(state: GraphState) -> dict[str, Any]:
@@ -406,5 +509,23 @@ def guardrail_scenario_bounds(state: GraphState) -> dict[str, Any]:
     )
     return {"guardrail_events": events}
 
+
+def route_after_bounds(state: GraphState) -> Literal["stress_engine", "report"]:
+    """Routing after ``guardrail_scenario_bounds``: enforce its ``block``.
+
+    The bounds node cannot clear ``scenario`` (owned by the translator), so a
+    rejected scenario is still in state when it finishes. Its verdict is the
+    last committed audit record: a ``scenario_bounds``/``block`` record means
+    the stored scenario failed deterministic revalidation, and the run skips
+    ``stress_engine`` and ``mitigation`` (never stress-testing a rejected
+    scenario) and goes to ``report``, which discloses the missing stress
+    results. Every other outcome, including "no scenario committed" (the
+    stress node then records its own skip), proceeds to ``stress_engine``.
+    """
+    events = state.get("guardrail_events") or []
+    last = events[-1] if events else None
+    if last is not None and last.rule == "scenario_bounds" and last.severity == "block":
+        return "report"
+    return "stress_engine"
 
 

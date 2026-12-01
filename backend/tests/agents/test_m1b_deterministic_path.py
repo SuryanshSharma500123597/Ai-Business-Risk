@@ -219,3 +219,18 @@ def test_m1b_financials_payload_round_trips_full_dataset() -> None:
     # the correct fidelity assertion here.
     assert reconstructed.model_dump(mode="python") == dataset.model_dump(mode="python")
     assert reconstructed.model_dump(mode="json") == dataset.model_dump(mode="json")
+
+
+@pytest.mark.parametrize(
+    ("status", "expected"),
+    [
+        ("running", {"status": "completed"}),
+        ("failed", {}),
+        ("needs_review", {}),
+    ],
+)
+def test_finalize_preserves_terminal_non_success_status(status: str, expected: dict) -> None:
+    """finalize completes a running run but never overwrites failed/needs_review."""
+    from backend.agents.nodes.deterministic import finalize
+
+    assert finalize({"status": status}) == expected  # type: ignore[typeddict-item]

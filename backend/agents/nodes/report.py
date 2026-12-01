@@ -20,6 +20,8 @@ Failure policy (frozen, no new codes):
 
 from __future__ import annotations
 
+import hashlib
+import json
 from typing import Any
 
 from backend.agents.graph_state import GraphState
@@ -102,6 +104,17 @@ def _build_result_pack(state: GraphState) -> dict[str, Any]:
         for m in mitigations
     ]
     return pack
+
+
+def _result_pack_ref(pack: dict[str, Any]) -> str:
+    """Stable content reference for the result pack.
+
+    A SHA-256 over the canonical JSON of the pack, so the same committed values
+    always give the same reference and any change in a value changes it. (It
+    replaces ``str(id(pack))``, a memory address that identified nothing.)
+    """
+    canonical = json.dumps(pack, sort_keys=True, separators=(",", ":"), default=str)
+    return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _build_sections(
@@ -277,7 +290,7 @@ def make_report_node() -> Any:
                 sections=sections,
                 summary=summary,
                 disclaimers=disclaimers,
-                result_pack_ref=str(id(pack)),
+                result_pack_ref=_result_pack_ref(pack),
             ),
         }
 
