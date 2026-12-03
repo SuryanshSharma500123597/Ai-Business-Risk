@@ -4,6 +4,8 @@
 
 **Status:** HGB remains a research/benchmark-only model; no production integration. Updated in Phase C with measured facts (see `docs/ml-engine/model-comparison.md`).
 
+Why it is not integrated, and what would be needed to reconsider: [HGB integration blocker](hgb-integration-blocker.md) (accepted by the owner on 2026-12-03).
+
 ---
 
 ## 1. UCI Benchmark Schema (94 features)
