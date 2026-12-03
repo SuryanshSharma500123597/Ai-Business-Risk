@@ -273,6 +273,9 @@ recovery can never overwrite a finished analysis. `failed` and `cancelled` do no
 - `reason`: why a run was skipped or failed, otherwise `null`.
 - `run`: how the model ran (see [agents.md](agents.md), `ml.run`), or `null` when there is none, including
   analyses stored before this addition.
+- Each item also has `explainer` and `explainer_version` (added 2026-12-03, Stage 3 M2): `shap_permutation`
+  (approximate SHAP), `permutation_importance` (fallback, no direction) or `null` (not recorded, or the
+  explanation failed). The explanations endpoint reports `direction: "not_available"` for the last two.
 
 ## 5. Complete operation index (verified 2026-12-02)
 

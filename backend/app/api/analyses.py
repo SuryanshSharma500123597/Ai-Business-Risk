@@ -334,6 +334,8 @@ def get_anomalies(
                 period=a.period,
                 score=a.score,
                 top_drivers=[d.model_dump() for d in a.top_drivers],
+                explainer=a.explainer,
+                explainer_version=a.explainer_version,
             )
             for a in state.ml.anomalies
         ],

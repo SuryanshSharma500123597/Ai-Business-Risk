@@ -516,7 +516,8 @@ def results() -> dict[str, Any]:
                     "  pm.expect(b.enabled).to.be.true;",
                     "  pm.expect(b.items.length).to.be.above(0);",
                     "  for (const a of b.items) {",
-                    '    pm.expect(a).to.have.all.keys("period", "score", "top_drivers");',
+                    '    pm.expect(a).to.have.all.keys("period", "score", "top_drivers",'
+                    ' "explainer", "explainer_version");',
                     "    pm.expect(a.top_drivers.length).to.be.above(0);",
                     "  }",
                     "});",

@@ -135,6 +135,9 @@ class MLAnomaly(BaseModel):
     period: str
     score: float
     top_drivers: list[SHAPDriver] = Field(default_factory=list)
+    # How the drivers were produced; None when not recorded or the explanation failed.
+    explainer: Literal["shap_permutation", "permutation_importance"] | None = None
+    explainer_version: str | None = None
 
 
 class MLUnscoredPeriod(BaseModel):

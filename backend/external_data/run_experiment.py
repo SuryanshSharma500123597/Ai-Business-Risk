@@ -118,13 +118,12 @@ def _write_json_artifact(directory: Path, name: str, payload: dict[str, Any]) ->
 def _explainer_metadata(
     *, dataset_id: str, fitted: Any, complete: pd.DataFrame, sample_rows: int
 ) -> dict[str, Any]:
-    """Accurate attribution metadata: runtime class recorded, frozen label kept.
+    """Accurate attribution metadata: runtime class recorded, historical label kept.
 
-    The Phase 5 literal ``"shap_exact"`` is a known misnomer (deferred item D-1,
-    ``docs/development-log.md`` and ``docs/05_ml_engine/phase-report.md``
-    §11.5) and must not be renamed because the golden fixture depends on it.
-    This record preserves it while stating the authoritative runtime class and
-    method — no TreeSHAP claim is ever made.
+    The Phase 5 literal ``"shap_exact"`` was a known misnomer (deferred item D-1,
+    ``docs/05_ml_engine/phase-report.md`` §11.5). The engine renamed it to
+    ``"shap_permutation"`` on 2026-12-03; this record keeps the old value so that
+    it stays comparable with earlier stored results. No TreeSHAP claim is made.
     """
     runtime_cls = runtime_explainer_class(fitted, complete)
     return {
@@ -132,9 +131,9 @@ def _explainer_metadata(
         "frozen_explainer_label": "shap_exact",
         "explainer_runtime_class": runtime_cls,
         "label_note": (
-            "'shap_exact' is the frozen Phase 5 internal label and a known "
-            "misnomer (deferred D-1; docs/development-log.md; "
-            "docs/05_ml_engine/phase-report.md section 11.5). The runtime "
+            "'shap_exact' is the historical Phase 5 label and was a misnomer; the "
+            "engine now calls the method 'shap_permutation' "
+            "(docs/05_ml_engine/phase-report.md section 11.5). The runtime "
             "class above is authoritative; no TreeExplainer/TreeSHAP is used."
         ),
         "attribution_method": (

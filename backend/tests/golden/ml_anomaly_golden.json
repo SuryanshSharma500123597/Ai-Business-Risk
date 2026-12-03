@@ -26,7 +26,7 @@
     0.9459459459459459
   ],
   "baseline_pr_auc": 0.8303571428571428,
-  "explainer": "shap_exact",
+  "explainer": "shap_permutation",
   "feature_schema": "1.0.0",
   "labels": [
     false,

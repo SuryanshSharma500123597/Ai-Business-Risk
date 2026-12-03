@@ -340,10 +340,15 @@ function MitigationsAndReport() {
         )}
       </section>
 
-      {anomalies.data?.enabled && (
+      {anomalies.data && (anomalies.data.enabled || (anomalies.data.status ?? "not_requested") !== "not_requested") && (
         <section className="card" aria-labelledby="anomalies">
           <h2 id="anomalies">Anomalies (Isolation Forest, experimental)</h2>
-          {anomalies.data.items.length === 0 ? (
+          {!anomalies.data.enabled ? (
+            <Notice tone="warn">
+              Anomaly detection {anomalies.data.status === "failed" ? "failed" : "was skipped"} for this run.{" "}
+              {anomalies.data.reason}
+            </Notice>
+          ) : anomalies.data.items.length === 0 ? (
             <EmptyState title="No periods were flagged" />
           ) : (
             <div className="table-wrap">
@@ -361,13 +366,20 @@ function MitigationsAndReport() {
                       <td>{a.period}</td>
                       <td className="num">{fmtNumber(a.score, 3)}</td>
                       <td className="small">
-                        {a.top_drivers.map((d) => String(d["feature"] ?? "")).filter(Boolean).join(", ") || EM_DASH}
+                        {a.top_drivers.map((d) => String(d["feature"] ?? "")).filter(Boolean).join(", ") ||
+                          "Explanation unavailable"}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+          )}
+          {(anomalies.data.run?.unscored_periods?.length ?? 0) > 0 && (
+            <p className="small muted">
+              Periods not scored by the model: {anomalies.data.run?.unscored_periods?.length} (missing history or
+              a ratio).
+            </p>
           )}
           <p className="small muted">Anomaly is not distress, and attribution is not causation. Scores are not changed by this model.</p>
         </section>

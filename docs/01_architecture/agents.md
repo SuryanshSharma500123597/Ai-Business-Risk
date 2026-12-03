@@ -57,6 +57,12 @@ status: ok|degraded}`. `GuardrailEvent = {seq, rule, severity: info|degrade|bloc
 > stays `None` and a `degrade` / `failed` event records the error type only. A failed explanation keeps the flag
 > without drivers (`degrade` / `explanation_failed`).
 
+> **Contract addition (approved 2026-12-03, Stage 3 M2).** Each stored anomaly has two optional fields,
+> `explainer` (`shap_permutation` or `permutation_importance`) and `explainer_version`. Only
+> `shap_permutation` attributions have a direction; the fallback and anomalies stored without a method show
+> "not available". Both fields are empty when the explanation failed. Code older than this change cannot read
+> analyses that carry them.
+
 ## 2. Graph topology — frozen
 
 ```text

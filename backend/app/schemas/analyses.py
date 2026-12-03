@@ -205,6 +205,8 @@ class AnomalyOut(BaseModel):
     period: str
     score: float
     top_drivers: list[dict[str, Any]]
+    explainer: str | None = None
+    explainer_version: str | None = None
 
 
 class AnomaliesOut(BaseModel):

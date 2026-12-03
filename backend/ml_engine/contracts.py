@@ -15,6 +15,21 @@ from pydantic import BaseModel, ConfigDict, Field
 # the feature list, derivation, or preprocessing changes.
 FEATURE_SCHEMA_VERSION = "1.0.0"
 
+# Attribution methods. SHAP here is a seeded permutation-family estimate (approximate); the
+# fallback measures only how large a feature's effect is.
+SHAP_METHOD = "shap_permutation"
+FALLBACK_METHOD = "permutation_importance"
+
+DriverDirection = Literal["pushes_anomalous", "pushes_normal", "not_available"]
+
+
+def driver_direction(method: str | None, attribution: float) -> DriverDirection:
+    """Direction of one driver. Only a signed SHAP attribution has one."""
+    if method != SHAP_METHOD:
+        return "not_available"
+    return "pushes_anomalous" if attribution < 0 else "pushes_normal"
+
+
 # Version of the persisted ML model artifact format.
 MODEL_VERSION = "1.0.0"
 
@@ -73,7 +88,7 @@ class DriverContribution(BaseModel):
     feature: str
     attribution: float
     feature_value: float | None = None
-    direction: Literal["pushes_anomalous", "pushes_normal"] = "pushes_anomalous"
+    direction: DriverDirection = "not_available"
 
 
 class AnomalyExplanation(BaseModel):

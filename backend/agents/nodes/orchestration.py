@@ -394,6 +394,8 @@ def _score_anomalies(
     for j, (score, decision) in enumerate(zip(scores, decisions, strict=True)):
         if -decision >= threshold:
             period_label = labels[kept[j]]
+            method: Any = None
+            version: str | None = None
             try:
                 explanation = explain_flagged_period(
                     fitted, scored, j, period_end=period_label, top_k=5
@@ -402,11 +404,18 @@ def _score_anomalies(
                     SHAPDriver(feature=driver.feature, value=float(driver.attribution))
                     for driver in explanation.drivers
                 ]
+                method, version = explanation.explainer, explanation.explainer_version
             except Exception as exc:  # noqa: BLE001 - keep the flag without drivers
                 unexplained.append(type(exc).__name__)
                 drivers = []
             anomalies.append(
-                MLAnomaly(period=period_label, score=float(score), top_drivers=drivers)
+                MLAnomaly(
+                    period=period_label,
+                    score=float(score),
+                    top_drivers=drivers,
+                    explainer=method,
+                    explainer_version=version,
+                )
             )
     if unexplained:
         kinds = ", ".join(sorted(set(unexplained)))

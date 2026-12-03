@@ -1,10 +1,11 @@
 """Model attribution for flagged anomalies (Phase 5).
 
-Primary path: ``shap.Explainer`` (exact per-observation mode) over the
-fitted Isolation Forest ``decision_function``. The additivity identity
+Primary path: ``shap.Explainer`` over the fitted Isolation Forest
+``decision_function``, which resolves to a seeded permutation estimator, so
+values are approximate. The additivity identity
 ``base_value + sum(values) == decision_function(x)`` is verified per
 explained row; rows failing the check fall back to deterministic
-permutation importance on ``decision_function``.
+permutation importance on ``decision_function``, which has no direction.
 
 Attribution outputs are model explanations, never causal claims.
 """
@@ -20,12 +21,14 @@ import pandas as pd
 
 from backend.ml_engine.contracts import (
     CAUSALITY_DISCLAIMER,
+    SHAP_METHOD,
     AnomalyExplanation,
     DriverContribution,
+    driver_direction,
 )
 from backend.ml_engine.models import FittedIsolationForest
 
-ExplainerKind = Literal["shap_exact", "permutation"]
+ExplainerKind = Literal["shap_permutation", "permutation_importance"]
 ADDITIVITY_TOL = 1e-6
 PERMUTATION_SEED = 42
 PERMUTATION_ROUNDS = 5
@@ -36,7 +39,7 @@ EXPLAINER_SEED = 42
 class RowAttribution:
     values: list[float] = field(default_factory=list)
     base_value: float = 0.0
-    explainer: ExplainerKind = "shap_exact"
+    explainer: ExplainerKind = "shap_permutation"
 
 
 def _permutation_row(
@@ -60,10 +63,10 @@ def _permutation_row(
             shifted = float(fitted.model.decision_function(perturbed[row_index : row_index + 1])[0])
             importances[col] += abs(base - shifted)
     totals = [v / max(rounds, 1) for v in importances]
-    return RowAttribution(values=totals, base_value=base, explainer="permutation")
+    return RowAttribution(values=totals, base_value=base, explainer="permutation_importance")
 
 
-def _shap_exact_row(
+def _shap_row(
     fitted: FittedIsolationForest,
     frame: pd.DataFrame,
     row_index: int,
@@ -95,7 +98,7 @@ def _shap_exact_row(
             return None
         if abs(base_value + sum(values) - decision) > ADDITIVITY_TOL:
             return None
-        return RowAttribution(values=values, base_value=base_value, explainer="shap_exact")
+        return RowAttribution(values=values, base_value=base_value, explainer="shap_permutation")
     except Exception:  # noqa: BLE001 - any SHAP failure uses the fallback
         return None
 
@@ -105,8 +108,8 @@ def attribute_row(
     frame: pd.DataFrame,
     row_index: int,
 ) -> RowAttribution:
-    """Attribute one row, preferring exact SHAP with permutation fallback."""
-    attribution = _shap_exact_row(fitted, frame, row_index)
+    """Attribute one row, preferring SHAP with a permutation-importance fallback."""
+    attribution = _shap_row(fitted, frame, row_index)
     if attribution is not None:
         return attribution
     return _permutation_row(fitted, frame, row_index)
@@ -146,15 +149,14 @@ def explain_flagged_period(
                 feature=name,
                 attribution=value,
                 feature_value=parsed_value,
-                direction="pushes_anomalous" if value < 0 else "pushes_normal",
+                direction=driver_direction(attribution.explainer, value),
             )
         )
-    try:
+    explainer_version = "permutation-builtin"
+    if attribution.explainer == SHAP_METHOD:
         import shap as _shap
 
         explainer_version = str(_shap.__version__)
-    except ImportError:
-        explainer_version = "permutation-builtin"
     return AnomalyExplanation(
         company_id=company_id,
         period_end=period_end,
