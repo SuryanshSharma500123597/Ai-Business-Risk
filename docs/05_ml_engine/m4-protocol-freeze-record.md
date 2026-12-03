@@ -20,6 +20,38 @@ A Windows checkout may convert the line endings to CRLF. Convert them back to LF
 The protocol file is not edited after this. A change in how the run is carried out is recorded here as a
 deviation, with its date and reason, and shown in the evaluation report.
 
+## Implementation clarifications
+
+A **clarification** settles something the protocol does not specify and contradicts nothing it states. A
+**deviation** does something differently from what the protocol states. The six below are clarifications.
+They were recorded on 2026-12-03, before any run, and apply to `scripts/evaluate_anomaly_methods.py`.
+
+1. **Fewer than 10 complete rows.** The application skips anomaly detection for such a series, so the script
+   counts it as a failed series, handled as in protocol section 5. The protocol does not write this condition
+   out. It cannot change a measured value; if it occurs, the series is reported and the verdict is withheld.
+2. **Tied ranking scores in PR-AUC.** The existing `_pr_auc` sorts scores in descending order and keeps the
+   given order within a tie. The script passes periods in time order, so the earlier period ranks first.
+3. **A failed series at either length.** The verdict is withheld for a failure in the 24-month series as well
+   as the 36-month one, following section 5: "If any series errors".
+4. **A series with no false flags.** The share of false flags in the 2 months after the injection is then 0
+   out of 0, which is not defined. The series is left out of that method's average, not counted as 0, and the
+   number left out is reported beside the average. Counting it as 0 would say that none of its false flags
+   came after the injection, and would pull down the figure of whichever method raises fewer false flags. The
+   two methods' averages of this measure, and their difference, can therefore cover different series. This
+   measure plays no part in the verdict.
+5. **Share of flagged periods on clean series.** Each series' own share is averaged with equal weight, as
+   section 6 does for injected series. This differs from pooling all periods only if clean series have
+   different numbers of eligible periods. The figure is one of the verdict conditions in section 8.
+6. **An injected series with no flags at all.** Its precision is strictly 0 out of 0. The script keeps the
+   existing evaluation code's value, 0, and averages it with the other series, unlike item 4. This can lower
+   the average precision of a method that flags nothing in some series. It does not affect the verdict: F1 is
+   correctly 0 for such a series, and PR-AUC does not use flags. In the results file these series have a recall
+   and a false-positive rate of 0.
+
+The script also records the SHA-256 of `backend/ml_engine/evaluate.py` and
+`backend/agents/nodes/orchestration.py`, in addition to the five files in protocol section 10, because it calls
+code in both.
+
 ## Deviations
 
 None.
