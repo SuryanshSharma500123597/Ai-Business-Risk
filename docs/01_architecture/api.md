@@ -265,6 +265,15 @@ recovery can never overwrite a finished analysis. `failed` and `cancelled` do no
 `completed` and `needs_review` are decided by it (guardrail-checked). Startup recovery fails analyses left
 `pending`/`running` by a previous process (`RUN_STATE_INVALID`) and cancels their awaiting run scenarios.
 
+### Anomalies response (addition approved 2026-12-03, Stage 3 M1)
+
+`GET /api/v1/analyses/{id}/anomalies` keeps `enabled` and `items` and adds:
+
+- `status`: `not_requested`, `completed`, `skipped` or `failed`. `enabled` is `true` only for `completed`.
+- `reason`: why a run was skipped or failed, otherwise `null`.
+- `run`: how the model ran (see [agents.md](agents.md), `ml.run`), or `null` when there is none, including
+  analyses stored before this addition.
+
 ## 5. Complete operation index (verified 2026-12-02)
 
 All 39 operations of the running API, checked against its generated OpenAPI document. "Auth" means a

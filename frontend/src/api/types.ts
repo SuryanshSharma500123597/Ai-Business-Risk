@@ -200,6 +200,9 @@ export interface Risks {
 export interface Anomalies {
   enabled: boolean;
   items: { period: string; score: number; top_drivers: Record<string, unknown>[] }[];
+  status?: "not_requested" | "completed" | "skipped" | "failed";
+  reason?: string | null;
+  run?: Record<string, unknown> | null;
 }
 
 export interface Mitigation {

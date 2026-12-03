@@ -115,7 +115,13 @@ def test_no_scenario_run_has_no_report_and_no_mitigations(
     assert report.status_code == 404
     assert report.json()["error"]["code"] == "NOT_FOUND"
     anomalies = _get(api_client, owner, f"/api/v1/analyses/{analysis_id}/anomalies")
-    assert anomalies == {"enabled": False, "items": []}
+    assert anomalies == {
+        "enabled": False,
+        "items": [],
+        "status": "not_requested",
+        "reason": None,
+        "run": None,
+    }
 
 
 def test_include_ml_returns_anomaly_findings(api_client: TestClient, owner: dict[str, str]) -> None:
@@ -124,8 +130,39 @@ def test_include_ml_returns_anomaly_findings(api_client: TestClient, owner: dict
     )["analysis_id"]
     anomalies = _get(api_client, owner, f"/api/v1/analyses/{analysis_id}/anomalies")
     assert anomalies["enabled"] is True
+    assert anomalies["status"] == "completed" and anomalies["reason"] is None
+    assert anomalies["run"]["model"] == "isolation_forest"
+    assert anomalies["run"]["periods_total"] == 24
     for item in anomalies["items"]:
         assert item["period"] and isinstance(item["score"], float)
+
+
+def test_short_history_reports_ml_as_skipped(
+    api_client: TestClient, owner: dict[str, str]
+) -> None:
+    company = _company(api_client, owner, generator_config={"seed": 1001, "periods": 12})
+    analysis_id = _analyse(api_client, owner, company, include_ml=True)["analysis_id"]
+    anomalies = _get(api_client, owner, f"/api/v1/analyses/{analysis_id}/anomalies")
+    assert (anomalies["enabled"], anomalies["status"], anomalies["run"]) == (False, "skipped", None)
+    assert "complete feature row" in anomalies["reason"]
+
+
+def test_model_failure_is_reported_and_the_analysis_completes(
+    api_client: TestClient, owner: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def broken(*_: Any, **__: Any) -> Any:
+        raise RuntimeError("secret detail")
+
+    monkeypatch.setattr("backend.agents.nodes.orchestration.fit_isolation_forest", broken)
+    company = _company(api_client, owner)
+    analysis_id = _analyse(api_client, owner, company, include_ml=True)["analysis_id"]
+    assert _get(api_client, owner, f"/api/v1/analyses/{analysis_id}/risks")["composite"]
+    anomalies = _get(api_client, owner, f"/api/v1/analyses/{analysis_id}/anomalies")
+    assert anomalies["status"] == "failed" and "RuntimeError" in anomalies["reason"]
+    assert "secret detail" not in anomalies["reason"]
+    layers = _get(api_client, owner, f"/api/v1/analyses/{analysis_id}/explanations")["layers"]
+    shap = next(layer for layer in layers if layer["layer"] == "shap")
+    assert shap["payload"]["reason"] == anomalies["reason"]
 
 
 def test_trace_lists_node_steps_and_events(api_client: TestClient, owner: dict[str, str]) -> None:

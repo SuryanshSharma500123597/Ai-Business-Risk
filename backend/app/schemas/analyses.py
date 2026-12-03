@@ -212,6 +212,9 @@ class AnomaliesOut(BaseModel):
 
     enabled: bool
     items: list[AnomalyOut]
+    status: Literal["not_requested", "completed", "skipped", "failed"]
+    reason: str | None = None
+    run: dict[str, Any] | None = None
 
 
 class MitigationOut(BaseModel):

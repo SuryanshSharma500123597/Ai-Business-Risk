@@ -190,7 +190,7 @@ def shap_layer(state: RiskState) -> ExplanationLayer:
             "shap", "anomaly detection was not requested for this analysis (include_ml=false)"
         )
     if state.ml is None:
-        skipped = next((e for e in events if e.action == "skipped"), None)
+        skipped = next((e for e in events if e.action in ("skipped", "failed")), None)
         reason = (
             str(skipped.detail)
             if skipped is not None
@@ -215,7 +215,8 @@ def shap_layer(state: RiskState) -> ExplanationLayer:
         for anomaly in sorted(state.ml.anomalies, key=lambda a: a.period)
     ]
     caveats = [CAUSALITY_DISCLAIMER, ANOMALY_RISK_DISCLAIMER, EXPLAINER_NOT_RECORDED_CAVEAT]
-    caveats.extend(str(e.detail) for e in events if e.action in ("imputed", "partial"))
+    noted = ("imputed", "partial", "explanation_failed")
+    caveats.extend(str(e.detail) for e in events if e.action in noted)
     return ExplanationLayer(
         "shap",
         {

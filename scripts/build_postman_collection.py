@@ -525,7 +525,8 @@ def results() -> dict[str, Any]:
         request("Anomalies (ML off)", "GET", "/api/v1/analyses/{{plain_analysis_id}}/anomalies",
                 tests="\n".join([status(200),
                                  'pm.test("disabled, no items", () => pm.expect(pm.response.json())'
-                                 ".to.eql({enabled: false, items: []}));"])),
+                                 ".to.eql({enabled: false, items: [], status: 'not_requested',"
+                                 " reason: null, run: null}));"])),
         request("Mitigations", "GET", "/api/v1/analyses/{{params_analysis_id}}/mitigations",
                 tests="\n".join([
                     status(200), has_keys("items"),

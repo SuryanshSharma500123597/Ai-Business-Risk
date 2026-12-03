@@ -22,9 +22,11 @@ a propagating ``AppError`` respectively (M1b/M1c behaviour, unchanged).
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any
 
 import pandas as pd
+import sklearn
 from langgraph.types import Command
 from pydantic import ValidationError
 
@@ -36,6 +38,8 @@ from backend.agents.state import (
     GuardrailEvent,
     MLAnomaly,
     MLFindings,
+    MLRunMetadata,
+    MLUnscoredPeriod,
     PlanItem,
     RunConfig,
     RunCounters,
@@ -43,12 +47,15 @@ from backend.agents.state import (
     SupervisorPlan,
 )
 from backend.data_engine.contracts import CompanyDataset
+from backend.ml_engine.contracts import FEATURE_SCHEMA_VERSION, MODEL_VERSION
 from backend.ml_engine.explain import explain_flagged_period
-from backend.ml_engine.features import build_feature_frame
+from backend.ml_engine.features import build_feature_frame, fingerprint_frame
 from backend.ml_engine.models import (
     fit_isolation_forest,
     threshold_from_expected_rate,
 )
+
+logger = logging.getLogger(__name__)
 
 #: The four frozen specialists, in topology order.
 SPECIALIST_AGENTS: tuple[str, ...] = ("financial", "market", "operational", "macro")
@@ -319,6 +326,125 @@ def _ml_events(
     return events
 
 
+def _unscored_periods(frame: pd.DataFrame, labels: list[str]) -> list[MLUnscoredPeriod]:
+    """Why each incomplete feature row was left out. Rows follow the sorted period order."""
+    base_columns = [c for c in frame.columns if not c.endswith(_ROLLING_SUFFIXES)]
+    unscored: list[MLUnscoredPeriod] = []
+    for position, label in enumerate(labels):
+        missing = frame.iloc[position].isna()
+        if not missing.any():
+            continue
+        ratios = [c for c in base_columns if missing[c]]
+        unscored.append(
+            MLUnscoredPeriod(
+                period=label,
+                reason="missing_ratio" if ratios else "insufficient_history",
+                missing_features=ratios,
+            )
+        )
+    return unscored
+
+
+def _score_anomalies(
+    periods: list[Any], expected_rate: float, notes: list[tuple[str, str, str]]
+) -> MLFindings | None:
+    """Fit, score and explain. Appends domain notes; returns ``None`` when skipped."""
+    built = build_feature_frame(periods)
+    frame, imputed = _impute_undefined_leverage(built, periods)
+    complete_rows = len(frame.dropna())
+    if complete_rows < MIN_ML_COMPLETE_ROWS:
+        detail = (
+            f"anomaly detection skipped: {complete_rows} complete feature row(s) from "
+            f"{len(periods)} period(s); at least {MIN_ML_COMPLETE_ROWS} are required "
+            "(the first 7 periods lack rolling features, so annual series are too short)"
+        )
+        notes.append(("degrade", "skipped", detail))
+        return None
+    if imputed:
+        notes.append(
+            (
+                "info",
+                "imputed",
+                f"{imputed} of {len(periods)} period(s) have EBITDA <= 0; debt_to_ebitda "
+                f"is undefined there and was set to the worst-band sentinel "
+                f"{UNDEFINED_LEVERAGE_SENTINEL:g} so the period is still scored",
+            )
+        )
+    base_columns = [c for c in frame.columns if not c.endswith(_ROLLING_SUFFIXES)]
+    undefined = int(frame[base_columns].isna().any(axis=1).sum())
+    if undefined:
+        notes.append(
+            (
+                "degrade",
+                "partial",
+                f"{undefined} of {len(periods)} period(s) have a missing or undefined "
+                "base ratio and are excluded from anomaly scoring",
+            )
+        )
+    fitted = fit_isolation_forest(frame)
+    scored = frame.dropna().reset_index(drop=True)
+    kept = list(frame.dropna().index)  # positions within the sorted frame
+    order = sorted(range(len(periods)), key=lambda i: _period_end(periods[i]))
+    labels = [_period_end(periods[i]) for i in order]
+    scores = fitted.anomaly_scores(scored)
+    decisions = fitted.decision_values(scored)
+    threshold = threshold_from_expected_rate(fitted.train_decision, expected_rate)
+    anomalies: list[MLAnomaly] = []
+    unexplained: list[str] = []
+    for j, (score, decision) in enumerate(zip(scores, decisions, strict=True)):
+        if -decision >= threshold:
+            period_label = labels[kept[j]]
+            try:
+                explanation = explain_flagged_period(
+                    fitted, scored, j, period_end=period_label, top_k=5
+                )
+                drivers = [
+                    SHAPDriver(feature=driver.feature, value=float(driver.attribution))
+                    for driver in explanation.drivers
+                ]
+            except Exception as exc:  # noqa: BLE001 - keep the flag without drivers
+                unexplained.append(type(exc).__name__)
+                drivers = []
+            anomalies.append(
+                MLAnomaly(period=period_label, score=float(score), top_drivers=drivers)
+            )
+    if unexplained:
+        kinds = ", ".join(sorted(set(unexplained)))
+        logger.warning("anomaly explanation failed: %s", kinds)
+        notes.append(
+            (
+                "degrade",
+                "explanation_failed",
+                f"{len(unexplained)} flagged period(s) could not be explained ({kinds}); "
+                "they are kept without drivers",
+            )
+        )
+    column = "debt_to_ebitda"
+    filled = built[column].isna() & frame[column].notna()
+    settings = fitted.config
+    run = MLRunMetadata(
+        model="isolation_forest",
+        model_version=MODEL_VERSION,
+        feature_schema_version=FEATURE_SCHEMA_VERSION,
+        feature_count=len(fitted.feature_names),
+        library_version=sklearn.__version__,
+        n_estimators=int(settings["n_estimators"]),
+        max_samples=str(settings["max_samples"]),
+        max_features=float(settings["max_features"]),
+        random_state=fitted.random_state,
+        expected_anomaly_rate=expected_rate,
+        threshold=threshold,
+        periods_total=len(periods),
+        periods_scored=len(scored),
+        unscored_periods=_unscored_periods(frame, labels),
+        imputed_periods=[label for label, was in zip(labels, filled, strict=True) if was],
+        input_fingerprint=fingerprint_frame(
+            frame, config={**settings, "expected_anomaly_rate": expected_rate}
+        ),
+    )
+    return MLFindings(anomalies=anomalies, run=run)
+
+
 def make_ml_anomaly_node(*, expected_rate: float = EXPECTED_ANOMALY_RATE) -> Any:
     """Build the deterministic ``ml_anomaly`` node (owner of ``ml``).
 
@@ -334,6 +460,11 @@ def make_ml_anomaly_node(*, expected_rate: float = EXPECTED_ANOMALY_RATE) -> Any
     ``UNDEFINED_LEVERAGE_SENTINEL`` and reported in an ``imputed`` info event; periods still
     unscoreable because some other base ratio is undefined or missing are reported in a
     ``partial`` degrade event.
+
+    A successful run records its settings, threshold, scored and unscored periods and an input
+    fingerprint in ``ml.run``. A failure while preparing, fitting or scoring does not fail the
+    analysis: ``ml`` stays ``None`` and a ``failed`` degrade event names the error type. A failed
+    explanation keeps the flag without drivers (``explanation_failed``).
     """
 
     def ml_anomaly(state: GraphState) -> dict[str, Any]:
@@ -342,63 +473,25 @@ def make_ml_anomaly_node(*, expected_rate: float = EXPECTED_ANOMALY_RATE) -> Any
         if not cfg.include_ml or state.get("status") == "failed" or data is None or data.blocked:
             return {"guardrail_events": _ml_events(state, [])}
         dataset = CompanyDataset.model_validate(data.financials)
-        periods = dataset.periods
-        frame, imputed = _impute_undefined_leverage(build_feature_frame(periods), periods)
-        complete_rows = len(frame.dropna())
-        if complete_rows < MIN_ML_COMPLETE_ROWS:
-            detail = (
-                f"anomaly detection skipped: {complete_rows} complete feature row(s) from "
-                f"{len(periods)} period(s); at least {MIN_ML_COMPLETE_ROWS} are required "
-                "(the first 7 periods lack rolling features, so annual series are too short)"
-            )
-            return {"guardrail_events": _ml_events(state, [("degrade", "skipped", detail)])}
         notes: list[tuple[str, str, str]] = []
-        if imputed:
-            notes.append(
-                (
-                    "info",
-                    "imputed",
-                    f"{imputed} of {len(periods)} period(s) have EBITDA <= 0; debt_to_ebitda "
-                    f"is undefined there and was set to the worst-band sentinel "
-                    f"{UNDEFINED_LEVERAGE_SENTINEL:g} so the period is still scored",
-                )
-            )
-        base_columns = [c for c in frame.columns if not c.endswith(_ROLLING_SUFFIXES)]
-        undefined = int(frame[base_columns].isna().any(axis=1).sum())
-        if undefined:
+        try:
+            findings = _score_anomalies(dataset.periods, expected_rate, notes)
+        except Exception as exc:  # noqa: BLE001 - ML is optional; never fail the analysis
+            # Only the error type is recorded: messages can carry company values.
+            kind = type(exc).__name__
+            logger.warning("anomaly detection failed: %s", kind)
             notes.append(
                 (
                     "degrade",
-                    "partial",
-                    f"{undefined} of {len(periods)} period(s) have a missing or undefined "
-                    "base ratio and are excluded from anomaly scoring",
+                    "failed",
+                    f"anomaly detection failed ({kind}); this run has no anomaly findings",
                 )
             )
-        fitted = fit_isolation_forest(frame)
-        scored = frame.dropna().reset_index(drop=True)
-        kept = list(frame.dropna().index)  # positions within the sorted frame
-        order = sorted(range(len(periods)), key=lambda i: _period_end(periods[i]))
-        scores = fitted.anomaly_scores(scored)
-        decisions = fitted.decision_values(scored)
-        threshold = threshold_from_expected_rate(fitted.train_decision, expected_rate)
-        anomalies: list[MLAnomaly] = []
-        for j, (score, decision) in enumerate(zip(scores, decisions, strict=True)):
-            if -decision >= threshold:
-                period_label = _period_end(periods[order[kept[j]]])
-                explanation = explain_flagged_period(
-                    fitted, scored, j, period_end=period_label, top_k=5
-                )
-                drivers = [
-                    SHAPDriver(feature=driver.feature, value=float(driver.attribution))
-                    for driver in explanation.drivers
-                ]
-                anomalies.append(
-                    MLAnomaly(period=period_label, score=float(score), top_drivers=drivers)
-                )
-        return {
-            "ml": MLFindings(anomalies=anomalies),
-            "guardrail_events": _ml_events(state, notes),
-        }
+            findings = None
+        update: dict[str, Any] = {"guardrail_events": _ml_events(state, notes)}
+        if findings is not None:
+            update["ml"] = findings
+        return update
 
     return ml_anomaly
 
