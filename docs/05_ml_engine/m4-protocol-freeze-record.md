@@ -9,7 +9,9 @@
 | Size | 9228 bytes |
 | Hashed form | UTF-8 with LF line endings (the form Git stores) |
 | Code commit at freeze | `76b74fb818bc3a78c729414be8540b2e9f95ea41` |
-| Run status | Not run, and not authorised |
+| Run status | Run once on 2026-12-03 with the owner's approval, at commit `bc3e9e7ffa261482901de17d535ffa98feea6fb4`; no series failed; no deviation |
+| Outputs | [m4-evaluation-report.md](m4-evaluation-report.md) and `m4-results.json` |
+| After the run | [m4-post-hoc-notes.md](m4-post-hoc-notes.md), not part of the protocol |
 
 A Windows checkout may convert the line endings to CRLF. Convert them back to LF before checking the hash:
 
@@ -17,8 +19,9 @@ A Windows checkout may convert the line endings to CRLF. Convert them back to LF
 .\.venv\Scripts\python.exe -c "import hashlib,pathlib; print(hashlib.sha256(pathlib.Path('docs/05_ml_engine/m4-anomaly-evaluation-protocol.md').read_bytes().replace(b'\r\n', b'\n')).hexdigest())"
 ```
 
-The protocol file is not edited after this. A change in how the run is carried out is recorded here as a
-deviation, with its date and reason, and shown in the evaluation report.
+The protocol file is not edited after this, so its status line still reads as it did when frozen. A change
+in how the run is carried out is recorded here as a deviation, with its date and reason, and shown in the
+evaluation report.
 
 ## Implementation clarifications
 
