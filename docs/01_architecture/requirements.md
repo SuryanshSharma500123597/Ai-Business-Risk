@@ -47,3 +47,32 @@
 - Threshold bands, twin assumptions, breach defaults are engineering choices — always disclosed in
   outputs (never presented as calibrated).
 - The platform is decision support; outputs carry the not-financial-advice disclaimer (spec §23).
+
+## 4. Verified implementation status (added 2026-12-02)
+
+The tables above are the frozen Phase 1 requirements and are unchanged. Status against the code:
+
+| ID | Status |
+|---|---|
+| FR1 | Implemented for synthetic companies and manual JSON (API); EDGAR import deferred |
+| FR2, FR3 | Implemented and tested (registry 1.2.0: 40 metrics, 7 dimensions, custom weights) |
+| FR4 | Implemented as an optional, experimental Isolation Forest with SHAP drivers; the baseline is an evaluation tool |
+| FR5 | Implemented (text scenarios always await confirmation) |
+| FR6 | Implemented |
+| FR7 | Implemented as deterministic, library-grounded mitigations |
+| FR8 | Implemented with a limit: a numeric mismatch sets `needs_review`; there is no regeneration because the report is deterministic |
+| FR9 | Implemented |
+| FR10 | Implemented (Stage 4C): persisted per-analysis `seq`, replay by `Last-Event-ID`, polling fallback |
+| FR11 | Implemented |
+| FR12 | Deferred |
+| FR13 | Implemented: without an LLM the numeric pipeline completes and agent steps degrade |
+| FR14 | Not implemented (no multi-scenario comparison matrix) |
+| NFR1, NFR2 | Implemented and tested (golden and property tests) |
+| NFR3 | Overall backend coverage 96% (app, agents, observability, database, core); per-package targets were not re-measured |
+| NFR4 | Not measured |
+| NFR6 | Met: no secrets in tracked files (pattern scan), `.env.example` lists names only |
+| NFR7 | Ruff and mypy clean locally; no CI |
+| NFR9 | Met by design (five providers behind one interface); the GLM adapter was not exercised live |
+| NFR10 | Not re-verified in this pass |
+
+Full register: [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md).

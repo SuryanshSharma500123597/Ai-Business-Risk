@@ -1,5 +1,16 @@
 # System Architecture — AI Business Risk (Phase 1 freeze)
 
+> **Implementation status (verified 2026-12-02).** This document is the Phase 1 design. Differences in the
+> system as built: (1) **SSE progress does not use an in-process event bus.** Events are persisted in the
+> `run_events` table and the SSE endpoint reads them (replay by `Last-Event-ID`; polling fallback at `/progress`).
+> (2) The frontend is React 19, TypeScript, Vite, React Router, TanStack Query and ECharts (no Tailwind) and is
+> not part of `docker-compose.yml`. (3) `Dockerfile` and `docker-compose.yml` exist but have **never been run**;
+> no reverse proxy, TLS or static hosting is configured. (4) The backend must run as **one process**: paused
+> runs, rate limits and the stream cap live in process memory. (5) Guardrail 13 is a token budget plus a run
+> timeout (no cost ceiling). (6) `/metrics` is not implemented. Current status of every area:
+> [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md); explained flows:
+> [ARCHITECTURE_WALKTHROUGH.md](../ARCHITECTURE_WALKTHROUGH.md).
+
 **Status:** Frozen at Phase 1. Changes require the change-control procedure (state the change, impact,
 affected files, replacement — wait for approval).
 

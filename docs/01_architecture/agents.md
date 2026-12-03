@@ -1,5 +1,16 @@
 # Agent Architecture — AI Business Risk (Phase 1 freeze)
 
+> **Implementation status (verified 2026-12-02).** The graph, state contract and the audit/guardrail event
+> model below are implemented. Not as drawn: (1) the **tool registry and executor are not connected** to the
+> graph, so specialists produce commentary with empty `drivers` and the per-agent tool-call, tool-timeout and
+> permission rules are not active at run time; (2) the specialist **order is fixed** in code and the supervisor
+> gate allows **one** bounded replan; (3) **guardrail 11** (human-review triggers) and **guardrail 13**
+> (token budget and run timeout) are implemented, while "agents disagree" is not evaluable and there is no
+> cost ceiling; (4) mitigations and the report are deterministic templates, and a numeric mismatch sets
+> `needs_review` instead of regenerating; (5) an analysis paused for a scenario confirmation keeps the analysis
+> status `running` (`awaiting_confirmation` is a run and scenario status). Guardrail status table:
+> [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#guardrails).
+
 **Status:** Frozen at Phase 1. Implements spec §16; finalized here to implementation-level contracts.
 
 ## 1. Run state schema (`RiskState`) — frozen

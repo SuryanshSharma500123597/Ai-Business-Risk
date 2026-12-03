@@ -1,5 +1,17 @@
 # Testing Strategy — AI Business Risk (Phase 1 freeze)
 
+> **Update (2026-12-03).** Backend suite on SQLite: **1741 passed, 2 skipped** (V4FinBench tests needing `pyarrow`
+> or the protocol interpreter); frontend 94 passed; Ruff and mypy clean (247 files). In a copy without local datasets,
+> tests that need them skip. The PostgreSQL and coverage figures below were not re-measured.
+>
+> **Verified test status (2026-12-02).** Backend suite on SQLite: **1588 passed**. Integration suite on
+> PostgreSQL 18.3 (disposable cluster): **433 passed**. Frontend (Vitest): **94 passed**; TypeScript, ESLint,
+> Ruff and mypy clean. Backend line coverage 96% across `app`, `agents`, `observability`, `database` and
+> `core` (measured before the final recovery fix). The statement in section 6 that `FakeChatModel` agent tests
+> and a PostgreSQL run "do not exist yet" is outdated: both exist (the PostgreSQL run uses an external
+> test plugin kept under `.tmp/`, not a pytest marker). Still absent: CI, load tests, browser end-to-end tests,
+> live-provider smoke runs. Details: [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#testing).
+
 **Status:** Frozen at Phase 1. Executed from Phase 2 onward. Framework: pytest (+ pytest-cov,
 hypothesis where valuable — a Phase-1 plan only, see the note below). Frontend: Vitest + Playwright (Phase 11/12).
 

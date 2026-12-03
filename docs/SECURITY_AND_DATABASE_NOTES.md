@@ -30,8 +30,10 @@ Verified against the code in this working tree. Tests: `backend/tests/unit/test_
   If the email already belongs to a user the script **refuses**, because anyone can pre-register an address.
   Pass `--promote` only after verifying the account is the intended administrator's; it then grants the role and
   resets the password. Existing tokens are not revoked by either action.
-- No endpoint currently behaves differently for admins. Admin-only behaviour is not implemented yet
-  (decision for Phase E; company access is strictly owner-scoped, admins included).
+- Admin-specific behaviour is small and deliberate *(corrected 2026-12-02; this section used to say there was
+  none)*: an admin can read **every** audit entry (analysts see only the entries they caused) and may create
+  a new version of a weight set they did not create. Company, analysis, scenario, stress-test, trace and
+  progress access is strictly owner-scoped, admins included.
 
 ## Password storage
 
@@ -138,3 +140,40 @@ created there; nothing on that server was modified (only `pg_database`/`pg_roles
 starts uvicorn. The variable defaults to empty so `docker compose down`/`ps` still work when it is unset (the
 container then exits with a clear message). The database port is published on `127.0.0.1` only. The compose
 command was not executed here (no container run was performed).
+
+## Additions since Phase B and the 2026-12-02 audit
+
+Verified against the code and the test suite on 2026-12-02.
+
+**Progress journal and SSE (Stage 4C).**
+- `GET /analyses/{id}/progress` and `GET /analyses/{id}/events` use the same bearer token and owner check as every
+  other analysis route; another user's id returns `404`, an unauthenticated call `401`. A token in the query
+  string is not accepted.
+- The SSE endpoint authenticates and checks ownership in one short database session, then holds no connection
+  while streaming. It ends when the terminal event is delivered, when the client disconnects, or when the token
+  expires (it first sends `auth_expired`). Each user may have 5 open streams **per process**.
+- Event payloads hold names, counts and statuses only: no prompts, model output, scenario text or state values.
+
+**Run limits (guardrail 13).** `RUN_BUDGET_TOKENS` (default 200000) and `RUN_TIMEOUT_SECONDS` (default 600) are
+positive integers stored with each analysis. A stop is a structured `GUARDRAIL_BLOCKED` error and keeps the
+partial trace. Providers that report no token usage are never limited by the token budget (usage is not
+estimated). There is no cost ceiling.
+
+**Startup recovery.** At startup every `pending` or `running` analysis is failed (`RUN_STATE_INVALID`) in one
+transaction together with its `failed` journal event and the cancellation of its own run-origin scenarios
+(corrected 2026-12-02: these were previously two transactions). Standalone scenarios are untouched and no
+confirmation audit entry is written. Because it fails *all* unfinished analyses, it is unsafe with more than one
+backend instance or with overlapping deployments.
+
+**Known security gaps (audit 2026-12-02, none fixed by the documentation work).**
+
+| Severity | Gap |
+|---|---|
+| Medium | No limit on concurrent analyses, or on standalone scenario translation and stress runs, per user or globally; registration is open and unverified |
+| Medium | Throttling is in-process and keyed on the connecting address: behind a proxy that hides client addresses the per-IP limits become global (configure the proxy headers and trusted addresses, or disable the per-IP limits) |
+| Medium | No security headers or Content-Security-Policy; the token lives in `sessionStorage` (no XSS sink was found in the frontend) |
+| Medium | No server-side logout, token revocation or refresh tokens (tokens simply expire after 60 minutes) |
+| Low | `/docs`, `/redoc` and `/openapi.json` are public; no request-body size limit in the application; default development database credentials appear in `backend/core/config.py` and `docker-compose.yml` |
+| Info | `joblib.load` is used on local model artifacts by research code only (not on any request path) |
+
+Not performed: dependency vulnerability scanning, penetration testing, HTTPS behaviour.

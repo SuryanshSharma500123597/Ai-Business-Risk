@@ -1,5 +1,7 @@
 # Quantitative Risk Engine — Formula Registry (Phase 1 freeze)
 
+> **Status note (2026-12-02).** The code's current `REGISTRY_VERSION` is **`1.2.0`** (40 metrics in 7 dimensions: financial strength 9, liquidity 5, market 8, credit 5, operational 6, concentration 3, macro 4); the text below was written for `1.0.0` and its version statements are historical. Dimension scores are the mean of the available metric scores, the default composite weights are equal (1/7 each), and severity bands are 25 / 50 / 75. Where this document and `backend/risk_engine/` differ, the code and its golden tests are authoritative. See [../PROJECT_GUIDE.md](../PROJECT_GUIDE.md#5-how-the-risk-engine-calculates-risk).
+
 **Status:** Frozen at Phase 1. Pure functions in `backend/risk_engine/`. Definitions follow standard
 conventions (see [phase-0-research.md](../00_research/phase-0-research.md) §6). Every formula has a
 hand-computed fixture test enforced against the registry (NFR2, implemented in Phase 4). The frozen

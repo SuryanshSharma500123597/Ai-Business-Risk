@@ -95,3 +95,24 @@ Calibration (Phase 3 task): sector template ranges checked against EDGAR-derived
 | **FD-1 Currency** | Synthetic default **INR (₹)**; currency is a per-company attribute, fully configurable (USD/EUR supported). FX translation only when mixing sources (e.g., USD EDGAR company with INR display) uses `DEXINUS` as-of-period rate and is disclosed in the coverage report. |
 | **FD-2 EDGAR scope** | EDGAR import **is in MVP scope (Phase 3)** as a *secondary, feature-flagged* path (`ENABLE_EDGAR=true` default off in dev). Rationale: keyless, public-domain, strengthens the research story with real filings. The synthetic path remains primary and the system must be fully functional offline (R4). |
 | **FD-3 Confirm UX** | AI-translated scenarios **always** require explicit user confirmation (API `POST …/confirm`); form-based and preset scenarios run directly. Frozen in the API contract. |
+
+> **Implementation status note (recorded 2026-12-03 in the Phase 3 documentation check — not part of the frozen
+> specification above).** Checked against `backend/data_engine/` and its callers. Matching the code: the canonical
+> field list, the nine required concepts and the 70% gate, the 0.5% identity tolerance, the +/-0.01 share
+> tolerance, the cache layout and checksum index, and the per-source throttles and cache lifetimes (EDGAR 8 req/s
+> and 24 h, FRED 1 s and 7 d, Stooq 2 s and 24 h, Yahoo 5 s and 24 h, World Bank 1 s and 30 d). Differences:
+> (1) only the **synthetic** generator is called by the application (`app/services/companies.py`); the FRED, Stooq,
+> Yahoo, World Bank and EDGAR adapters, the cache and the market and macro input builders are not imported by the
+> app services or the workflow, so live runs have no market or macro series and at least 8 of the 40 metrics are
+> unevaluable (see [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#known-defects-and-risks)); (2) FD-2 (EDGAR import
+> in MVP scope) is superseded: the adapter exists behind `ENABLE_EDGAR` (default off) but the import endpoint is
+> deferred; (3) the generator's default is 24 monthly periods (allowed 12 to 36), not 36, and quarterly generation
+> is rejected; (4) the "minimum 8 periods for ML" is only a validation warning (`ML_PERIODS_SHORT`); the Isolation
+> Forest step itself needs at least 10 complete feature rows and otherwise skips with a recorded reason; (5) an
+> expired cache entry is used when the source is offline or unavailable and is flagged as `STALE_CACHE`, rather than
+> being dropped.
+>
+> **Later changes (2026-12-03).** Seven defects in the EDGAR, Stooq and Yahoo adapters were fixed and tested offline,
+> and manual financial periods are now validated on write ([API](api.md)). Current behaviour and what remains unused
+> are in [DATA_INGESTION_STATUS.md](../DATA_INGESTION_STATUS.md); datasets are listed in
+> [DATASET_REGISTER.md](../DATASET_REGISTER.md).

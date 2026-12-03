@@ -1,6 +1,16 @@
 # API Specification — AI Business Risk (Phase 1 freeze)
 
 **Status:** Frozen at Phase 1. REST under `/api/v1`, FastAPI (OpenAPI auto-docs at `/docs`).
+
+> **Implementation status (verified 2026-12-02).** The running API has **39 operations**, counted from its
+> OpenAPI document; every one is in this document. Described here but **not implemented** (deferred by
+> decision): `POST /companies/{id}/edgar-import`, `POST /scenarios/{id}/simulate`,
+> `GET /simulations/{id}` and `GET /metrics`. Corrections to the original text: `POST /analyses/{id}/stress-tests`
+> runs synchronously and returns `200` with the full result (not `202`); cancelling is allowed only for a
+> `pending` analysis or one paused for scenario confirmation (section 4). Additions since Phase 1: list and
+> history endpoints, breach policies, weights, `/progress` and `/events` (section 3). Where this document and
+> the code differ, the code and the generated `/openapi.json` are authoritative. See also
+> [../DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md).
 Auth arrives in Phase 12; every endpoint below already reserves the header contract.
 
 ## 1. Conventions (frozen)
@@ -49,7 +59,24 @@ Auth arrives in Phase 12; every endpoint below already reserves the header contr
 
 `GET /api/v1/companies` → `{ "total": int, "items": [CompanySummary] }`
 `GET /api/v1/companies/{id}` → company + periods list + latest coverage report.
-`POST /api/v1/companies/{id}/edgar-import` *(Phase 3, feature-flagged)* `{ "cik": "0000320193" }` → 202 import job.
+`POST /api/v1/companies/{id}/edgar-import` *(Phase 3, feature-flagged)* `{ "cik": "0000320193" }` → 202 import job. **Not implemented (deferred).**
+
+#### Manual financial periods
+
+`POST /api/v1/companies/{id}/financials` `{ "financials": [ ... ], "currency": "INR|USD|EUR", "unit": "units" }`.
+`currency` and `unit` are optional confirmations (added 2026-12-03). Nothing is converted or rescaled.
+
+- **Invalid** (`VALIDATION_ERROR`, nothing stored): a currency other than the company's; a source named `synthetic`
+  or `edgar`; a period ending after today; a duration far from its frequency; a period with no values; negative
+  revenue, cash, receivables, inventory, payables, assets, liabilities or debt; mixed frequencies; overlapping
+  periods. Rule failures are listed in `error.details.errors` as `{severity, code, detail, period_index}`.
+  Messages name fields, not values.
+- **Suspicious** (stored as supplied; listed in `coverage_report.warnings`): unusual duration; negative COGS, opex,
+  interest expense or D&A; a period with low coverage; zero revenue or total assets; a part larger than its total;
+  a fiscal year far from the period end; a gap between periods; a more than 10x change in revenue or total assets.
+- Negative net income, equity, EBIT, EBITDA, gross profit, tax and cash flows are accepted without a finding.
+- Without `currency` or `unit`, the response adds `CURRENCY_UNCONFIRMED` or `UNIT_UNCONFIRMED`. The confirmation is
+  not stored, so later coverage reports do not carry it.
 
 ### Analyses
 
@@ -79,6 +106,18 @@ Auth arrives in Phase 12; every endpoint below already reserves the header contr
      "llm_calls": [ { "provider", "model", "purpose", "tokens_in", "tokens_out", "latency_ms" } ],
      "guardrail_events": [ { "seq", "rule", "severity", "action", "detail" } ] }`
 
+`GET /api/v1/analyses/{id}/progress?after=<seq>&limit=<n>` — the progress journal after a cursor
+(polling fallback for the SSE stream, §3). `after` is the last `seq` already received (default `-1`:
+from the start; it is a **cursor, not an offset**), `limit` default 50, max 200 (`422
+VALIDATION_ERROR` outside the bounds).
+→ `{ "events": [ <event> ], "last_seq": int, "status": "<analysis status>"|null, "terminal": bool }`.
+`events` are in `seq` order, each the same object the SSE stream sends in `data` (§3); `last_seq` is
+the cursor to pass as `after` next (`after` itself when nothing is newer); `terminal` is `true` when
+the analysis is over **and** this page reaches its end, so nothing will ever follow. Read-only; owner
+only (`404` otherwise).
+
+`GET /api/v1/analyses/{id}/events` — the same journal as a Server-Sent Events stream (§3).
+
 ### Scenarios & stress
 
 `GET /api/v1/scenarios/presets` → `[ { "preset_id", "name", "params", "description" } ]`
@@ -91,11 +130,45 @@ Auth arrives in Phase 12; every endpoint below already reserves the header contr
 `POST /api/v1/scenarios/{id}/cancel` → `200`.
 
 `POST /api/v1/scenarios/{id}/simulate` → `202 { "simulation_id" }` (twin run for that scenario alone)
-→ `GET /api/v1/simulations/{id}` → trajectories + KPIs.
+→ `GET /api/v1/simulations/{id}` → trajectories + KPIs. **Not implemented (deferred); stress tests below cover the
+use case.**
 
-`POST /api/v1/analyses/{id}/stress-tests` `{ "scenario_id": "uuid" }` → `202 { "stress_test_id" }`
+`POST /api/v1/analyses/{id}/stress-tests` `{ "scenario_id": "uuid" }` → **`200` with the full stress-test result
+(it runs synchronously; the original text said `202 { "stress_test_id" }`)**
 `GET /api/v1/stress-tests/{id}` → baseline/stressed trajectories, KPI comparison, breaches, waterfall,
 dimension deltas.
+
+#### Extension (Stage 4A, additive; not part of the frozen set above): scenario and stress history
+
+Read-only lists of what the existing workflow already stores (no new table or migration). Both answer
+`{ "total", "items" }`, newest first (`created_at` descending, `id` as tie-break), with `limit` (1..200,
+default 50) and `offset` (>= 0). The analysis must belong to the caller's company; anything else is
+`404 NOT_FOUND`, as for every other `/analyses/{id}` route. They work in any analysis state, including a
+run paused for confirmation.
+
+`GET /api/v1/analyses/{id}/scenarios` → every stored scenario of the analysis, from both origins:
+
+```text
+{ "id", "name", "type": "preset|form|ai", "origin": "run|standalone",
+  "status": "validated|awaiting_confirmation|cancelled",
+  "params": {...}, "clamped": [str], "mapping_notes": [str], "source_text": str|null,
+  "created_at", "updated_at" }
+```
+
+- `origin = run`: sent with the analysis request (`preset`/`params`) or created by the run's confirmation
+  pause (`text`); `standalone`: added later with `POST /analyses/{id}/scenarios`.
+- `status = awaiting_confirmation`: `params` and `mapping_notes` are the **translated** values to review
+  before `POST /scenarios/{id}/confirm`. After a confirmation the same row is `validated` with the
+  confirmed `params`; an `ai` scenario that is `validated` has therefore been confirmed.
+- Only `validated` scenarios can be used by `POST /analyses/{id}/stress-tests`.
+
+`GET /api/v1/analyses/{id}/stress-tests` → every stored stress test of the analysis, as a summary
+(trajectories, KPIs and the waterfall stay at `GET /stress-tests/{id}`):
+
+```text
+{ "id", "analysis_id", "scenario_id", "scenario_name", "horizon_months", "breach_policy_id": str|null,
+  "breached_rules": [str], "rules_evaluated": int, "result_hash", "created_at" }
+```
 
 ### Weights, audit, health
 
@@ -103,25 +176,140 @@ dimension deltas.
 (Σ=1 validated) · `PUT /api/v1/weights/{id}` (new version row).
 `GET /api/v1/audit?object_type=&object_id=&limit=&offset=` → audit entries.
 `GET /api/v1/health` → `{ "status": "ok", "db": true, "llm": "configured|not_configured", "version" }`.
-`GET /metrics` — Prometheus (Phase 12), unauthenticated, internal network only.
+`GET /metrics` — Prometheus (Phase 12), unauthenticated, internal network only. **Not implemented (deferred).**
 
-## 3. SSE progress stream (frozen)
+## 3. Progress journal: polling and SSE stream (implemented in Stage 4C)
 
-`GET /api/v1/analyses/{id}/events` — `text/event-stream`; heartbeat comment every 15 s; client
-disconnect tolerant; replay from `Last-Event-ID` (events persisted with monotonic `seq`).
+This section replaces the Phase 1 draft of the stream with what is implemented. Every analysis has an
+append-only **journal** of progress events (`run_events`, see database.md §4). It is a *live view*: the
+canonical record of a run stays `/trace` (steps, LLM calls, guardrail events) and the results endpoints;
+the journal never changes a score or a result.
 
-```text
-event: run_started      data: {"analysis_id","seq","ts"}
-event: node_started     data: {"analysis_id","seq","node","agent"}
-event: node_completed   data: {"analysis_id","seq","node","status":"ok|degraded","latency_ms","summary"}
-event: guardrail_event  data: {"analysis_id","seq","rule","severity","action","detail"}
-event: llm_call         data: {"analysis_id","seq","purpose","model","tokens_in","tokens_out"}
-event: completed        data: {"analysis_id","seq","status","composite_score"}
-event: failed           data: {"analysis_id","seq","error":{"code","message"}}
-```
+**Ordering and ids.** `seq` is per analysis, starts at 0 and has no gaps in normal operation (a
+`progress_gap` event reports known exceptions). Events commit in `seq` order. The SSE `id:` of a frame is
+its `seq`. Delivery is at-least-once and in order: a client de-duplicates by `seq`.
 
-## 4. Job lifecycle (frozen)
+### `GET /api/v1/analyses/{id}/events` — `text/event-stream`
 
-`pending → running → completed | failed | needs_review` (+ `cancelled` via `POST /api/v1/analyses/{id}/cancel`,
-allowed while `pending|running` — cooperative cancel at the next node boundary). Transitions are
-persisted; every terminal state is reachable only through `finalize` (guardrail-checked).
+- **Authentication:** the usual `Authorization: Bearer <JWT>` header. Browsers' native `EventSource`
+  cannot send it, so clients use `fetch()` with a streamed body. A token in the URL is **not** accepted.
+  Errors before streaming use the standard envelope: `401`, `404` (not the owner's analysis), `422` (invalid
+  `Last-Event-ID`), `429 RATE_LIMITED` (more than 5 open streams for the user **in this process**).
+- **Replay:** `Last-Event-ID: <seq>` resumes after that event (absent: from the start). A reconnect after
+  the terminal event receives nothing and the stream ends. An analysis that finished before the journal
+  existed gets one synthetic terminal frame without an `id` (`"synthetic": true`, `"ts": null`).
+- **Framing:** first `retry: 3000`; then `id: <seq>`, `event: <type>`, `data: <json>`. `data` is the
+  event object `{ "analysis_id", "seq", "type", "ts", ...payload }` (identical to `/progress` items).
+- **Heartbeat:** a `: ping` comment after 15 s of silence (it carries no information).
+- **Polling:** the server reads the journal about every 0.5 s with a short database session per read; no
+  session is held while idle, and the journal is the only source, so it does not depend on which process
+  wrote an event.
+- **End:** the stream ends after the terminal event has been delivered, when the client disconnects, or when
+  the bearer token expires: then `event: auth_expired` (`data: {"reason":"token_expired"}`, no `id`, never
+  stored) is sent first. The client must sign in again.
+- **Headers:** `Cache-Control: no-cache`, `X-Accel-Buffering: no`.
+
+### Event types
+
+| Type | When | Payload (besides `analysis_id`, `seq`, `type`, `ts`) |
+|---|---|---|
+| `run_started` | the run begins (with the `pending → running` transition) | — |
+| `node_started` | a graph node begins | `node`, `agent` (nullable) |
+| `node_completed` | a node ends | `node`, `agent`, `status` (`ok`\|`error`), `latency_ms`, `summary` `{llm_calls, keys}` (names and counts only), `error` `{type, code?}` on `error` |
+| `node_interrupted` | the node paused for a scenario confirmation | `node`, `agent`, `latency_ms` |
+| `guardrail_event` | a guardrail event was recorded (the per-node `node_execution` lifecycle events are not sent) | `rule`, `severity`, `action`, `detail` |
+| `llm_call` | one provider request ended | `purpose`, `provider`, `model`, `tokens_in`, `tokens_out` (`null` when the provider reported none; never estimated), `status` (`ok`\|`error`), `latency_ms`, `error_type?` |
+| `paused` | the run waits for a scenario confirmation (the analysis stays `running`) | — |
+| `resumed` | the run resumed after the confirmation | — |
+| `progress_gap` | known progress events were discarded | `dropped`, `reasons`, `first_emit_no`, `last_emit_no` |
+| `completed` | terminal | `status` (`completed`\|`needs_review`), `composite_score` (nullable), `journal` |
+| `failed` | terminal | `error` `{code, message}`, `journal` |
+| `cancelled` | terminal | `journal` |
+
+Prompts, model output, scenario text and state values never appear in an event.
+
+### Terminal event and `journal` metadata
+
+An analysis has **exactly one** terminal event (`completed`, `failed` or `cancelled`) and it is the last
+event. It is committed in the same transaction as the analysis' terminal status, so the journal and
+`GET /analyses/{id}` can never disagree; the first terminal transition wins and a terminal status is never
+overwritten. `journal` reports what the writing process knows about its own delivery:
+`{ "recovered", "complete", "dropped", "unflushed", "flush_failures", "degraded", "last_persisted_seq" }`.
+For an analysis failed by startup recovery (`"recovered": true`) everything held only in memory was lost, so
+completeness cannot be known: `complete` is omitted and only `last_persisted_seq` is given.
+
+### Contract changes from the Phase 1 draft
+
+`node_completed.status` is `ok`\|`error` (was `ok`\|`degraded`, which the engine never produced);
+`node_interrupted`, `paused`, `resumed`, `cancelled` and `progress_gap` are new; `ts` is on every event;
+`llm_call` adds `provider`, `status`, `latency_ms`; `completed` adds `journal` and may carry
+`needs_review`; `failed` adds `journal`; `/progress` is new; `auth_expired` is a stream-only notice.
+
+### Known limitations
+
+Progress events are buffered in memory and written in batches: events buffered when the process crashes are
+lost (the in-flight node's events, and anything not yet flushed). A journal that cannot be written degrades
+to flushing at the end of the run; it never fails or alters the analysis. The stream cap is per process, and
+paused runs live in process memory, so running more than one worker is not supported. In-flight provider
+requests cannot be interrupted.
+
+## 4. Job lifecycle
+
+`pending → running → completed | failed | needs_review`, or `cancelled`. While a run waits for a scenario
+confirmation the **analysis stays `running`**; `awaiting_confirmation` is the status of the run and of the
+scenario, not of the analysis. `POST /api/v1/analyses/{id}/cancel` is allowed only for a `pending` analysis
+or one **paused for scenario confirmation** (`409 RUN_STATE_INVALID` otherwise, including for a run that is
+executing: cancelling a running analysis is not implemented). Every transition is a conditional update
+persisted together with its journal event: the first terminal transition wins, so a late cancel, failure or
+recovery can never overwrite a finished analysis. `failed` and `cancelled` do not pass through `finalize`;
+`completed` and `needs_review` are decided by it (guardrail-checked). Startup recovery fails analyses left
+`pending`/`running` by a previous process (`RUN_STATE_INVALID`) and cancels their awaiting run scenarios.
+
+## 5. Complete operation index (verified 2026-12-02)
+
+All 39 operations of the running API, checked against its generated OpenAPI document. "Auth" means a
+`Authorization: Bearer <JWT>` header is required; every id belongs to the caller or the response is `404`.
+List endpoints take `?limit=` (default 50, max 200) and `?offset=`. Several of these were added after the Phase 1
+text above and are described only here.
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| `POST /api/v1/auth/register` | no | `{email, password}` → `201 {access_token, token_type, expires_in, user}`; role is always `analyst` |
+| `POST /api/v1/auth/login` | no | `{email, password}` → `200` with the same token body; throttled (`429`) |
+| `GET /api/v1/auth/me` | yes | The signed-in user |
+| `GET /api/v1/health` | no | `{status, db, llm, version}` |
+| `GET /api/v1/companies` | yes | Your companies (`{total, items}`) |
+| `POST /api/v1/companies` | yes | Create a synthetic or manual company |
+| `GET /api/v1/companies/{id}` | yes | Company, stored periods and coverage report |
+| `PUT /api/v1/companies/{id}` | yes | Update metadata (data-describing fields are locked once periods exist) |
+| `DELETE /api/v1/companies/{id}` | yes | Delete the company and everything that belongs to it (`204`) |
+| `POST /api/v1/companies/{id}/financials` | yes | Add manual financial periods (up to 120 per request) |
+| `GET /api/v1/companies/{id}/analyses` | yes | The company's analyses, newest first |
+| `POST /api/v1/companies/{id}/analyses` | yes | Start an analysis (`202`) |
+| `GET /api/v1/analyses/{id}` | yes | Status, composite score, error, `pending_scenario_id` |
+| `GET /api/v1/analyses/{id}/risks` | yes | Dimension and composite scores, metrics, sensitivity |
+| `GET /api/v1/analyses/{id}/anomalies` | yes | Isolation Forest findings (only when `include_ml` was set) |
+| `GET /api/v1/analyses/{id}/mitigations` | yes | Library-grounded mitigation candidates |
+| `GET /api/v1/analyses/{id}/report` | yes | Report, numeric verification and stress summary |
+| `GET /api/v1/analyses/{id}/explanations` | yes | Explanation layers (deterministic, SHAP; counterfactual and narrative are deferred) |
+| `GET /api/v1/analyses/{id}/trace` | yes | Agent steps, LLM calls, guardrail events, usage |
+| `GET /api/v1/analyses/{id}/progress` | yes | Progress journal after a `seq` cursor (section 3) |
+| `GET /api/v1/analyses/{id}/events` | yes | The same journal as a Server-Sent Events stream (section 3) |
+| `POST /api/v1/analyses/{id}/cancel` | yes | Cancel a pending analysis or one paused for confirmation (section 4) |
+| `GET /api/v1/analyses/{id}/scenarios` | yes | Stored scenarios of both origins, newest first |
+| `POST /api/v1/analyses/{id}/scenarios` | yes | Add a scenario to a finished analysis (`params` mode `201`; `text` mode awaits confirmation) |
+| `GET /api/v1/analyses/{id}/stress-tests` | yes | Stored stress tests (summaries) |
+| `POST /api/v1/analyses/{id}/stress-tests` | yes | Run one stress test (`200`, synchronous) |
+| `GET /api/v1/stress-tests/{id}` | yes | One stress test rebuilt from stored rows |
+| `GET /api/v1/scenarios/presets` | yes | The 8 preset scenarios |
+| `POST /api/v1/scenarios/{id}/confirm` | yes | Confirm an AI scenario (resumes a paused run) |
+| `POST /api/v1/scenarios/{id}/cancel` | yes | Cancel an AI scenario (resumes a paused run without it) |
+| `GET /api/v1/breach-policies` | yes | Your breach policies |
+| `POST /api/v1/breach-policies` | yes | Create a policy (`runway_months`, `dscr`, `interest_coverage` thresholds) |
+| `GET /api/v1/breach-policies/{id}` | yes | One policy |
+| `PUT /api/v1/breach-policies/{id}` | yes | Create a new version of a policy (`409` if the policy was already superseded) |
+| `DELETE /api/v1/breach-policies/{id}` | yes | Delete a policy |
+| `GET /api/v1/weights` | yes | Visible weight sets (yours and shared defaults) |
+| `POST /api/v1/weights` | yes | Create a weight set (7 dimensions, sum 1) |
+| `PUT /api/v1/weights/{id}` | yes | New version of a weight set (creator or admin) |
+| `GET /api/v1/audit` | yes | Audit entries (admins see all; others see their own) |

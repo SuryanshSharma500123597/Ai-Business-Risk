@@ -105,6 +105,19 @@ INT` · `error JSONB` · `INDEX (agent_run_id, seq)`.
 CHECK (info|degrade|block)` · `action TEXT CHECK (allow|clamp|degrade|block|human_review)` · `detail
 JSONB` · `INDEX (agent_run_id, seq)`.
 
+**run_events** *(migration 0006, Stage 4C)* — the analysis' progress journal, append-only. `id BIGINT PK`
+(`INTEGER` on SQLite) · `analysis_id UUID FK → analyses ON DELETE CASCADE NOT NULL` · `seq INT NOT NULL`
+(per analysis, from 0) · `type TEXT NOT NULL` (validated in code, no CHECK, so a new type needs no
+migration) · `ts TIMESTAMPTZ NOT NULL DEFAULT now()` · `payload JSONB NOT NULL` (names, counts and statuses
+only) · `source_key TEXT NULL` (idempotency key) · `UNIQUE INDEX (analysis_id, seq)` · `UNIQUE INDEX
+(analysis_id, source_key)` (NULLs are distinct on PostgreSQL and SQLite). The terminal event always has
+`source_key = 'terminal'`, so an analysis holds at most one. `seq` is allocated as `MAX(seq)+1` inside the
+analysis row's lock (`SELECT … FOR UPDATE` on PostgreSQL; a no-op `UPDATE` that takes the write lock on
+SQLite), so numbers are unique, gapless and committed in order. Deletion: the foreign key cascades on
+PostgreSQL; `delete_company_analyses` also deletes the rows explicitly because SQLite does not enforce the
+cascade. There is no retention pruning: a journal lives and dies with its analysis (about 100 small rows
+per run). The downgrade drops only this table.
+
 **audit_log** — `id BIGINT PK` · `ts TIMESTAMPTZ NOT NULL DEFAULT now()` · `actor TEXT` · `action
 TEXT` · `object_type TEXT` · `object_id TEXT` · `payload JSONB` · `INDEX (ts)` · append-only
 (no UPDATE/DELETE grants in Phase 12 hardening).
@@ -125,4 +138,23 @@ Pydantic models are the contract; this document fixes the column list. Key paylo
 
 Phase 2: core tables (`companies`, `financial_periods`, `financials`, caches, `source_fetch_log`,
 `analyses` skeleton, `aggregation_weights`, `users` stub). Phase 10: results + observability tables
-complete. Each phase's changes = one Alembic revision, reviewed in the phase report.
+complete. Each phase's changes = one Alembic revision, reviewed in the phase report. Revision `0006`
+(Stage 4C) adds `run_events` only.
+
+## 7. Implementation notes (verified 2026-12-02)
+
+The sections above are the Phase 1 design. As built:
+
+- **22 tables, Alembic revisions `0001` to `0006`.** `breach_policies` (migration `0004`) and `run_events`
+  (`0006`) were added; `mitigations` and `ml_artifacts` were **never created** (mitigations are derived from
+  the stored run state, and the Isolation Forest is fitted per run, so no artifact is stored).
+- **`analyses.status`** allows only `pending`, `running`, `completed`, `failed`, `needs_review` and
+  `cancelled`. A run paused for a scenario confirmation leaves the analysis `running`; `awaiting_confirmation`
+  is a status of the run (`agent_runs`) and of the scenario (`scenarios`).
+- **Terminal states are immutable:** every status change is a conditional update committed together with its
+  `run_events` row, so the first terminal transition wins.
+- **Foreign keys:** analysis-owned tables cascade on PostgreSQL. SQLite does not enforce foreign keys, so
+  `delete_company_analyses` deletes every dependent table (including `run_events`) explicitly.
+- **Verified on:** PostgreSQL 18.3 (the compose file pins 16, which was not tested) and SQLite.
+- **Migration safety:** the `0002` downgrade is lossy (drops company ownership) and the `0006` downgrade deletes the
+  progress journal; back up before downgrading.

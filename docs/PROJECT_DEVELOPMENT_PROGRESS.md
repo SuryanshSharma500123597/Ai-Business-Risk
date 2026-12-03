@@ -3,8 +3,9 @@
 > **Reading note (added 2026-12-02).** This is a dated, append-only log; earlier entries are kept as written
 > and many statements in them are **superseded** (for example "no frontend", "SSE not implemented",
 > "guardrails 11 and 13 not implemented", and the older test counts). The current state is in
-> [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and the [README](../README.md); the final section of this file,
-> *Phase 1 verification and documentation overhaul*, records the 2026-12-02 re-verification.
+> [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and the [README](../README.md). The section *Phase 1 verification
+> and documentation overhaul* records the 2026-12-02 re-verification; the sections after it are dated 2026-12-03,
+> newest last.
 
 Resumable status log. Every number below was measured in this working tree unless marked *(agent-reported)* or *(not verified)*.
 Raw outputs: `.tmp/` (local scratch, git-ignored since the Phase A-C checkpoint); the reproducible subset is copied, with personal paths redacted, to `docs/evidence/phases-a-c/`.
@@ -1453,3 +1454,34 @@ alone. D3, live external integration is deferred; adapters and related code are 
 No licence or publication clearance is claimed. PF-8 stays unauthorized and Stage 3 has not started. Nothing staged or
 committed.
 
+## Stage 1 gate audit: PASS (2026-12-03)
+
+**Gate (roadmap wording):** "A user can log in, create a company, execute an actual analysis and view the persisted
+result."
+
+**Applies to the working files, not to Git.** The last commit (`05ae2c6`) has no website and not all of the backend used
+here. This audit was done after Stage 2 was completed, and it was not independent of the work.
+
+**Evidence:**
+- Targeted backend tests: 270 passed. Last full backend suite: 1741 passed, 2 skipped.
+- Frontend tests: 94 passed. Ruff, mypy, `pip check`, TypeScript and ESLint clean.
+- Real-browser walk-through on the current code, SQLite demo database: register, sign out, sign in, create a synthetic
+  company, analysis with a preset scenario and Isolation Forest (completed; composite 47.3, Moderate; no LLM calls),
+  stress test, dashboard, history and audit.
+- After a restart of both servers the same analysis, stress test and audit entries were read back.
+
+**Not covered:** plain-English scenarios (they call Gemini), manual financial input (no screen; tests only),
+submitting a custom scenario form, installation from scratch, and PostgreSQL, which is recorded at revision `0002`
+while the code needs `0006`.
+
+This verdict does not complete any other stage. Nothing was staged or committed.
+
+## Local commits and documentation refresh (2026-12-03)
+
+After the two audits above, the work was committed locally in milestones: Stage 2 (`05ae2c6`), a dependency
+declaration fix (`4944f82`), the backend (`a023bfd`) and the website with the demo script (`b516fe8`). Nothing was
+pushed. This supersedes "nothing staged or committed" and the statement that the last commit has no website.
+
+Before the backend commit, a copy of the committed files plus that milestone passed 1722 backend tests with 21
+skipped for absent local data or tools. The documentation was then updated to match; no tests were run for the text
+changes.

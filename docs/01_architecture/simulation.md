@@ -133,3 +133,14 @@ within 1.25× of the bound, otherwise **rejected** (`SCENARIO_OUT_OF_BOUNDS`). U
 > `test_d63_trough_cash_not_monotone_documented` and by the Phase 8 goldens, and reported
 > honestly by `sensitivity.py`, which never asserts a sweep direction. Amending invariant 3
 > requires change control; it has **not** been amended here.
+
+> **Implementation status note (recorded 2026-12-03 in the Phase 3 documentation check — not part of the frozen
+> specification above).** Checked against `backend/simulation/`. Matching the code: twin parameter clamps and
+> defaults (growth, tax, pass-through 0.3, FX elasticity 0.5, buffer 1.0x and revolver 3.0x monthly opex), the
+> monthly recursion, the scenario field bounds, the 1.25x clamp-or-reject rule, the eight presets, the breach
+> thresholds (runway 6 months, DSCR 1.2, interest coverage 1.5) and the open items already noted above. Two
+> statements are **not implemented**: (1) the base rate r₀ is always the 6% offline fallback
+> (`assumptions.py`: "the twin never fetches"), never FEDFUNDS plus 200 bp; (2) the 200 bp stress premium on
+> revolver draws is not applied: `FUNDING_PREMIUM = 0.02` is defined and exported in `twin.py` but unused, so draws
+> only enlarge the debt balance, which accrues interest at r₀ (plus the scenario shock on the floating share).
+> The twin also caps scheduled principal at the opening debt and floors debt at zero, which §2 does not state.
