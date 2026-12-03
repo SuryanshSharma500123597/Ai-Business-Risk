@@ -140,6 +140,21 @@ never treated as ground-truth anomaly labels anywhere in the codebase.
 The baseline is the falsifiability control required by decision **D4**. It is not a fallback for the
 model — it is the comparator the model must beat.
 
+**Verified 2026-12-03 (Stage 3 M3).** `backend/tests/unit/test_ml_rule_baseline.py` checks the rule against
+hand-calculated values, both IQR limits, the minimum history, the window length, missing values and the
+absence of future data (including the feature-building step). The rule and its thresholds did not change.
+It is used for evaluation only; the application shows no second signal from it.
+
+Known limitations:
+
+- A period is flagged when **any** column is unusual. In a check on 2000 rows of independent random numbers
+  with 27 columns, 83% of eligible periods were flagged. Company ratios are correlated, so this is not the
+  rate on company data, which has not been measured yet.
+- A jump after a perfectly constant history is **never** flagged, because the standard deviation and the IQR
+  are both zero.
+- The score is the largest `|z|` only. A period flagged by the IQR rule alone can therefore rank below an
+  unflagged one, which affects ranking measures such as PR-AUC.
+
 ---
 
 ## 7. Isolation Forest Implementation

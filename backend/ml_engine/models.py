@@ -53,16 +53,11 @@ def predict_historic_gradient_boosting(
     }
 
 
-# --- Isolation Forest wrapper and rolling z-score / IQR rule baseline ---
+# --- Isolation Forest wrapper (the rolling rule baseline is in baseline.py) ---
 
 DEFAULT_RANDOM_STATE = 42
 DEFAULT_N_ESTIMATORS = 200
 DEFAULT_MAX_FEATURES = 1.0
-
-RULE_WINDOW = 12
-RULE_MIN_PERIODS = 8
-RULE_Z_THRESHOLD = 3.0
-RULE_IQR_MULTIPLIER = 1.5
 
 
 @dataclass
