@@ -23,6 +23,20 @@ Design:
   ``mark_saved`` advances after a successful commit. Every save point inserts only
   new records, so a resumed run neither loses nor duplicates steps.
 
+- **Run limits (guardrail 13):** the recorder also carries the run's token budget and execution
+  deadline. A new LLM call is refused once the tokens reported so far reach the budget (a single
+  call may overshoot it: usage is never estimated in advance, and calls whose provider reports no
+  usage count as zero). No node and no LLM call is started after the deadline; the deadline clock
+  runs only while the graph executes, never during the wait for a scenario confirmation, and an
+  in-flight provider request is not interrupted (the HTTP client's own timeout bounds it). Both
+  stops raise ``GUARDRAIL_BLOCKED`` errors that the analysis runner stores as the run's error.
+
+- **Progress hooks (Stage 4C-1):** an optional ``progress`` sink (``ProgressSink``, implemented
+  by ``run_progress.RunProgress``) is told about node starts/ends, guardrail events and LLM calls.
+  It is *inert*: without a sink nothing below changes, and with one the recorder's own records,
+  counters, limits and ``pending()``/``mark_saved()`` behave exactly the same. A sink failure is
+  swallowed here, so progress reporting can never fail or alter a run.
+
 Summaries hold names and counts only (state status, keys written, routing target);
 state values, prompts, scenario text and model output are never recorded.
 """
@@ -30,21 +44,52 @@ state values, prompts, scenario text and model output are never recorded.
 from __future__ import annotations
 
 import hashlib
+import logging
 import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from langgraph.errors import GraphBubbleUp
 from langgraph.types import Command
 
 from backend.agents.llm import ChatCompletion, ChatModel, usage_count
 from backend.agents.state import RunCounters
-from backend.core.errors import AppError
+from backend.core.errors import AppError, ErrorCode
+
+logger = logging.getLogger(__name__)
 
 StepStatus = Literal["ok", "error", "interrupted"]
 CallStatus = Literal["ok", "error"]
+
+
+class ProgressSink(Protocol):
+    """Receives a run's progress as it happens (see ``run_progress.RunProgress``)."""
+
+    def emit(self, event_type: str, payload: Mapping[str, Any] | None = None) -> None: ...
+
+    def flush(self) -> bool: ...
+
+#: ``details["rule"]`` of the two run-stopping guardrail-13 errors.
+RULE_TOKEN_BUDGET = "token_budget"
+RULE_RUN_TIMEOUT = "run_timeout"
+
+
+class RunLimitExceeded(AppError):
+    """A run budget stopped the run: ``GUARDRAIL_BLOCKED`` with the rule named in ``details``."""
+
+    def __init__(self, rule: str, message: str, details: dict[str, Any]) -> None:
+        super().__init__(ErrorCode.GUARDRAIL_BLOCKED, message, {"rule": rule, **details})
+        self.rule = rule
+
+
+class TokenBudgetExceeded(RunLimitExceeded):
+    """The run's token budget is used up; no further LLM call was started."""
+
+
+class RunTimeoutExceeded(RunLimitExceeded):
+    """The run's execution deadline passed; the next node or LLM call was not started."""
 
 #: Node -> agent (agents.md §1-§3); deterministic nodes have no agent.
 AGENT_BY_NODE: dict[str, str] = {
@@ -100,7 +145,23 @@ class LLMCallRecord:
 class RunRecorder:
     """Trace records and running totals of exactly one run."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        token_budget: int | None = None,
+        timeout_seconds: float | None = None,
+        clock: Callable[[], float] = time.monotonic,
+        progress: ProgressSink | None = None,
+    ) -> None:
+        #: Optional live-progress sink (Stage 4C-1); ``None``: the recorder is exactly as before.
+        self._progress = progress
+        self._announced: str | None = None
+        #: Guardrail 13 limits; ``None`` means unlimited. Enforced by ``check_*`` below.
+        self.token_budget = token_budget
+        self.timeout_seconds = timeout_seconds
+        self._clock = clock
+        self._active_seconds = 0.0
+        self._clock_started: float | None = None
         self._lock = threading.Lock()
         self._steps: list[StepRecord] = []
         self._calls: list[LLMCallRecord] = []
@@ -112,6 +173,168 @@ class RunRecorder:
         self.retries = 0
         self.tokens_in = 0
         self.tokens_out = 0
+        #: Calls whose provider reported no usable token count (counted as zero, never estimated).
+        self.calls_without_usage = 0
+
+    # execution clock and limits (guardrail 13) --------------------------------------------
+
+    def resume_clock(self) -> None:
+        """Start counting execution time (a graph invocation begins or resumes)."""
+        with self._lock:
+            if self._clock_started is None:
+                self._clock_started = self._clock()
+
+    def pause_clock(self) -> None:
+        """Stop counting (the invocation ended or paused for a human confirmation)."""
+        with self._lock:
+            if self._clock_started is not None:
+                self._active_seconds += self._clock() - self._clock_started
+                self._clock_started = None
+
+    @property
+    def elapsed_seconds(self) -> float:
+        """Execution time so far; the wait for a human confirmation is not included."""
+        with self._lock:
+            running = 0.0 if self._clock_started is None else self._clock() - self._clock_started
+            return self._active_seconds + running
+
+    def check_deadline(self, what: str) -> None:
+        """Raise ``RunTimeoutExceeded`` when the deadline has passed (``what`` was not started)."""
+        if self.timeout_seconds is None:
+            return
+        elapsed = self.elapsed_seconds
+        if elapsed >= self.timeout_seconds:
+            raise RunTimeoutExceeded(
+                RULE_RUN_TIMEOUT,
+                f"run time limit of {self.timeout_seconds:g}s reached after {elapsed:.0f}s of "
+                f"execution; {what} was not started",
+                {
+                    "timeout_seconds": self.timeout_seconds,
+                    "elapsed_seconds": round(elapsed, 1),
+                    "not_started": what,
+                },
+            )
+
+    def check_token_budget(self) -> None:
+        """Raise ``TokenBudgetExceeded`` when the tokens reported so far reach the budget."""
+        if self.token_budget is None:
+            return
+        with self._lock:
+            used = self.tokens_in + self.tokens_out
+            snapshot = {
+                "budget": self.token_budget,
+                "tokens_used": used,
+                "tokens_in": self.tokens_in,
+                "tokens_out": self.tokens_out,
+                "llm_calls": self.llm_calls,
+                "calls_without_usage": self.calls_without_usage,
+                "node": self._node,
+            }
+        if used >= self.token_budget:
+            raise TokenBudgetExceeded(
+                RULE_TOKEN_BUDGET,
+                f"token budget exhausted: {used} of {self.token_budget} tokens used; no further "
+                "LLM call was started (only tokens the provider reported are counted)",
+                snapshot,
+            )
+
+    def enforce_before_llm_call(self) -> None:
+        """Both limits, checked before a new LLM request is sent."""
+        self.check_deadline("an LLM call")
+        self.check_token_budget()
+
+    # progress hooks (inert without a sink) ---------------------------------------------------
+
+    def _tell(self, event_type: str, payload: Mapping[str, Any], *, flush: bool = False) -> None:
+        """Pass an event to the sink. Never raises, never holds the recorder lock."""
+        sink = self._progress
+        if sink is None:
+            return
+        try:
+            sink.emit(event_type, payload)
+            if flush:
+                sink.flush()
+        except Exception:  # noqa: BLE001 - progress reporting must never affect the run
+            logger.exception("progress sink failed (ignored)")
+
+    def announce_node(self, node: str) -> None:
+        """A node is about to execute (called after the deadline check, so a refused node is
+        never announced)."""
+        if self._progress is None:
+            return
+        self._announced = node
+        # flushed at once, so a watcher sees the node as in progress while it runs (a node can
+        # spend seconds inside one LLM call before its next flush point)
+        self._tell("node_started", {"node": node, "agent": AGENT_BY_NODE.get(node)}, flush=True)
+
+    def record_guardrail_events(self, result: Any) -> None:
+        """Pass the guardrail events of a node result to the sink (lifecycle events are skipped:
+        ``node_started``/``node_completed`` already carry them)."""
+        if self._progress is None:
+            return
+        update = result.update if isinstance(result, Command) else result
+        if not isinstance(update, Mapping):
+            return
+        raw = update.get("guardrail_events")
+        events = raw if isinstance(raw, list | tuple) else ([] if raw is None else [raw])
+        for event in events:
+            rule = getattr(event, "rule", None)
+            if rule is None or rule == "node_execution":
+                continue
+            self._tell(
+                "guardrail_event",
+                {
+                    "rule": str(rule),
+                    "severity": str(getattr(event, "severity", "")),
+                    "action": str(getattr(event, "action", "")),
+                    "detail": str(getattr(event, "detail", "")),
+                },
+            )
+
+    def _after_step(self, record: StepRecord) -> None:
+        if self._progress is None:
+            return
+        announced = self._announced == record.node
+        self._announced = None
+        if not announced:
+            return  # e.g. refused at the deadline before it started: the terminal event explains
+        if record.status == "interrupted":
+            self._tell(
+                "node_interrupted",
+                {"node": record.node, "agent": record.agent, "latency_ms": record.latency_ms},
+                flush=True,
+            )
+            return
+        summary = {
+            "llm_calls": record.output_summary.get("llm_calls"),
+            "keys": record.output_summary.get("keys"),
+        }
+        payload: dict[str, Any] = {
+            "node": record.node,
+            "agent": record.agent,
+            "status": "ok" if record.status == "ok" else "error",
+            "latency_ms": record.latency_ms,
+            "summary": summary,
+        }
+        if record.error is not None:
+            payload["error"] = dict(record.error)
+        self._tell("node_completed", payload, flush=True)
+
+    def _after_call(self, record: LLMCallRecord) -> None:
+        if self._progress is None:
+            return
+        payload: dict[str, Any] = {
+            "purpose": record.purpose,
+            "provider": record.provider,
+            "model": record.model,
+            "tokens_in": record.tokens_in,
+            "tokens_out": record.tokens_out,
+            "status": record.status,
+            "latency_ms": record.latency_ms,
+        }
+        if record.error_type is not None:
+            payload["error_type"] = record.error_type
+        self._tell("llm_call", payload, flush=True)
 
     # steps --------------------------------------------------------------------------------
 
@@ -144,7 +367,8 @@ class RunRecorder:
             self._steps.append(record)
             self._node = None
             self._node_calls = 0
-            return record
+        self._after_step(record)
+        return record
 
     @property
     def node_llm_calls(self) -> int:
@@ -174,6 +398,8 @@ class RunRecorder:
             self.llm_calls += 1
             self.tokens_in += tokens_in or 0
             self.tokens_out += tokens_out or 0
+            if tokens_in is None and tokens_out is None:
+                self.calls_without_usage += 1
             record = LLMCallRecord(
                 seq=len(self._calls),
                 provider=provider,
@@ -188,7 +414,8 @@ class RunRecorder:
                 error_type=error_type,
             )
             self._calls.append(record)
-            return record
+        self._after_call(record)
+        return record
 
     # totals and persistence ---------------------------------------------------------------
 
@@ -256,6 +483,7 @@ class InstrumentedChatModel:
         return ChatCompletion(self.wrapped_model.complete(system=system, user=user), None, None)
 
     def complete(self, *, system: str, user: str) -> str:
+        self._recorder.enforce_before_llm_call()  # a refused call is never sent nor recorded
         request_sha = prompt_sha(system, user)
         provider = _text_attr(self.wrapped_model, "provider")
         model = _text_attr(self.wrapped_model, "model_name")
@@ -353,6 +581,8 @@ def instrument_node(
         summary_in = _input_summary(state)
         start = time.perf_counter()
         try:
+            recorder.check_deadline(f"node '{node}'")  # no node starts after the deadline
+            recorder.announce_node(node)
             result = fn(state)
         except GraphBubbleUp:  # the scenario_confirm interrupt: control flow, not failure
             recorder.end_step(
@@ -374,6 +604,7 @@ def instrument_node(
             )
             raise
         result = _with_counters(result, state, recorder)
+        recorder.record_guardrail_events(result)
         recorder.end_step(
             node,
             "ok",

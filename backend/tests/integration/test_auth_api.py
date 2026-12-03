@@ -113,6 +113,10 @@ def test_duplicate_email_rejected_case_insensitively_without_echo(
         assert response.status_code == 422
         assert response.json()["error"]["code"] == "VALIDATION_ERROR"
         assert "dup@example.com" not in response.text.lower()
+        # The response does not say the address is taken or point at the email field.
+        error = response.json()["error"]
+        assert "already registered" not in error["message"]
+        assert "field" not in error["details"]
     assert _user_count(db_session) == 1
 
 

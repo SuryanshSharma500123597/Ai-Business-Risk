@@ -136,11 +136,11 @@ def test_pause_and_resume_continue_one_trace_without_loss_or_duplication() -> No
     assert [s.status for s in translator] == ["interrupted", "ok"]  # re-executed on resume
     assert steps[len(before_steps)].node == "scenario_translator"
     assert steps[-1].node == "finalize"
-    # LangGraph re-runs the translator from the top, so it really calls the model again.
-    assert [c.purpose for c in calls].count("scenario_translator") == 2
-    assert model.calls["scenario"] == 2
+    # The re-run translator reuses the candidate it showed: no second model call.
+    assert [c.purpose for c in calls].count("scenario_translator") == 1
+    assert model.calls["scenario"] == 1
     assert resumed.state is not None
-    assert resumed.state.counters.llm_calls == len(calls) == 7
+    assert resumed.state.counters.llm_calls == len(calls) == 6
     assert resumed.state.counters.tokens_in == 20 * len(calls)
 
 

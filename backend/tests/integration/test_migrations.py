@@ -435,3 +435,132 @@ def test_0005_foreign_keys_are_indexed_and_cascade(tmp_path: Path) -> None:
         "agent_steps": [["agent_run_id", "seq"]],
         "llm_calls": [["agent_run_id", "seq"]],
     }
+
+
+# --- 0006: run_events (Stage 4C-1) -------------------------------------------------------------
+
+
+def _insert_0006_rows(db_url: str, analysis_id: str) -> None:
+    statements = [
+        "INSERT INTO run_events (analysis_id, seq, type, payload, source_key) VALUES "
+        f"('{analysis_id}', 0, 'run_started', '{{}}', 'run_started')",
+        "INSERT INTO run_events (analysis_id, seq, type, payload, source_key) VALUES "
+        f"('{analysis_id}', 1, 'node_started', '{{\"node\": \"x\"}}', NULL)",
+        "INSERT INTO run_events (analysis_id, seq, type, payload, source_key) VALUES "
+        f"('{analysis_id}', 2, 'node_started', '{{\"node\": \"y\"}}', NULL)",
+    ]
+    engine = create_engine(db_url)
+    try:
+        with engine.begin() as conn:
+            for statement in statements:
+                conn.exec_driver_sql(statement)
+    finally:
+        engine.dispose()
+
+
+def test_0006_adds_an_empty_table_and_keeps_existing_data(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm0006.db'}"
+    cfg = _alembic_config(db_url)
+    command.upgrade(cfg, "0003")
+    ids = _populate_at_0003(db_url)
+    command.upgrade(cfg, "0005")
+    before = _counts(db_url)
+    command.upgrade(cfg, "head")
+    assert _counts(db_url) == before  # existing rows untouched
+    assert _scalar(db_url, "SELECT COUNT(*) FROM run_events") == 0
+    _insert_0006_rows(db_url, ids["analysis"])  # ts comes from the server default
+    assert _scalar(db_url, "SELECT COUNT(*) FROM run_events WHERE ts IS NULL") == 0
+    assert _scalar(db_url, "SELECT COUNT(*) FROM run_events") == 3
+
+    command.downgrade(cfg, "0005")
+    engine = create_engine(db_url)
+    try:
+        assert "run_events" not in set(inspect(engine).get_table_names())
+    finally:
+        engine.dispose()
+    assert _counts(db_url) == before  # the downgrade drops only the new table
+    command.upgrade(cfg, "head")  # re-upgrade over the same data
+    assert _counts(db_url) == before
+    assert _scalar(db_url, "SELECT COUNT(*) FROM run_events") == 0  # progress history is gone
+
+
+def test_0006_empty_database_upgrade_downgrade_and_reupgrade(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm0006_empty.db'}"
+    cfg = _alembic_config(db_url)
+    command.upgrade(cfg, "head")
+    engine = create_engine(db_url)
+    try:
+        columns = {c["name"]: c for c in inspect(engine).get_columns("run_events")}
+    finally:
+        engine.dispose()
+    assert set(columns) == {"id", "analysis_id", "seq", "type", "ts", "payload", "source_key"}
+    assert columns["source_key"]["nullable"] is True
+    assert all(not columns[name]["nullable"] for name in ("analysis_id", "seq", "type", "ts"))
+    assert columns["payload"]["nullable"] is False
+
+    command.downgrade(cfg, "0005")
+    engine = create_engine(db_url)
+    try:
+        assert "run_events" not in set(inspect(engine).get_table_names())
+        assert {"agent_steps", "llm_calls", "explanations"} <= set(
+            inspect(engine).get_table_names()
+        )
+    finally:
+        engine.dispose()
+    command.upgrade(cfg, "head")
+    engine = create_engine(db_url)
+    try:
+        assert "run_events" in set(inspect(engine).get_table_names())
+    finally:
+        engine.dispose()
+
+
+def test_0006_constraints_indexes_and_cascade(tmp_path: Path) -> None:
+    db_url = f"sqlite:///{tmp_path / 'm0006_ck.db'}"
+    cfg = _alembic_config(db_url)
+    command.upgrade(cfg, "0003")
+    ids = _populate_at_0003(db_url)
+    command.upgrade(cfg, "head")
+    _insert_0006_rows(db_url, ids["analysis"])  # three rows, two with a NULL source_key
+    rejected = [
+        # (analysis_id, seq) is unique
+        "INSERT INTO run_events (analysis_id, seq, type, payload) VALUES "
+        f"('{ids['analysis']}', 1, 'node_started', '{{}}')",
+        # (analysis_id, source_key) is unique when the key is set
+        "INSERT INTO run_events (analysis_id, seq, type, payload, source_key) VALUES "
+        f"('{ids['analysis']}', 9, 'run_started', '{{}}', 'run_started')",
+        # required columns
+        "INSERT INTO run_events (analysis_id, seq, payload) VALUES "
+        f"('{ids['analysis']}', 10, '{{}}')",
+        "INSERT INTO run_events (analysis_id, seq, type) VALUES "
+        f"('{ids['analysis']}', 11, 'node_started')",
+        "INSERT INTO run_events (analysis_id, type, payload) VALUES "
+        f"('{ids['analysis']}', 'node_started', '{{}}')",
+    ]
+    engine = create_engine(db_url)
+    try:
+        for statement in rejected:
+            with engine.begin() as conn:
+                try:
+                    conn.exec_driver_sql(statement)
+                except sa.exc.IntegrityError:
+                    continue
+                raise AssertionError(f"not rejected: {statement}")  # pragma: no cover
+        with engine.begin() as conn:  # the next seq and a second NULL key are accepted
+            conn.exec_driver_sql(
+                "INSERT INTO run_events (analysis_id, seq, type, payload) VALUES "
+                f"('{ids['analysis']}', 3, 'llm_call', '{{}}')"
+            )
+        inspector = inspect(engine)
+        leading = {ix["column_names"][0] for ix in inspector.get_indexes("run_events")}
+        foreign_keys = inspector.get_foreign_keys("run_events")
+        unique = sorted(
+            ix["column_names"] for ix in inspector.get_indexes("run_events") if ix["unique"]
+        )
+    finally:
+        engine.dispose()
+    assert "analysis_id" in leading  # the foreign key is indexed
+    assert [
+        (fk["referred_table"], (fk["options"] or {}).get("ondelete")) for fk in foreign_keys
+    ] == [("analyses", "CASCADE")]
+    assert unique == [["analysis_id", "seq"], ["analysis_id", "source_key"]]

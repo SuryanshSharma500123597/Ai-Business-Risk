@@ -52,6 +52,7 @@ from __future__ import annotations
 
 import json
 from typing import Any, Literal, NamedTuple
+from uuid import UUID
 
 from langgraph.types import interrupt
 from pydantic import ValidationError
@@ -313,12 +314,18 @@ def make_scenario_translator_node(model: ChatModel | None) -> Any:
     ``guardrail_events`` and, on success, ``scenario`` (the node is the frozen
     ``FIELD_OWNERS`` entry for that field).
     """
+    # Candidates shown at a pending interrupt, keyed by (run_id, request text), so
+    # that the resumed execution does not call the model again. It lives and dies
+    # with this node, as the in-memory checkpoint of a paused run does.
+    pending: dict[tuple[UUID, str], EngineValidatedScenario] = {}
 
     def scenario_translator(state: GraphState) -> dict[str, Any]:
         events = _lifecycle(state, _TRANSLATOR_NODE)
         if state.get("status") == "failed":
             return {"guardrail_events": events}
         request = _config(state).scenario_request
+        run_id = state.get("run_id")
+        key = (run_id, request.text) if run_id is not None and request.text else None
         if request.kind == "none":
             return {"guardrail_events": events}
         if request.kind == "params":
@@ -330,6 +337,8 @@ def make_scenario_translator_node(model: ChatModel | None) -> Any:
                 action="degraded",
                 detail="scenario request text missing; translation skipped",
             )
+        elif key is not None and key in pending:
+            validated, domain = pending[key], None  # resume: reuse the shown candidate
         elif model is None:
             validated, domain = None, _Domain(
                 rule="scenario_translation",
@@ -351,7 +360,11 @@ def make_scenario_translator_node(model: ChatModel | None) -> Any:
             validated.confirmation_status
             is ScenarioConfirmationStatus.AWAITING_CONFIRMATION
         ):
+            if key is not None:
+                pending[key] = validated
             decision = parse_confirmation(interrupt(confirmation_payload(validated)))
+            if key is not None:
+                pending.pop(key, None)  # only once the decision is accepted
             if decision.action == "cancel":
                 events.append(
                     _domain_event(
@@ -377,16 +390,17 @@ def make_scenario_translator_node(model: ChatModel | None) -> Any:
 
 # --- scenario_confirm pause / resume contract --------------------------------
 #
-# LangGraph resumes an interrupted node by re-executing it from the top, so on
-# resume the translator calls the model again and may produce a DIFFERENT
-# candidate. What gets committed must therefore be what the human confirmed,
-# never the re-translation: the interrupt payload shows the validated
-# candidate, and a confirmation must echo the params being confirmed. Those
-# params are re-validated deterministically (``validate_params`` + engine
-# ``confirm``) and committed with ``provenance="ai"``; the re-translated
-# candidate is discarded. (Known cost: the model is re-called on resume. If it
-# is unavailable at that moment, translation degrades before the interrupt is
-# reached and the run continues without a scenario, with a ``degrade`` event.)
+# LangGraph resumes an interrupted node by re-executing it from the top. The
+# translator keeps the candidate it showed while the run is paused and reuses it
+# on resume, so the model is not called again and a provider failure, malformed
+# output or an exhausted token budget at that point cannot drop the confirmed
+# scenario. Failures BEFORE a candidate exists are unaffected. What gets
+# committed is what the human confirmed: the interrupt payload shows the
+# validated candidate, and a confirmation must echo the params being confirmed.
+# Those params are re-validated deterministically (``validate_params`` + engine
+# ``confirm``) and committed with ``provenance="ai"``. The kept candidate is
+# per-process, like the in-memory checkpoint; a durable checkpointer would need
+# it stored durably too.
 
 #: Interrupt payload ``type`` (the frozen interrupt name, agents.md §2).
 CONFIRM_INTERRUPT = "scenario_confirm"
@@ -442,26 +456,26 @@ def parse_confirmation(value: Any) -> ConfirmationDecision:
 
 
 def _commit_confirmed(
-    retranslated: EngineValidatedScenario, decision: ConfirmationDecision
+    candidate: EngineValidatedScenario, decision: ConfirmationDecision
 ) -> tuple[EngineValidatedScenario | None, _Domain]:
-    """Validate and confirm the human-confirmed params (never the re-translation)."""
+    """Validate and confirm the human-confirmed params (whatever the candidate showed)."""
     if decision.params is None:
         raise ValueError("a 'confirm' decision must carry params")
-    same_as_retranslation = decision.params == retranslated.params.model_dump(mode="json")
+    same_as_candidate = decision.params == candidate.params.model_dump(mode="json")
     if decision.mapping_notes is not None:
         notes = decision.mapping_notes
     else:
         # Notes describe a translation; keep them only if they describe these params.
-        notes = list(retranslated.mapping_notes) if same_as_retranslation else []
+        notes = list(candidate.mapping_notes) if same_as_candidate else []
     try:
-        pending = validate_params(
+        unconfirmed = validate_params(
             decision.params,
             origin=ScenarioOrigin.AI,
             mapping_notes=notes,
-            source_text=retranslated.provenance.source_text,
-            model=retranslated.provenance.model,
+            source_text=candidate.provenance.source_text,
+            model=candidate.provenance.model,
         )
-        committed = confirm_scenario(pending)
+        committed = confirm_scenario(unconfirmed)
     except AppError as exc:
         if exc.code not in _VALIDATION_CODES:
             raise
@@ -472,8 +486,8 @@ def _commit_confirmed(
             detail=f"confirmed scenario failed validation ({exc.code}); no scenario committed",
         )
     detail = "confirmed scenario committed"
-    if not same_as_retranslation:
-        detail += " (differs from the re-translated candidate; the confirmed params were used)"
+    if not same_as_candidate:
+        detail += " (differs from the translated candidate; the confirmed params were used)"
     return committed, _Domain(
         rule="scenario_confirm", severity="info", action="confirmed", detail=detail
     )

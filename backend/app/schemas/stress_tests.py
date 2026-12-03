@@ -86,3 +86,34 @@ class StressTestOut(BaseModel):
     dataset_sha256: str
     result_hash: str
     created_at: str
+
+
+class StressTestSummary(BaseModel):
+    """One stored stress test, without the trajectories (``GET /analyses/{id}/stress-tests``).
+
+    The full result stays at ``GET /stress-tests/{id}``. ``breached_rules`` lists the rules
+    whose status is ``breached``; ``rules_evaluated`` counts every breach rule the run
+    reported (breached, not breached or unevaluable).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    analysis_id: str
+    scenario_id: str
+    scenario_name: str
+    horizon_months: int
+    breach_policy_id: str | None
+    breached_rules: list[str]
+    rules_evaluated: int
+    result_hash: str
+    created_at: str
+
+
+class StressTestList(BaseModel):
+    """Newest first (``{total, items}``, ``limit``/``offset`` as the other lists)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    total: int
+    items: list[StressTestSummary]

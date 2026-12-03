@@ -31,6 +31,7 @@ from backend.agents.nodes.deterministic import (
     make_validate_data_node,
 )
 from backend.agents.nodes.deterministic import finalize as _finalize_impl
+from backend.agents.nodes.human_review import make_finalize_node
 from backend.agents.nodes.mitigation import make_mitigation_node
 from backend.agents.nodes.numeric_verifier import make_numeric_verifier_node
 from backend.agents.nodes.orchestration import (
@@ -92,6 +93,7 @@ def build_orchestration_graph(
     custom_weights: dict[str, float] | None = None,
     weights_version: str | None = None,
     recorder: RunRecorder | None = None,
+    agent_commentary: bool = True,
 ) -> Any:
     """Compile the M2 orchestration graph + the M4-C2 scenario segment.
 
@@ -135,6 +137,11 @@ def build_orchestration_graph(
     ``instrument_node`` so each execution is recorded as one step of that run
     (the run's chat model must be instrumented with the same recorder). Without
     it the graph is exactly as before.
+
+    ``agent_commentary`` (default ``True``, the previous behaviour): when ``False`` the supervisor
+    uses its deterministic default plan and the specialists record a ``degraded`` finding without
+    any LLM call. Only the scenario translator uses ``model`` then. The application turns it off
+    unless ``LLM_AGENT_COMMENTARY`` is set, because that commentary is displayed nowhere.
     """
     resolved_engine = engine or QuantitativeRiskEngine()
     builder = StateGraph(GraphState)
@@ -151,16 +158,15 @@ def build_orchestration_graph(
             ),
         ),
     )
+    supervisor_node = make_supervisor_node(model if agent_commentary else None)
     builder.add_node(
         "supervisor",
-        traced(
-            "supervisor", guarded_node("supervisor", FIELD_OWNERS, make_supervisor_node(model))
-        ),
+        traced("supervisor", guarded_node("supervisor", FIELD_OWNERS, supervisor_node)),
     )
     for agent in SPECIALIST_AGENTS:
+        specialist_node = make_specialist_node(agent, model, commentary=agent_commentary)
         builder.add_node(
-            agent,
-            traced(agent, guarded_node(agent, FIELD_OWNERS, make_specialist_node(agent, model))),
+            agent, traced(agent, guarded_node(agent, FIELD_OWNERS, specialist_node))
         )
     # ml_anomaly is a raw self-auditing node (like supervisor_gate and the scenario/M5 nodes):
     # guarded_node would strip its degrade/partial domain events. It writes only ``ml``.
@@ -213,9 +219,9 @@ def build_orchestration_graph(
     builder.add_node(
         "numeric_verifier", traced("numeric_verifier", make_numeric_verifier_node())
     )
-    builder.add_node(
-        "finalize", traced("finalize", guarded_node("finalize", FIELD_OWNERS, _finalize_impl))
-    )
+    # finalize is a raw self-auditing node here: it applies guardrail 11 (human-review triggers) on
+    # every terminal path before setting the final status (``nodes/human_review.py``).
+    builder.add_node("finalize", traced("finalize", make_finalize_node()))
     builder.add_edge(START, "validate_data")
     builder.add_edge("validate_data", "supervisor")
     builder.add_edge("supervisor", "financial")

@@ -62,8 +62,13 @@ class AuthService:
     # ------------------------------------------------------------------
 
     def _duplicate_email_error(self) -> AppError:
-        # Deliberately does not echo the submitted address back.
-        return AppError("VALIDATION_ERROR", "email already registered", {"field": "email"})
+        # Deliberately does not echo the submitted address back, and does not say that the
+        # address is the problem (no ``field`` detail): the status and code are unchanged.
+        return AppError(
+            "VALIDATION_ERROR",
+            "registration could not be completed; if you already have an account, sign in instead",
+            {},
+        )
 
     def _create_user(self, email: str, password_hash: str, role: str) -> User:
         user = User(email=normalize_email(email), password_hash=password_hash, role=role)

@@ -1,10 +1,10 @@
 """Phase D: scenario_confirm pause/resume contract and the runner's paused outcome.
 
-LangGraph resumes an interrupted node by re-running it from the top, so the
-translator calls the model again on resume. These tests use a model that
-returns a DIFFERENT valid candidate on every call (the existing C3 tests use a
-constant model, which hides the replay) and check that what gets committed is
-exactly what the human confirmed.
+LangGraph resumes an interrupted node by re-running it from the top; the
+translator reuses the candidate it showed instead of calling the model again.
+These tests use a model that returns a DIFFERENT valid candidate on every call
+(the existing C3 tests use a constant model, which would hide a second call) and
+that can be made to fail after the pause.
 """
 
 from __future__ import annotations
@@ -26,8 +26,9 @@ from backend.agents.runner import resume_graph_compact, run_graph_compact
 from backend.agents.state import RiskState, RunConfig, ScenarioRequest
 from backend.core.errors import AppError, ErrorCode
 from backend.data_engine.ingest.synthetic import SyntheticCompanyConfig, generate_company
+from backend.observability.run_trace import RunRecorder, TokenBudgetExceeded, instrument_model
 from backend.simulation.scenarios import ScenarioOrigin, validate_params
-from backend.tests.agents.fakes import tag_from_system
+from backend.tests.agents.fakes import UsageFakeChatModel, tag_from_system
 
 
 class DriftingModel:
@@ -38,15 +39,21 @@ class DriftingModel:
     """
 
     def __init__(self) -> None:
-        self.scenario_calls = 0
-        self.fail_scenario = False
+        self.scenario_calls = 0  # successful translations
+        self.attempts = 0  # every scenario translator call, failed ones included
+        self.failure: str | None = None  # "unavailable" | "malformed" | "out_of_bounds"
 
     def complete(self, *, system: str, user: str) -> str:
         del user
         if tag_from_system(system) != "scenario":
             raise ProviderUnavailable("only the scenario translator is scripted")
-        if self.fail_scenario:
+        self.attempts += 1
+        if self.failure == "unavailable":
             raise ProviderUnavailable("provider down")
+        if self.failure == "malformed":
+            return "not json"
+        if self.failure == "out_of_bounds":
+            return json.dumps({"candidate": {"name": "x", "revenue_change_pct": -500.0}})
         self.scenario_calls += 1
         return json.dumps(
             {
@@ -105,17 +112,17 @@ def test_confirm_commits_the_shown_scenario_not_the_retranslation() -> None:
         decision={"decision": "confirm", "params": shown},
         **ids,
     )
-    assert model.scenario_calls == 2  # the node really was re-run on resume
+    assert model.attempts == 1  # the resumed node reused the shown candidate
     assert resumed.status == "completed"
     state = resumed.state
     assert state is not None and state.scenario is not None
     assert state.scenario.params["name"] == "ai shock 1"  # what the human saw
-    assert state.scenario.params["revenue_change_pct"] == -5.0  # not -10.0
+    assert state.scenario.params["revenue_change_pct"] == -5.0
     assert state.scenario.provenance == "ai"
-    assert state.scenario.mapping_notes == []  # notes of the re-translation do not apply
+    assert state.scenario.mapping_notes == ["translation 1"]
     confirm = [e for e in state.guardrail_events if e.rule == "scenario_confirm"]
     assert len(confirm) == 1 and confirm[0].action == "confirmed"
-    assert "differs from the re-translated candidate" in confirm[0].detail
+    assert confirm[0].detail == "confirmed scenario committed"
     assert state.stress_comparison is not None  # the confirmed scenario was stress-tested
     assert state.verification is not None and state.verification.passed is True
 
@@ -138,9 +145,12 @@ def test_confirm_can_echo_mapping_notes() -> None:
 
 
 def test_cancel_commits_nothing_and_skips_stress() -> None:
-    graph, ids, _ = _start(DriftingModel())
+    model = DriftingModel()
+    graph, ids, _ = _start(model)
+    model.failure = "unavailable"
     resumed = resume_graph_compact(graph, config=_text_config(), decision="cancel", **ids)
     assert resumed.status == "completed"
+    assert model.attempts == 1
     state = resumed.state
     assert state is not None
     assert state.scenario is None
@@ -169,24 +179,115 @@ def test_bare_confirm_is_rejected() -> None:
         resume_graph_compact(graph, config=_text_config(), decision="confirm", **ids)
 
 
-def test_provider_down_on_resume_degrades_without_a_scenario() -> None:
-    """Documented cost of in-node confirmation: the replayed model call happens before
-    the interrupt; if it fails, the run continues without a scenario (degrade)."""
+def _shown(paused: Any) -> dict[str, Any]:
+    params: dict[str, Any] = paused.pending_confirmation["params"]
+    return params
+
+
+def _confirm(graph: Any, ids: dict[str, UUID], params: dict[str, Any]) -> Any:
+    return resume_graph_compact(
+        graph, config=_text_config(), decision={"decision": "confirm", "params": params}, **ids
+    )
+
+
+@pytest.mark.parametrize("failure", ["unavailable", "malformed", "out_of_bounds"])
+def test_failing_model_after_the_pause_does_not_drop_the_confirmed_scenario(
+    failure: str,
+) -> None:
     model = DriftingModel()
     graph, ids, paused = _start(model)
-    model.fail_scenario = True
-    resumed = resume_graph_compact(
-        graph,
-        config=_text_config(),
-        decision={"decision": "confirm", "params": paused.pending_confirmation["params"]},
-        **ids,
-    )
+    model.failure = failure
+    resumed = _confirm(graph, ids, _shown(paused))
+    assert model.attempts == 1  # no call on resume
     assert resumed.status == "completed"
-    assert resumed.state is not None and resumed.state.scenario is None
-    assert any(
-        e.rule == "scenario_translation" and e.severity == "degrade"
-        for e in resumed.state.guardrail_events
+    state = resumed.state
+    assert state is not None and state.scenario is not None
+    assert state.scenario.params["name"] == "ai shock 1"
+    assert state.stress_comparison is not None
+    assert state.mitigations
+    assert state.verification is not None and state.verification.passed is True
+    assert not [e for e in state.guardrail_events if e.rule == "scenario_translation"]
+
+
+def test_confirmed_params_may_differ_from_the_shown_candidate() -> None:
+    graph, ids, paused = _start(DriftingModel())
+    edited = dict(_shown(paused), revenue_change_pct=-7.0)
+    state = _confirm(graph, ids, edited).state
+    assert state is not None and state.scenario is not None
+    assert state.scenario.params["revenue_change_pct"] == -7.0
+    assert state.scenario.mapping_notes == []  # the notes describe other params
+    confirm = [e for e in state.guardrail_events if e.rule == "scenario_confirm"]
+    assert "differs from the translated candidate" in confirm[0].detail
+
+
+def test_two_paused_runs_on_one_graph_keep_their_own_candidates() -> None:
+    model = DriftingModel()
+    graph, first_ids, first = _start(model)
+    second_ids = _ids()
+    second = run_graph_compact(graph, config=_text_config(), **second_ids)
+    assert second.status == "awaiting_confirmation"
+    for ids, paused, name in (
+        (second_ids, second, "ai shock 2"),
+        (first_ids, first, "ai shock 1"),
+    ):
+        state = _confirm(graph, ids, _shown(paused)).state
+        assert state is not None and state.scenario is not None
+        assert state.scenario.params["name"] == name
+        assert state.scenario.mapping_notes == [f"translation {name[-1]}"]
+    assert model.attempts == 2  # one per run
+
+
+def test_a_rejected_resume_value_keeps_the_candidate() -> None:
+    """LangGraph replays the first resume value, so a later valid decision raises the
+    same error; the replay must still not call the model again."""
+    model = DriftingModel()
+    graph, ids, paused = _start(model)
+    model.failure = "unavailable"
+    with pytest.raises(ValueError, match="must echo the confirmed params"):
+        resume_graph_compact(graph, config=_text_config(), decision="confirm", **ids)
+    with pytest.raises(ValueError, match="must echo the confirmed params"):
+        _confirm(graph, ids, _shown(paused))
+    assert model.attempts == 1
+
+
+# --- token budget ------------------------------------------------------------------
+
+#: Tokens per call, and the calls the graph makes before the translator
+#: (supervisor and four specialists).
+_PER_CALL = 30
+_CALLS_BEFORE_TRANSLATOR = 5
+
+
+def _budgeted(budget: int) -> tuple[Any, UsageFakeChatModel, RunRecorder]:
+    recorder = RunRecorder(token_budget=budget)
+    model = UsageFakeChatModel(
+        {"scenario": json.dumps({"candidate": {"name": "p", "revenue_change_pct": -12.0}})},
+        usage=(20, 10),
     )
+    graph = build_orchestration_graph(
+        _dataset, model=instrument_model(model, recorder), recorder=recorder
+    )
+    return graph, model, recorder
+
+
+def test_budget_used_up_by_the_translation_does_not_stop_the_confirmation() -> None:
+    graph, model, recorder = _budgeted(_CALLS_BEFORE_TRANSLATOR * _PER_CALL + 1)
+    ids = _ids()
+    paused = run_graph_compact(graph, config=_text_config(), **ids)
+    assert paused.status == "awaiting_confirmation"
+    with pytest.raises(TokenBudgetExceeded):
+        recorder.check_token_budget()  # nothing is left for another call
+    state = _confirm(graph, ids, _shown(paused)).state
+    assert state is not None and state.scenario is not None
+    assert state.stress_comparison is not None
+    assert model.calls["scenario"] == 1
+
+
+def test_budget_used_up_before_a_candidate_exists_still_stops_the_run() -> None:
+    graph, model, _ = _budgeted(_CALLS_BEFORE_TRANSLATOR * _PER_CALL)
+    with pytest.raises(TokenBudgetExceeded):
+        run_graph_compact(graph, config=_text_config(), **_ids())
+    assert "scenario" not in model.calls
 
 
 def test_resume_without_pending_confirmation_raises() -> None:

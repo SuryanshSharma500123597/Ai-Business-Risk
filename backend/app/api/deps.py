@@ -35,13 +35,11 @@ def authenticate_user(email: str, password: str, session: Session) -> User | Non
     return user
 
 
-def get_current_user(
-    token: str | None = Depends(oauth2_scheme), session: Session = Depends(get_db)
-) -> User:
-    """Validate a JWT and return the authenticated user.
+def user_from_token(token: str | None, session: Session) -> User:
+    """Validate a JWT and return its user (401 ``HTTPException`` otherwise).
 
-    Raises ``HTTPException`` with 401 if the token is missing, invalid,
-    expired or the user does not exist.
+    The body of ``get_current_user``, usable outside a request-scoped dependency: the SSE
+    endpoint authenticates in its own short session so no connection is held while streaming.
     """
     if token is None:
         raise HTTPException(
@@ -69,3 +67,14 @@ def get_current_user(
             headers={"WWW-Authenticate": "Bearer"},
         )
     return user
+
+
+def get_current_user(
+    token: str | None = Depends(oauth2_scheme), session: Session = Depends(get_db)
+) -> User:
+    """Validate a JWT and return the authenticated user.
+
+    Raises ``HTTPException`` with 401 if the token is missing, invalid,
+    expired or the user does not exist.
+    """
+    return user_from_token(token, session)

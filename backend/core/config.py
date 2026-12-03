@@ -39,13 +39,23 @@ class Settings(BaseSettings):
     register_ip_max_attempts: int = Field(default=20, ge=0)
     login_window_seconds: int = Field(default=900, ge=1)
 
-    llm_provider: ProviderName = "glm"
+    llm_provider: ProviderName = "gemini"
+    # Gemini (default provider) is reached through Google's OpenAI-compatible endpoint, so no SDK
+    # is needed. The model id is deliberately NOT defaulted: set GEMINI_MODEL to an id that your
+    # key can use. The key is a SecretStr so it never appears in a repr or a log line.
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = ""
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    # Legacy GLM settings, kept only so an existing .env with LLM_PROVIDER=glm still starts.
     glm_api_key: str = ""
     glm_model: str = "glm-5.3-flash"
     glm_base_url: str = "https://api.z.ai/api/paas/v4"
     openai_api_key: str = ""
-    gemini_api_key: str = ""
     anthropic_api_key: str = ""
+    # The supervisor and the four specialists write commentary that is stored with the run but
+    # shown by no page or endpoint, so it is OFF by default: with a provider configured, only
+    # scenario translation calls the LLM. LLM_AGENT_COMMENTARY=true restores the 5 extra calls.
+    llm_agent_commentary: bool = False
     ollama_base_url: str = ""
 
     fred_api_key: str = ""
@@ -56,25 +66,27 @@ class Settings(BaseSettings):
 
     data_cache_dir: str = "data/raw"
 
-    run_budget_tokens: int = 200_000
-    run_timeout_seconds: int = 600
+    # Guardrail 13 limits (spec section 24): a positive token budget and execution time in seconds.
+    run_budget_tokens: int = Field(default=200_000, ge=1)
+    run_timeout_seconds: int = Field(default=600, ge=1)
 
     log_level: str = "INFO"
     run_live_smoke: bool = False
 
     @property
     def llm_configured(self) -> bool:
-        """True when the selected provider has the credentials it needs."""
-        if self.llm_provider == "ollama":
+        """True when the SELECTED provider has everything it needs to build a client."""
+        provider = self.llm_provider
+        if provider == "gemini":
+            has_key = bool(self.gemini_api_key.get_secret_value())
+            return has_key and bool(self.gemini_model) and bool(self.gemini_base_url)
+        if provider == "glm":
+            return bool(self.glm_api_key)
+        if provider == "openai":
+            return bool(self.openai_api_key)
+        if provider == "ollama":
             return bool(self.ollama_base_url)
-        return any(
-            (
-                self.glm_api_key,
-                self.openai_api_key,
-                self.gemini_api_key,
-                self.anthropic_api_key,
-            )
-        )
+        return False  # anthropic: no client is implemented (get_chat_model returns None)
 
 
 @lru_cache

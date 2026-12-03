@@ -260,6 +260,21 @@ class TraceOut(BaseModel):
     usage: dict[str, Any]
 
 
+class ProgressOut(BaseModel):
+    """``GET /analyses/{id}/progress``: events after a ``seq`` cursor (the polling fallback).
+
+    ``events`` are the same wire objects the SSE stream sends in ``data``; ``last_seq`` is the
+    cursor to pass as ``after`` next; ``terminal`` means nothing will ever follow.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    events: list[dict[str, Any]]
+    last_seq: int
+    status: str | None
+    terminal: bool
+
+
 class PresetOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -324,3 +339,40 @@ class ScenarioTranslatedOut(BaseModel):
     translated_params: dict[str, Any]
     mapping_notes: list[str]
     status: Literal["awaiting_confirmation"]
+
+
+class ScenarioHistoryItem(BaseModel):
+    """One stored scenario of an analysis (``GET /analyses/{id}/scenarios``).
+
+    Read from the ``scenarios`` table as stored. ``origin`` tells how it came to be:
+    ``run`` (sent with the analysis request, or created by the run's confirmation pause)
+    or ``standalone`` (added later through ``POST /analyses/{id}/scenarios``).
+    ``status`` is the stored status: ``validated`` (ready for a stress test),
+    ``awaiting_confirmation`` (an AI translation the user has not confirmed yet) or
+    ``cancelled``. An ``ai`` scenario that is ``validated`` has been confirmed.
+    ``params`` are the validated parameters, or for ``awaiting_confirmation`` the
+    translated parameters to review before ``POST /scenarios/{id}/confirm``.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    name: str | None
+    type: Literal["preset", "form", "ai"]
+    origin: Literal["run", "standalone"]
+    status: Literal["validated", "awaiting_confirmation", "cancelled"]
+    params: dict[str, Any]
+    clamped: list[str]
+    mapping_notes: list[str]
+    source_text: str | None
+    created_at: str
+    updated_at: str
+
+
+class ScenarioHistoryList(BaseModel):
+    """Newest first (``{total, items}``, ``limit``/``offset`` as the other lists)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    total: int
+    items: list[ScenarioHistoryItem]

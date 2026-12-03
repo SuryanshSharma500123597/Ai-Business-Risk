@@ -279,6 +279,19 @@ def test_text_scenario_pauses_then_confirm_completes(
     assert again.status_code == 409
 
 
+def test_confirm_keeps_the_scenario_when_the_provider_fails_after_the_pause(
+    api_client: TestClient, owner: dict[str, str], translator: FakeChatModel
+) -> None:
+    analysis_id, scenario_id = _paused_text_analysis(api_client, owner)
+    translator._fail_for.add("scenario")
+    confirmed = api_client.post(f"/api/v1/scenarios/{scenario_id}/confirm", headers=owner)
+    assert confirmed.status_code == 200, confirmed.text
+    report = _get(api_client, owner, f"/api/v1/analyses/{analysis_id}/report")
+    assert report["status"] == "verified"
+    assert report["stress"] is not None
+    assert translator.calls["scenario"] == 1
+
+
 def test_text_scenario_cancel_completes_without_stress(
     api_client: TestClient, owner: dict[str, str], translator: FakeChatModel
 ) -> None:
@@ -410,6 +423,135 @@ def test_startup_fails_orphaned_runs(api_session_factory: sessionmaker[Session])
     with api_session_factory() as session:
         statuses = sorted(a.status for a in session.scalars(select(Analysis)))
         assert statuses == ["completed", "failed", "failed"]
+
+
+def test_restart_cancels_the_lost_runs_pending_scenario(
+    api_client: TestClient,
+    owner: dict[str, str],
+    translator: FakeChatModel,
+    api_session_factory: sessionmaker[Session],
+) -> None:
+    """The paused graph that could confirm a run's AI scenario dies with the process, so the
+    scenario must not stay ``awaiting_confirmation`` (nothing could ever confirm it)."""
+    analysis_id, scenario_id = _paused_text_analysis(api_client, owner)
+    before = _get(api_client, owner, f"/api/v1/analyses/{analysis_id}/scenarios")["items"][0]
+    assert before["status"] == "awaiting_confirmation"
+
+    runner = api_client.app.state.analysis_runner  # type: ignore[attr-defined]
+    runner.discard(uuid.UUID(analysis_id))  # the restart loses the paused graph ...
+    assert analyses_service.recover_orphaned_analyses(api_session_factory) == 1  # ... startup runs
+
+    status = _get(api_client, owner, f"/api/v1/analyses/{analysis_id}")
+    assert status["status"] == "failed"
+    assert status["pending_scenario_id"] is None  # nothing is waiting for a confirmation any more
+    (after,) = _get(api_client, owner, f"/api/v1/analyses/{analysis_id}/scenarios")["items"]
+    assert (after["id"], after["status"]) == (scenario_id, "cancelled")
+    assert after["params"] == before["params"]  # the translation is kept for reference
+    assert after["mapping_notes"] == before["mapping_notes"]
+    assert after["updated_at"] >= before["updated_at"]
+    for action in ("confirm", "cancel"):
+        response = api_client.post(f"/api/v1/scenarios/{scenario_id}/{action}", headers=owner)
+        assert response.status_code == 409
+        assert "not awaiting confirmation" in response.json()["error"]["message"]
+    with api_session_factory() as session:
+        confirmed = session.scalars(
+            select(AuditLog).where(AuditLog.action == "scenario.confirm")
+        ).all()
+        assert confirmed == []  # cancelling by recovery never looks like a confirmation
+
+
+def test_restart_recovery_leaves_every_other_scenario_alone(
+    api_client: TestClient,
+    owner: dict[str, str],
+    translator: FakeChatModel,
+    api_session_factory: sessionmaker[Session],
+) -> None:
+    company_id = _company(api_client, owner)
+    # a finished analysis with a run-origin params scenario and two standalone ones
+    finished = _analyse(
+        api_client,
+        owner,
+        company_id,
+        scenario={"mode": "params", "params": {"name": "kept", "revenue_change_pct": -10.0}},
+    )["analysis_id"]
+    standalone_pending = api_client.post(
+        f"/api/v1/analyses/{finished}/scenarios",
+        json={"mode": "text", "text": "revenue falls"},
+        headers=owner,
+    ).json()["scenario_id"]
+    standalone_ok = api_client.post(
+        f"/api/v1/analyses/{finished}/scenarios",
+        json={"mode": "params", "params": {"name": "plain", "revenue_change_pct": -5.0}},
+        headers=owner,
+    ).json()["scenario_id"]
+    # a separate paused run that the restart really orphans
+    paused_id, paused_scenario = _paused_text_analysis(api_client, owner)
+    api_client.app.state.analysis_runner.discard(uuid.UUID(paused_id))  # type: ignore[attr-defined]
+
+    assert analyses_service.recover_orphaned_analyses(api_session_factory) == 1
+
+    listing = _get(api_client, owner, f"/api/v1/analyses/{finished}/scenarios")["items"]
+    items = {i["id"]: i for i in listing}
+    assert items[standalone_pending]["status"] == "awaiting_confirmation"  # still confirmable
+    assert items[standalone_ok]["status"] == "validated"
+    assert sorted(i["name"] for i in items.values() if i["origin"] == "run") == ["kept"]
+    assert [i["status"] for i in items.values() if i["origin"] == "run"] == ["validated"]
+    assert _get(api_client, owner, f"/api/v1/analyses/{finished}")["status"] == "completed"
+    (lost,) = _get(api_client, owner, f"/api/v1/analyses/{paused_id}/scenarios")["items"]
+    assert (lost["id"], lost["status"]) == (paused_scenario, "cancelled")
+    # the surviving standalone scenario can still be confirmed and stress-tested
+    confirmed = api_client.post(f"/api/v1/scenarios/{standalone_pending}/confirm", headers=owner)
+    assert confirmed.status_code == 200
+    stress = api_client.post(
+        f"/api/v1/analyses/{finished}/stress-tests",
+        json={"scenario_id": standalone_pending},
+        headers=owner,
+    )
+    assert stress.status_code == 200
+
+
+def test_startup_repairs_a_stale_pending_scenario_of_an_already_failed_analysis(
+    api_client: TestClient,
+    owner: dict[str, str],
+    translator: FakeChatModel,
+    api_session_factory: sessionmaker[Session],
+) -> None:
+    """Databases written before the fix can hold a run-origin ``awaiting_confirmation`` scenario
+    whose analysis was already marked failed; the next startup repairs it."""
+    analysis_id, scenario_id = _paused_text_analysis(api_client, owner)
+    api_client.app.state.analysis_runner.discard(uuid.UUID(analysis_id))  # type: ignore[attr-defined]
+    with api_session_factory() as session:  # the old behaviour: analysis failed, scenario untouched
+        analysis = session.get(analyses_service.Analysis, uuid.UUID(analysis_id))
+        assert analysis is not None
+        analysis.status = "failed"
+        session.commit()
+    stale = _get(api_client, owner, f"/api/v1/analyses/{analysis_id}/scenarios")["items"][0]
+    assert stale["status"] == "awaiting_confirmation"
+
+    assert analyses_service.recover_orphaned_analyses(api_session_factory) == 0  # nothing to fail
+    (fixed,) = _get(api_client, owner, f"/api/v1/analyses/{analysis_id}/scenarios")["items"]
+    assert (fixed["id"], fixed["status"]) == (scenario_id, "cancelled")
+    assert _get(api_client, owner, f"/api/v1/analyses/{analysis_id}")["pending_scenario_id"] is None
+
+
+def test_restart_recovery_is_idempotent(
+    api_client: TestClient,
+    owner: dict[str, str],
+    translator: FakeChatModel,
+    api_session_factory: sessionmaker[Session],
+) -> None:
+    analysis_id, scenario_id = _paused_text_analysis(api_client, owner)
+    api_client.app.state.analysis_runner.discard(uuid.UUID(analysis_id))  # type: ignore[attr-defined]
+    assert analyses_service.recover_orphaned_analyses(api_session_factory) == 1
+    with api_session_factory() as session:
+        first = session.get(Scenario, uuid.UUID(scenario_id))
+        assert first is not None
+        stamp = first.updated_at
+    assert analyses_service.recover_orphaned_analyses(api_session_factory) == 0
+    with api_session_factory() as session:
+        second = session.get(Scenario, uuid.UUID(scenario_id))
+        assert second is not None
+        assert (second.status, second.updated_at) == ("cancelled", stamp)  # not touched again
 
 
 def test_listing_and_audit_trail(

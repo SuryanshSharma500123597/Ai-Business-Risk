@@ -9,6 +9,8 @@ from backend.core.config import Settings
 _OVERRIDABLE = (
     "DATABASE_URL",
     "LLM_PROVIDER",
+    "GEMINI_MODEL",
+    "GEMINI_BASE_URL",
     "GLM_API_KEY",
     "GLM_MODEL",
     "GLM_BASE_URL",
@@ -29,8 +31,10 @@ def test_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     for var in _OVERRIDABLE:
         monkeypatch.delenv(var, raising=False)
     settings = Settings(_env_file=None)
-    assert settings.llm_provider == "glm"
-    assert settings.glm_model == "glm-5.3-flash"
+    assert settings.llm_provider == "gemini"
+    assert settings.gemini_model == ""  # never defaulted: the user names a model their key can use
+    assert settings.gemini_base_url == "https://generativelanguage.googleapis.com/v1beta/openai"
+    assert settings.glm_model == "glm-5.3-flash"  # legacy GLM settings are still accepted
     assert settings.glm_base_url == "https://api.z.ai/api/paas/v4"
     assert settings.run_budget_tokens == 200_000
     assert settings.run_timeout_seconds == 600
@@ -68,4 +72,17 @@ def test_invalid_provider_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     from pydantic import ValidationError
 
     with pytest.raises(ValidationError):
+        Settings(_env_file=None)
+
+
+@pytest.mark.parametrize("name", ["RUN_BUDGET_TOKENS", "RUN_TIMEOUT_SECONDS"])
+@pytest.mark.parametrize("value", ["0", "-5"])
+def test_run_limits_must_be_positive(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    # Guardrail 13: a zero or negative limit would block every run (or never fire); reject it.
+    for var in _OVERRIDABLE:
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv(name, value)
+    with pytest.raises(ValueError):
         Settings(_env_file=None)

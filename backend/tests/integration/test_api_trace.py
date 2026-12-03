@@ -32,6 +32,9 @@ from backend.tests.agents.fakes import (
 from backend.tests.integration.conftest import synthetic_company_body
 
 Headers = Callable[[str], dict[str, str]]
+pytestmark = pytest.mark.usefixtures("agent_commentary_on")
+
+
 SCENARIO_TEXT = "PRIVATE-SCENARIO-TEXT revenue drops about 12%"
 SCENARIO = json.dumps(
     {
@@ -214,8 +217,8 @@ def test_pause_and_resume_keep_one_continuous_trace(
     assert steps[-1]["node"] == "finalize"
     trace = _trace(api_client, owner, analysis_id)
     assert trace["run"]["status"] == "completed"
-    assert [c["purpose"] for c in trace["llm_calls"]].count("scenario_translator") == 2
-    assert trace["usage"]["llm_calls"] == len(calls) == 7
+    assert [c["purpose"] for c in trace["llm_calls"]].count("scenario_translator") == 1
+    assert trace["usage"]["llm_calls"] == len(calls) == 6
 
 
 # --- failure paths ------------------------------------------------------------------------

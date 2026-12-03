@@ -35,6 +35,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from backend.app.services.analyses import dataset_sha256
@@ -140,6 +141,29 @@ class StressTestService:
         if company is None or company.user_id != user_id:
             raise AppError(ErrorCode.NOT_FOUND, "stress test not found")
         return row
+
+    def list_for_analysis(
+        self, analysis: Analysis, *, limit: int, offset: int
+    ) -> tuple[int, list[tuple[StressComparison, int]]]:
+        """The analysis's stored stress tests with their horizon, newest first.
+
+        Read-only. The caller has already checked ownership of ``analysis``. The horizon
+        comes from the stressed simulation run the comparison owns.
+        """
+        total = self.session.scalar(
+            select(func.count())
+            .select_from(StressComparison)
+            .where(StressComparison.analysis_id == analysis.id)
+        )
+        rows = self.session.execute(
+            select(StressComparison, SimulationRun.horizon_months)
+            .join(SimulationRun, SimulationRun.id == StressComparison.stressed_run_id)
+            .where(StressComparison.analysis_id == analysis.id)
+            .order_by(StressComparison.created_at.desc(), StressComparison.id)
+            .limit(limit)
+            .offset(offset)
+        ).all()
+        return int(total or 0), [(row, int(horizon)) for row, horizon in rows]
 
     def runs(self, row: StressComparison) -> tuple[SimulationRun, SimulationRun]:
         baseline = self.session.get(SimulationRun, row.baseline_run_id)

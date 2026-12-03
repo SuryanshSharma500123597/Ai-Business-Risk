@@ -38,7 +38,9 @@ services:
       LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
       LOGIN_WINDOW_SECONDS: ${LOGIN_WINDOW_SECONDS:-900}
       DATABASE_URL: postgresql+psycopg://abr:abr@db:5432/abr
-      LLM_PROVIDER: glm
+      LLM_PROVIDER: gemini
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}
       LOG_LEVEL: INFO
       DATA_CACHE_DIR: /app/data/raw
     ports:

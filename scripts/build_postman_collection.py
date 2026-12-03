@@ -34,6 +34,7 @@ ENV_KEYS = [
     "abort_text_analysis_id", "pending_scenario_id", "cancel_scenario_id", "scenario_id",
     "ai_scenario_id", "breach_policy_id", "breach_policy_v2_id", "stress_test_id",
     "ai_stress_test_id", "risks_snapshot", "anomalies_snapshot", "poll_attempts",
+    "progress_last_seq",
 ]
 ZERO_UUID = "00000000-0000-0000-0000-000000000000"
 SHOCK = {"name": "Postman revenue shock", "revenue_change_pct": -10.0}
@@ -231,8 +232,10 @@ def auth_negatives() -> dict[str, Any]:
         request("Register duplicate email", "POST", "/api/v1/auth/register", auth=None,
                 body='{\n  "email": "{{owner_email}}",\n  "password": "{{owner_password}}"\n}',
                 tests=fails(422, "VALIDATION_ERROR") + "\n"
-                'pm.test("names the email field", () => '
-                'pm.expect(pm.response.json().error.details.field).to.eql("email"));'),
+                'pm.test("does not confirm the account or name the email field", () => { '
+                'const e = pm.response.json().error; '
+                'pm.expect(e.details).to.not.have.property("field"); '
+                'pm.expect(e.message).to.not.include("already registered"); });'),
         request("Register missing fields", "POST", "/api/v1/auth/register", auth=None,
                 body={}, tests=fails(422, "VALIDATION_ERROR")),
     ])
@@ -624,6 +627,51 @@ def scenarios() -> dict[str, Any]:
         request("Add scenario as intruder", "POST", "/api/v1/analyses/{{analysis_id}}/scenarios",
                 auth=AUTH_INTRUDER, body={"mode": "params", "params": SHOCK},
                 tests=fails(404, "NOT_FOUND")),
+        request("List scenario history", "GET", "/api/v1/analyses/{{analysis_id}}/scenarios",
+                tests="\n".join([
+                    status(200), has_keys("total", "items"),
+                    "const b = pm.response.json();",
+                    'pm.test("both added scenarios are stored, newest first", () => {',
+                    "  const ids = b.items.map(i => i.id);",
+                    '  pm.expect(ids).to.include(pm.environment.get("scenario_id"));',
+                    '  pm.expect(ids).to.include(pm.environment.get("ai_scenario_id"));',
+                    "  const times = b.items.map(i => i.created_at);",
+                    "  pm.expect(times).to.eql([...times].sort().reverse());",
+                    "  pm.expect(b.total).to.eql(b.items.length);",
+                    "});",
+                    'pm.test("every item carries its parameters, status and origin", () => {',
+                    "  b.items.forEach(i => {",
+                    '    pm.expect(i).to.have.all.keys("id", "name", "type", "origin", "status", '
+                    '"params", "clamped", "mapping_notes", "source_text", "created_at", "updated_at");',
+                    '    pm.expect(i.params).to.be.an("object");',
+                    "  });",
+                    "});",
+                    'pm.test("the confirmed AI scenario is validated and keeps its notes", () => {',
+                    '  const ai = b.items.find(i => i.id === pm.environment.get("ai_scenario_id"));',
+                    '  pm.expect(ai.type).to.eql("ai");',
+                    '  pm.expect(ai.status).to.eql("validated");',
+                    '  pm.expect(ai.origin).to.eql("standalone");',
+                    "  pm.expect(ai.mapping_notes.length).to.be.above(0);",
+                    "});",
+                ])),
+        request("List scenario history page", "GET",
+                "/api/v1/analyses/{{analysis_id}}/scenarios?limit=1&offset=0",
+                tests="\n".join([
+                    status(200),
+                    'pm.test("one item, with the full total", () => {',
+                    "  const b = pm.response.json();",
+                    "  pm.expect(b.items.length).to.eql(1);",
+                    "  pm.expect(b.total).to.be.above(1);",
+                    "});",
+                ])),
+        request("List scenario history bad limit", "GET",
+                "/api/v1/analyses/{{analysis_id}}/scenarios?limit=0",
+                tests=fails(422, "VALIDATION_ERROR")),
+        request("List scenario history as intruder", "GET",
+                "/api/v1/analyses/{{analysis_id}}/scenarios", auth=AUTH_INTRUDER,
+                tests=fails(404, "NOT_FOUND")),
+        request("List scenario history unknown analysis", "GET",
+                f"/api/v1/analyses/{ZERO_UUID}/scenarios", tests=fails(404, "NOT_FOUND")),
     ])
 
 
@@ -698,6 +746,41 @@ def stress() -> dict[str, Any]:
                 auth=AUTH_INTRUDER, tests=fails(404, "NOT_FOUND")),
         request("Get stress test malformed id", "GET", "/api/v1/stress-tests/not-a-uuid",
                 tests=fails(404, "NOT_FOUND")),
+        request("List stress test history", "GET", "/api/v1/analyses/{{analysis_id}}/stress-tests",
+                tests="\n".join([
+                    status(200), has_keys("total", "items"),
+                    "const b = pm.response.json();",
+                    'pm.test("both stored stress tests are listed, newest first", () => {',
+                    "  const ids = b.items.map(i => i.id);",
+                    '  pm.expect(ids).to.include(pm.environment.get("stress_test_id"));',
+                    '  pm.expect(ids).to.include(pm.environment.get("ai_stress_test_id"));',
+                    "  const times = b.items.map(i => i.created_at);",
+                    "  pm.expect(times).to.eql([...times].sort().reverse());",
+                    "});",
+                    'pm.test("items are summaries without trajectories", () => {',
+                    "  b.items.forEach(i => {",
+                    '    pm.expect(i).to.have.all.keys("id", "analysis_id", "scenario_id", '
+                    '"scenario_name", "horizon_months", "breach_policy_id", "breached_rules", '
+                    '"rules_evaluated", "result_hash", "created_at");',
+                    "  });",
+                    "});",
+                    'pm.test("the policy run is recorded and matches the full result", () => {',
+                    '  const s = b.items.find(i => i.id === pm.environment.get("stress_test_id"));',
+                    '  pm.expect(s.breach_policy_id).to.eql(pm.environment.get("breach_policy_v2_id"));',
+                    '  const full = JSON.parse(pm.environment.get("stress_snapshot"));',
+                    "  pm.expect(s.result_hash).to.eql(full.result_hash);",
+                    "  pm.expect(s.breached_rules).to.eql("
+                    'full.breaches.filter(x => x.status === "breached").map(x => x.rule));',
+                    "});",
+                ])),
+        request("List stress test history bad offset", "GET",
+                "/api/v1/analyses/{{analysis_id}}/stress-tests?offset=-1",
+                tests=fails(422, "VALIDATION_ERROR")),
+        request("List stress test history as intruder", "GET",
+                "/api/v1/analyses/{{analysis_id}}/stress-tests", auth=AUTH_INTRUDER,
+                tests=fails(404, "NOT_FOUND")),
+        request("List stress test history unknown analysis", "GET",
+                f"/api/v1/analyses/{ZERO_UUID}/stress-tests", tests=fails(404, "NOT_FOUND")),
     ])
 
 
@@ -740,6 +823,166 @@ def trace() -> dict[str, Any]:
         request("Trace without token", "GET", "/api/v1/analyses/{{analysis_id}}/trace", auth=None,
                 tests=fails(401, "UNAUTHORIZED")),
     ])
+
+
+def progress() -> dict[str, Any]:
+    """The progress journal: polling cursor, SSE replay, ownership (Stage 4C)."""
+    ordered = "\n".join([
+        "const b = pm.response.json();",
+        'pm.test("events are ordered by a contiguous seq starting at 0", () => {',
+        "  b.events.forEach((e, i) => pm.expect(e.seq).to.eql(i));",
+        '  b.events.forEach(e => pm.expect(e).to.include.all.keys("analysis_id", "seq", "type", "ts"));',
+        "});",
+    ])
+    sse_frames = "\n".join([
+        'const frames = pm.response.text().split("\\n\\n").map(block => {',
+        "  const f = {};",
+        '  block.split("\\n").forEach(line => {',
+        '    if (line.startsWith(":") || !line.trim()) return;',
+        '    const i = line.indexOf(": ");',
+        "    f[line.slice(0, i)] = line.slice(i + 2);",
+        "  });",
+        "  return f;",
+        "}).filter(f => f.event);",
+    ])
+    sse_headers = "\n".join([
+        'pm.test("an event stream", () => pm.expect(pm.response.headers.get("Content-Type"))'
+        '.to.include("text/event-stream"));',
+        'pm.test("not cached or buffered", () => {',
+        '  pm.expect(pm.response.headers.get("Cache-Control")).to.eql("no-cache");',
+        '  pm.expect(pm.response.headers.get("X-Accel-Buffering")).to.eql("no");',
+        "});",
+    ])
+    return folder(
+        "10a Progress journal",
+        "Persistent progress events: /progress (cursor polling) and /events (SSE replay).",
+        [
+            request("Progress of a finished run", "GET",
+                    "/api/v1/analyses/{{analysis_id}}/progress?limit=200", tests="\n".join([
+                        status(200), has_keys("events", "last_seq", "status", "terminal"), ordered,
+                        'pm.test("start, one terminal event, then nothing", () => {',
+                        '  pm.expect(b.events[0].type).to.eql("run_started");',
+                        '  const t = b.events.filter(e => ["completed", "failed", "cancelled"].includes(e.type));',
+                        "  pm.expect(t).to.have.lengthOf(1);",
+                        "  pm.expect(t[0]).to.eql(b.events[b.events.length - 1]);",
+                        '  pm.expect(t[0].type).to.eql("completed");',
+                        "  pm.expect(t[0].journal.recovered).to.be.false;",
+                        "});",
+                        'pm.test("terminal and agrees with the analysis status", () => {',
+                        "  pm.expect(b.terminal).to.be.true;",
+                        '  pm.expect(b.status).to.eql("completed");',
+                        "  pm.expect(b.last_seq).to.eql(b.events.length - 1);",
+                        "});",
+                        'pm.test("node events pair up and carry no prompt text", () => {',
+                        '  const s = b.events.filter(e => e.type === "node_started").map(e => e.node);',
+                        '  const c = b.events.filter(e => e.type === "node_completed").map(e => e.node);',
+                        "  pm.expect(c).to.eql(s);",
+                        '  b.events.filter(e => e.type === "llm_call").forEach(e =>',
+                        '    pm.expect(e).to.not.have.any.keys("prompt", "response", "text"));',
+                        "});",
+                        save("progress_last_seq", "b.last_seq"),
+                    ])),
+            request("Progress page by cursor", "GET",
+                    "/api/v1/analyses/{{analysis_id}}/progress?after=2&limit=3", tests="\n".join([
+                        status(200),
+                        "const b = pm.response.json();",
+                        'pm.test("after is a cursor: the next three events", () => {',
+                        "  pm.expect(b.events.map(e => e.seq)).to.eql([3, 4, 5]);",
+                        "  pm.expect(b.last_seq).to.eql(5);",
+                        "  pm.expect(b.terminal).to.be.false;",
+                        "});",
+                    ])),
+            request("Progress past the end", "GET",
+                    "/api/v1/analyses/{{analysis_id}}/progress?after={{progress_last_seq}}",
+                    tests="\n".join([
+                        status(200),
+                        "const b = pm.response.json();",
+                        'pm.test("nothing newer, and nothing will follow", () => {',
+                        "  pm.expect(b.events).to.eql([]);",
+                        "  pm.expect(b.terminal).to.be.true;",
+                        '  pm.expect(String(b.last_seq)).to.eql(pm.environment.get("progress_last_seq"));',
+                        "});",
+                    ])),
+            request("Progress with an invalid cursor", "GET",
+                    "/api/v1/analyses/{{analysis_id}}/progress?after=-5",
+                    tests=fails(422, "VALIDATION_ERROR")),
+            request("Progress with too large a page", "GET",
+                    "/api/v1/analyses/{{analysis_id}}/progress?limit=500",
+                    tests=fails(422, "VALIDATION_ERROR")),
+            request("Progress of a paused-then-confirmed run", "GET",
+                    "/api/v1/analyses/{{text_analysis_id}}/progress?limit=200", tests="\n".join([
+                        status(200), ordered,
+                        'pm.test("interrupted, paused, resumed, then one completed", () => {',
+                        "  const t = b.events.map(e => e.type);",
+                        '  pm.expect(t.indexOf("node_interrupted")).to.be.above(-1);',
+                        '  pm.expect(t.indexOf("paused")).to.be.above(t.indexOf("node_interrupted"));',
+                        '  pm.expect(t.indexOf("resumed")).to.be.above(t.indexOf("paused"));',
+                        '  pm.expect(t.filter(x => x === "completed")).to.have.lengthOf(1);',
+                        '  pm.expect(t[t.length - 1]).to.eql("completed");',
+                        "});",
+                    ])),
+            request("Progress of a cancelled paused run", "GET",
+                    "/api/v1/analyses/{{abort_text_analysis_id}}/progress?limit=200",
+                    tests="\n".join([
+                        status(200), ordered,
+                        'pm.test("paused, then exactly one cancelled terminal event", () => {',
+                        "  const t = b.events.map(e => e.type);",
+                        '  pm.expect(t.slice(-2)).to.eql(["paused", "cancelled"]);',
+                        '  pm.expect(t).to.not.include("resumed");',
+                        "  pm.expect(b.terminal).to.be.true;",
+                        '  pm.expect(b.status).to.eql("cancelled");',
+                        "});",
+                    ])),
+            request("Progress as intruder", "GET", "/api/v1/analyses/{{analysis_id}}/progress",
+                    auth=AUTH_INTRUDER, tests=fails(404, "NOT_FOUND")),
+            request("Progress without token", "GET", "/api/v1/analyses/{{analysis_id}}/progress",
+                    auth=None, tests=fails(401, "UNAUTHORIZED")),
+            request("Event stream replay", "GET", "/api/v1/analyses/{{analysis_id}}/events",
+                    tests="\n".join([
+                        status(200), sse_headers, sse_frames,
+                        'pm.test("replays the whole journal and ends at the terminal event", () => {',
+                        '  pm.expect(pm.response.text().startsWith("retry: 3000")).to.be.true;',
+                        "  frames.forEach((f, i) => pm.expect(Number(f.id)).to.eql(i));",
+                        '  pm.expect(frames[0].event).to.eql("run_started");',
+                        '  pm.expect(frames[frames.length - 1].event).to.eql("completed");',
+                        '  pm.expect(frames.length - 1).to.eql(Number(pm.environment.get("progress_last_seq")));',
+                        "});",
+                        'pm.test("each frame is the same object /progress returns", () => {',
+                        "  const e = JSON.parse(frames[2].data);",
+                        '  pm.expect(e).to.include.all.keys("analysis_id", "seq", "type", "ts");',
+                        "  pm.expect(e.seq).to.eql(2);",
+                        "});",
+                    ])),
+            request("Event stream resumes after Last-Event-ID", "GET",
+                    "/api/v1/analyses/{{analysis_id}}/events",
+                    prerequest='pm.request.headers.add({key: "Last-Event-ID", value: "5"});',
+                    tests="\n".join([
+                        status(200), sse_frames,
+                        'pm.test("only events after 5, nothing repeated", () => {',
+                        "  pm.expect(Number(frames[0].id)).to.eql(6);",
+                        "  frames.forEach((f, i) => pm.expect(Number(f.id)).to.eql(6 + i));",
+                        '  pm.expect(frames[frames.length - 1].event).to.eql("completed");',
+                        "});",
+                    ])),
+            request("Event stream after the terminal event", "GET",
+                    "/api/v1/analyses/{{analysis_id}}/events",
+                    prerequest=('pm.request.headers.add({key: "Last-Event-ID", value: '
+                                'pm.environment.get("progress_last_seq")});'),
+                    tests="\n".join([
+                        status(200), sse_frames,
+                        'pm.test("nothing left: the stream ends at once", () => '
+                        "pm.expect(frames).to.have.lengthOf(0));",
+                    ])),
+            request("Event stream with an invalid Last-Event-ID", "GET",
+                    "/api/v1/analyses/{{analysis_id}}/events",
+                    prerequest='pm.request.headers.add({key: "Last-Event-ID", value: "abc"});',
+                    tests=fails(422, "VALIDATION_ERROR")),
+            request("Event stream as intruder", "GET", "/api/v1/analyses/{{analysis_id}}/events",
+                    auth=AUTH_INTRUDER, tests=fails(404, "NOT_FOUND")),
+            request("Event stream without token", "GET", "/api/v1/analyses/{{analysis_id}}/events",
+                    auth=None, tests=fails(401, "UNAUTHORIZED")),
+        ],
+    )
 
 
 def explanations() -> dict[str, Any]:
@@ -873,7 +1116,7 @@ def build_collection() -> dict[str, Any]:
         },
         "item": [
             setup(), auth_negatives(), companies(), weights(), analyses(), paused_and_resume(),
-            results(), policies(), scenarios(), stress(), trace(), explanations(), audit(),
+            results(), policies(), scenarios(), stress(), trace(), progress(), explanations(), audit(),
             cleanup(),
         ],
     }

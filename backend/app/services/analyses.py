@@ -40,7 +40,7 @@ import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 from sqlalchemy import delete, func, select, update
@@ -51,10 +51,11 @@ from backend.agents.graph import GRAPH_VERSION, build_orchestration_graph
 from backend.agents.llm import get_chat_model
 from backend.agents.nodes.scenario import translate_text
 from backend.agents.runner import RunOutcome, resume_graph_compact, run_graph_compact
-from backend.agents.state import RiskState, RunConfig, ScenarioRequest
+from backend.agents.state import RiskState, RunBudgets, RunConfig, ScenarioRequest
 from backend.app.services.audit import record_audit
 from backend.app.services.explanations import EXPLAINABLE_STATUSES, write_explanations
 from backend.app.timestamps import iso_utc_or_none
+from backend.core.config import get_settings
 from backend.core.errors import AppError, ErrorCode
 from backend.data_engine.contracts import CompanyDataset
 from backend.data_engine.storage import load_company
@@ -70,11 +71,35 @@ from backend.database.models import (
     LLMCall,
     RiskAssessment,
     RiskFactor,
+    RunEvent,
     Scenario,
     SimulationRun,
     StressComparison,
 )
-from backend.observability.run_trace import RunRecorder, instrument_model
+from backend.observability.run_progress import (
+    CANCEL_PAUSED,
+    CANCEL_PENDING,
+    COMPLETE,
+    FAIL,
+    RECOVER,
+    REJECT_AT_START,
+    START,
+    EventDraft,
+    RunProgress,
+    TransitionResult,
+    apply_transition,
+    commit_transition,
+    make_draft,
+    pause_run,
+    recovery_journal,
+    resume_run,
+)
+from backend.observability.run_trace import (
+    RULE_RUN_TIMEOUT,
+    RULE_TOKEN_BUDGET,
+    RunRecorder,
+    instrument_model,
+)
 from backend.risk_engine.contracts import REGISTRY_VERSION, MetricResult, SensitivityResult
 from backend.risk_engine.engine import QuantitativeRiskEngine
 from backend.simulation.scenarios import (
@@ -108,6 +133,7 @@ class _PausedRun:
     company_id: UUID
     config: RunConfig
     recorder: RunRecorder | None = None
+    progress: RunProgress | None = None
 
 
 class AnalysisRunner:
@@ -135,6 +161,14 @@ class AnalysisRunner:
         with self._lock:
             self._paused[analysis_id] = paused
 
+    def claim_paused(self, analysis_id: UUID) -> _PausedRun | None:
+        """Atomically take the paused run: exactly one of cancel and resume can get it."""
+        return self._take(analysis_id)
+
+    def restore_paused(self, analysis_id: UUID, paused: _PausedRun) -> None:
+        """Put a claimed run back (the claimant's transaction failed; nothing was committed)."""
+        self._keep(analysis_id, paused)
+
     # execution --------------------------------------------------------------------------
 
     def start(self, analysis_id: UUID, session_factory: SessionFactory) -> None:
@@ -144,40 +178,65 @@ class AnalysisRunner:
             if analysis is None or analysis.status != "pending":
                 return  # cancelled (or already started) before the task ran
             dataset = load_company(session, analysis.company_id)
-            if dataset is not None:
-                analysis.input_snapshot = _run_input_snapshot(analysis.input_snapshot, dataset)
+            snapshot = (
+                _run_input_snapshot(analysis.input_snapshot, dataset)
+                if dataset is not None
+                else None
+            )
+            custom_weights: Any = None
+            weights_version: Any = None
+            weights_error: AppError | None = None
             try:
                 custom_weights, weights_version = _resolve_weights(session, analysis.weights_id)
             except AppError as exc:
-                analysis.status = "failed"
-                analysis.finished_at = _now()
-                analysis.error = {"code": exc.code, "message": exc.message, "details": {}}
-                session.commit()
-                return
-            run = AgentRun(
-                analysis_id=analysis.id,
-                graph_version=GRAPH_VERSION,
-                started_at=_now(),
-                status="running",
-            )
-            analysis.status = "running"
-            analysis.started_at = run.started_at
-            session.add(run)
-            session.commit()
-            run_id, company_id = run.id, analysis.company_id
+                weights_error = exc
+            company_id = analysis.company_id
             config = RunConfig.model_validate(analysis.config["run_config"])
+        if weights_error is not None:
+            self._reject_at_start(session_factory, analysis_id, weights_error, snapshot)
+            return
+
+        run_id = uuid.uuid4()
+        started = _now()
+
+        def begin(s: Session, _include: bool) -> TransitionResult:
+            # pending -> running is conditional: a cancel that won first makes this a no-op.
+            result = apply_transition(s, START, analysis_id, now=started, payload={})
+            if result.won:
+                row = s.get(Analysis, analysis_id)
+                if row is not None and snapshot is not None:
+                    row.input_snapshot = snapshot
+                s.add(
+                    AgentRun(
+                        id=run_id,
+                        analysis_id=analysis_id,
+                        graph_version=GRAPH_VERSION,
+                        started_at=started,
+                        status="running",
+                    )
+                )
+            return result
+
+        if not commit_transition(session_factory, begin).result.won:
+            return  # cancelled (or recovered) before the run could start
         if dataset is None:
             self._fail(
                 session_factory, analysis_id, run_id, ErrorCode.NOT_FOUND, "company not found"
             )
             return
-        recorder = RunRecorder()
+        progress = RunProgress(session_factory, analysis_id, run_id)
+        recorder = RunRecorder(
+            token_budget=config.budgets.tokens,
+            timeout_seconds=config.budgets.timeout_seconds,
+            progress=progress,
+        )
         graph = build_orchestration_graph(
             _dataset_factory(dataset),
             model=instrument_model(get_chat_model(), recorder),
             custom_weights=custom_weights,
             weights_version=weights_version,
             recorder=recorder,
+            agent_commentary=get_settings().llm_agent_commentary,
         )
         self._invoke(
             session_factory,
@@ -196,8 +255,38 @@ class AnalysisRunner:
                 company_id=company_id,
                 config=config,
                 recorder=recorder,
+                progress=progress,
             ),
         )
+
+    def _reject_at_start(
+        self,
+        session_factory: SessionFactory,
+        analysis_id: UUID,
+        exc: AppError,
+        snapshot: dict[str, Any] | None,
+    ) -> None:
+        """pending -> failed before any run exists (e.g. the weights could not be resolved)."""
+        error = {"code": exc.code, "message": exc.message, "details": {}}
+
+        def build(s: Session, _include: bool) -> TransitionResult:
+            result = apply_transition(
+                s,
+                REJECT_AT_START,
+                analysis_id,
+                error=error,
+                payload={
+                    "error": {"code": exc.code, "message": exc.message},
+                    "journal": _journal_meta(None, True),
+                },
+            )
+            if result.won and snapshot is not None:
+                row = s.get(Analysis, analysis_id)
+                if row is not None:
+                    row.input_snapshot = snapshot
+            return result
+
+        commit_transition(session_factory, build)
 
     def resume(
         self, analysis_id: UUID, decision: Any, session_factory: SessionFactory
@@ -206,6 +295,47 @@ class AnalysisRunner:
         paused = self._take(analysis_id)
         if paused is None:
             return  # cancelled meanwhile; the endpoint already checked availability
+        progress = paused.progress
+        carried: list[EventDraft] = []
+
+        def resume_tx(s: Session, include: bool) -> TransitionResult:
+            carried.clear()
+            if include and progress is not None:
+                carried.extend(progress.pending_drafts())
+            return resume_run(s, analysis_id, paused.run_id, progress=carried)
+
+        try:
+            outcome = commit_transition(session_factory, resume_tx)
+        except Exception:  # noqa: BLE001 - the scenario is already confirmed: fail the run cleanly
+            correlation_id = uuid.uuid4().hex
+            logger.exception(
+                "analysis %s: resume could not be recorded (correlation_id=%s)",
+                analysis_id,
+                correlation_id,
+            )
+            self._fail(
+                session_factory,
+                analysis_id,
+                paused.run_id,
+                ErrorCode.INTERNAL_ERROR,
+                "the run could not be resumed",
+                {"correlation_id": correlation_id},
+                recorder=paused.recorder,
+                progress=progress,
+            )
+            return
+        if not outcome.result.won:
+            # Cancelled or recovered between the claim and the transition: the claim is dropped.
+            logger.info(
+                "analysis %s: resume lost (analysis is %s)",
+                analysis_id,
+                outcome.result.current_status,
+            )
+            if progress is not None:
+                progress.close()
+            return
+        if progress is not None and outcome.progress_included:
+            progress.mark_committed(carried)
         self._invoke(
             session_factory,
             analysis_id,
@@ -230,8 +360,19 @@ class AnalysisRunner:
         paused: _PausedRun,
     ) -> None:
         recorder = paused.recorder
+
+        def timed() -> RunOutcome:
+            # Execution time only: waiting for a scenario confirmation uses none of the deadline.
+            if recorder is not None:
+                recorder.resume_clock()
+            try:
+                return call()
+            finally:
+                if recorder is not None:
+                    recorder.pause_clock()
+
         try:
-            outcome = call()
+            outcome = timed()
         except AppError as exc:
             self._fail(
                 session_factory,
@@ -241,6 +382,7 @@ class AnalysisRunner:
                 exc.message,
                 exc.details,
                 recorder=recorder,
+                progress=paused.progress,
             )
             return
         except Exception:  # noqa: BLE001 - any graph crash must end the analysis, not hang it
@@ -254,6 +396,7 @@ class AnalysisRunner:
                 "analysis run failed unexpectedly",
                 {"correlation_id": correlation_id},
                 recorder=recorder,
+                progress=paused.progress,
             )
             return
         try:
@@ -273,6 +416,7 @@ class AnalysisRunner:
                 "the run finished but its results could not be saved",
                 {"correlation_id": correlation_id},
                 recorder=recorder,
+                progress=paused.progress,
             )
 
     # persistence ------------------------------------------------------------------------
@@ -285,19 +429,36 @@ class AnalysisRunner:
         outcome: RunOutcome,
         paused: _PausedRun,
     ) -> None:
-        with session_factory() as session:
-            analysis = session.get(Analysis, analysis_id)
-            run = session.get(AgentRun, run_id)
-            if analysis is None or run is None:
-                return
-            state = outcome.state
-            run.final_state = state.model_dump(mode="json") if state is not None else None
-            run.status = outcome.status
-            _replace_events(session, run_id, state)
-            saved = save_trace(session, run_id, paused.recorder)
-            if outcome.status == "awaiting_confirmation":
+        """Save a finished or paused run in ONE transaction with its lifecycle event.
+
+        The conditional transition is the first statement: if another terminal transition already
+        won (the analysis was cancelled or recovered), nothing here is written (the results are
+        discarded) and the analysis keeps the winner's state.
+        """
+        state = outcome.state
+        recorder = paused.recorder
+        progress = paused.progress
+        saved: tuple[int, int] = (0, 0)
+        carried: list[EventDraft] = []
+        final_state = state.model_dump(mode="json") if state is not None else None
+
+        if outcome.status == "awaiting_confirmation":
+
+            def build_pause(s: Session, include: bool) -> TransitionResult:
+                nonlocal saved
+                carried.clear()
+                if include and progress is not None:
+                    carried.extend(progress.pending_drafts())
+                result = pause_run(s, analysis_id, run_id, progress=carried)
+                if not result.won:
+                    return result
+                run = s.get(AgentRun, run_id)
+                if run is not None:
+                    run.final_state = final_state
+                _replace_events(s, run_id, state)
+                saved = save_trace(s, run_id, recorder)
                 payload = outcome.pending_confirmation or {}
-                session.add(
+                s.add(
                     Scenario(
                         analysis_id=analysis_id,
                         name=str(payload.get("params", {}).get("name") or "") or None,
@@ -310,22 +471,96 @@ class AnalysisRunner:
                         origin="run",
                     )
                 )
-                analysis.status = "running"
-                session.commit()
-                _mark_saved(paused.recorder, saved)
-                self._keep(analysis_id, paused)
+                return result
+
+            paused_outcome = commit_transition(session_factory, build_pause)
+            if not paused_outcome.result.won:
+                self._abandon(analysis_id, paused_outcome.result, progress, "pause")
                 return
-            ended = _now()
-            run.ended_at = ended
-            analysis.status = outcome.status
-            analysis.finished_at = ended
-            analysis.error = _outcome_error(outcome)
-            if state is not None and state.composite is not None:
-                write_risk_results(session, analysis, state)
-            if state is not None and outcome.status in EXPLAINABLE_STATUSES:
-                write_explanations(session, analysis, state)
-            session.commit()
-            _mark_saved(paused.recorder, saved)
+            _mark_saved(recorder, saved)
+            if progress is not None and paused_outcome.progress_included:
+                progress.mark_committed(carried)
+            self._keep(analysis_id, paused)
+            return
+
+        spec = COMPLETE if outcome.status in ("completed", "needs_review") else FAIL
+        error = _outcome_error(outcome)
+
+        def build_end(s: Session, include: bool) -> TransitionResult:
+            nonlocal saved
+            carried.clear()
+            if include and progress is not None:
+                carried.extend(progress.pending_drafts())
+            if spec is COMPLETE:
+                payload: dict[str, Any] = {
+                    "status": outcome.status,
+                    "composite_score": (
+                        state.composite.score
+                        if state is not None and state.composite is not None
+                        else None
+                    ),
+                    "journal": _journal_meta(progress, include),
+                }
+            else:
+                payload = {
+                    "error": {
+                        "code": (error or {}).get("code", ErrorCode.RUN_STATE_INVALID),
+                        "message": (error or {}).get("message", "run failed"),
+                    },
+                    "journal": _journal_meta(progress, include),
+                }
+            result = apply_transition(
+                s,
+                spec,
+                analysis_id,
+                new_status=outcome.status,
+                run_id=run_id,
+                error=error,
+                payload=payload,
+                progress=carried,
+            )
+            if not result.won:
+                return result
+            run = s.get(AgentRun, run_id)
+            if run is not None:
+                run.final_state = final_state
+            _replace_events(s, run_id, state)
+            saved = save_trace(s, run_id, recorder)
+            analysis = s.get(Analysis, analysis_id)
+            if analysis is not None:
+                if state is not None and state.composite is not None:
+                    write_risk_results(s, analysis, state)
+                if state is not None and outcome.status in EXPLAINABLE_STATUSES:
+                    write_explanations(s, analysis, state)
+            return result
+
+        ended = commit_transition(session_factory, build_end)
+        if not ended.result.won:
+            self._abandon(analysis_id, ended.result, progress, "completion")
+            return
+        _mark_saved(recorder, saved)
+        if progress is not None:
+            if ended.progress_included:
+                progress.mark_committed(carried)
+            progress.close()
+
+    def _abandon(
+        self,
+        analysis_id: UUID,
+        result: TransitionResult,
+        progress: RunProgress | None,
+        what: str,
+    ) -> None:
+        """A transition lost: the analysis is already terminal, so this run's work is dropped."""
+        logger.info(
+            "analysis %s: %s discarded, the analysis is already %s",
+            analysis_id,
+            what,
+            result.current_status,
+        )
+        self.discard(analysis_id)
+        if progress is not None:
+            progress.close()
 
     def _fail(
         self,
@@ -337,30 +572,139 @@ class AnalysisRunner:
         details: dict[str, Any] | None = None,
         *,
         recorder: RunRecorder | None = None,
+        progress: RunProgress | None = None,
     ) -> None:
+        """running -> failed with its ``failed`` event in one transaction (first terminal wins).
+
+        The failure is committed first; saving the partial trace is a best-effort second step, so
+        a trace write can never leave a run ``running``.
+        """
         self.discard(analysis_id)
+        error = {"code": code, "message": message, "details": details or {}}
+        limit_rule = _limit_rule(code, details)
+        carried: list[EventDraft] = []
+
+        def build(s: Session, include: bool) -> TransitionResult:
+            carried.clear()
+            if include and progress is not None:
+                carried.extend(progress.pending_drafts())
+            if include and limit_rule is not None:
+                # a guardrail-13 stop ends the run by exception: journal it ahead of ``failed``
+                carried.append(
+                    make_draft(
+                        "guardrail_event",
+                        {
+                            "rule": limit_rule,
+                            "severity": "block",
+                            "action": "fail_run",
+                            "detail": message,
+                        },
+                        f"{run_id}:limit_stop",
+                    )
+                )
+            return apply_transition(
+                s,
+                FAIL,
+                analysis_id,
+                run_id=run_id,
+                error=error,
+                payload={
+                    "error": {"code": code, "message": message},
+                    "journal": _journal_meta(progress, include),
+                },
+                progress=carried,
+            )
+
+        try:
+            outcome = commit_transition(session_factory, build)
+        except Exception:  # noqa: BLE001 - nothing was committed: the analysis stays 'running'
+            logger.critical(
+                "analysis %s: the failure could not be recorded; it stays 'running' until the "
+                "next startup recovery",
+                analysis_id,
+                exc_info=True,
+            )
+            return
+        if not outcome.result.won:
+            self._abandon(analysis_id, outcome.result, progress, "failure")
+            return
+        if progress is not None:
+            if outcome.progress_included:
+                progress.mark_committed(carried)
+            progress.close()
+        if recorder is None:
+            return
         with session_factory() as session:
-            analysis = session.get(Analysis, analysis_id)
-            run = session.get(AgentRun, run_id)
-            ended = _now()
-            if run is not None:
-                run.status = "failed"
-                run.ended_at = ended
-            if analysis is not None:
-                analysis.status = "failed"
-                analysis.finished_at = ended
-                analysis.error = {"code": code, "message": message, "details": details or {}}
-            session.commit()
-            if run is None or recorder is None:
-                return
-            # The failure is committed first; saving the partial trace is best effort.
             try:
                 saved = save_trace(session, run_id, recorder)
+                _record_limit_stop(session, run_id, code, message, details)
                 session.commit()
                 _mark_saved(recorder, saved)
             except Exception:  # noqa: BLE001 - the run is already marked failed
                 session.rollback()
                 logger.exception("analysis %s: partial trace could not be saved", analysis_id)
+
+
+def _limit_rule(code: str, details: dict[str, Any] | None) -> str | None:
+    """The guardrail-13 rule of a limit stop (``token_budget``/``run_timeout``), else ``None``."""
+    rule = (details or {}).get("rule")
+    if code == ErrorCode.GUARDRAIL_BLOCKED and rule in (RULE_TOKEN_BUDGET, RULE_RUN_TIMEOUT):
+        return str(rule)
+    return None
+
+
+def _journal_meta(progress: RunProgress | None, included: bool) -> dict[str, Any]:
+    """The terminal event's ``journal`` metadata (a run without a sink lost nothing)."""
+    if progress is not None:
+        return progress.journal(included=included)
+    return {
+        "recovered": False,
+        "complete": True,
+        "dropped": 0,
+        "unflushed": 0,
+        "flush_failures": 0,
+        "degraded": False,
+        "last_persisted_seq": None,
+    }
+
+
+class _Borrowed:
+    """Lends an existing session to ``commit_transition`` (it is not closed on exit)."""
+
+    def __init__(self, session: Session) -> None:
+        self._session = session
+
+    def __enter__(self) -> Session:
+        return self._session
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+
+def _record_limit_stop(
+    session: Session, run_id: UUID, code: str, message: str, details: dict[str, Any] | None
+) -> None:
+    """Add the guardrail event of a guardrail-13 stop (token budget / run time) to the run's trace.
+
+    The stop ends the run by exception, so the graph never records it itself. The event takes the
+    next free ``seq`` (a paused run already stored earlier events). No-op for every other failure.
+    """
+    rule = (details or {}).get("rule")
+    if code != ErrorCode.GUARDRAIL_BLOCKED or rule not in (RULE_TOKEN_BUDGET, RULE_RUN_TIMEOUT):
+        return
+    last = session.scalar(
+        select(func.max(GuardrailEventRow.seq)).where(GuardrailEventRow.agent_run_id == run_id)
+    )
+    session.add(
+        GuardrailEventRow(
+            agent_run_id=run_id,
+            seq=0 if last is None else int(last) + 1,
+            rule=str(rule),
+            severity="block",
+            action="fail_run",
+            detail=message,
+        )
+    )
 
 
 def save_trace(
@@ -741,22 +1085,79 @@ def _outcome_error(outcome: RunOutcome) -> dict[str, Any] | None:
 
 
 def recover_orphaned_analyses(session_factory: SessionFactory) -> int:
-    """Startup: fail analyses a previous process left ``pending``/``running``."""
+    """Startup: fail analyses a previous process left ``pending``/``running``.
+
+    Each analysis is recovered in ONE transaction: its status change, its ``failed`` event and
+    the cancellation of its own run-origin ``awaiting_confirmation`` scenarios commit together
+    or not at all (the conditional ``recover`` transition: one that already finished is left
+    alone, and then nothing of it is touched). Everything that was only in memory is gone, so
+    the event's ``journal`` says ``recovered`` and omits completeness. Standalone scenarios are
+    never touched, and no confirmation audit entry is written.
+    """
     try:
         with session_factory() as session:
-            rows = session.scalars(
-                select(Analysis).where(Analysis.status.in_(("pending", "running")))
-            ).all()
-            for analysis in rows:
-                analysis.status = "failed"
-                analysis.finished_at = _now()
-                analysis.error = {
-                    "code": ErrorCode.RUN_STATE_INVALID,
-                    "message": "the server restarted while this analysis was in progress",
-                    "details": {},
-                }
-            session.commit()
-            return len(rows)
+            orphan_ids = list(
+                session.scalars(
+                    select(Analysis.id).where(Analysis.status.in_(("pending", "running")))
+                )
+            )
+        error = {
+            "code": ErrorCode.RUN_STATE_INVALID,
+            "message": "the server restarted while this analysis was in progress",
+            "details": {},
+        }
+        recovered = 0
+        for analysis_id in orphan_ids:
+
+            def build(
+                s: Session, _include: bool, analysis_id: UUID = analysis_id
+            ) -> TransitionResult:
+                result = apply_transition(
+                    s,
+                    RECOVER,
+                    analysis_id,
+                    error=error,
+                    payload={
+                        "error": {"code": error["code"], "message": error["message"]},
+                        "journal": recovery_journal(s, analysis_id),
+                    },
+                )
+                if result.won:
+                    # same transaction: no window where the analysis is failed but its run
+                    # scenario still awaits a confirmation nothing could ever give
+                    s.execute(
+                        update(Scenario)
+                        .where(
+                            Scenario.analysis_id == analysis_id,
+                            Scenario.origin == "run",
+                            Scenario.status == "awaiting_confirmation",
+                        )
+                        .values(status="cancelled", updated_at=_now())
+                    )
+                return result
+
+            try:
+                if commit_transition(session_factory, build).result.won:
+                    recovered += 1
+            except SQLAlchemyError:
+                logger.exception("could not recover analysis %s", analysis_id)
+        try:
+            with session_factory() as session:
+                # Safety net, not the primary path: a run-origin scenario can only be confirmed
+                # while its run is paused in memory, and no graph is paused in a freshly started
+                # process, so any run-origin scenario still ``awaiting_confirmation`` at startup is
+                # dead. This repairs rows an earlier version left behind for analyses it had
+                # already failed. Standalone scenarios do not depend on a paused run and are
+                # untouched. Its failure never changes the count of analyses recovered above.
+                session.execute(
+                    update(Scenario)
+                    .where(Scenario.origin == "run", Scenario.status == "awaiting_confirmation")
+                    .values(status="cancelled", updated_at=_now())
+                )
+                session.commit()
+        except SQLAlchemyError:
+            logger.exception("could not sweep stale run scenarios at startup")
+        return recovered
     except SQLAlchemyError:
         logger.warning("could not check for orphaned analyses (schema not migrated?)")
         return 0
@@ -838,6 +1239,26 @@ class AnalysisService:
             )
         ).first()
 
+    def list_scenarios(
+        self, analysis: Analysis, *, limit: int, offset: int
+    ) -> tuple[int, list[Scenario]]:
+        """The analysis's stored scenarios, newest first (both origins, every status).
+
+        Read-only. The caller has already checked ownership of ``analysis``; scenarios of
+        other analyses are never selected.
+        """
+        total = self.session.scalar(
+            select(func.count()).select_from(Scenario).where(Scenario.analysis_id == analysis.id)
+        )
+        rows = self.session.scalars(
+            select(Scenario)
+            .where(Scenario.analysis_id == analysis.id)
+            .order_by(Scenario.created_at.desc(), Scenario.id)
+            .limit(limit)
+            .offset(offset)
+        ).all()
+        return int(total or 0), list(rows)
+
     def list_for_company(
         self, company: Company, *, limit: int, offset: int
     ) -> tuple[int, list[Analysis]]:
@@ -870,11 +1291,17 @@ class AnalysisService:
             )
         weights_id = self._weights_id(request.weights_id, actor)
         scenario_request, scenario_row = self._scenario(request.scenario)
+        settings = get_settings()
         run_config = RunConfig(
             include_ml=request.include_ml,
             weights_id=str(weights_id) if weights_id else None,
             seed=request.seed,
             scenario_request=scenario_request,
+            # Guardrail 13: RUN_BUDGET_TOKENS / RUN_TIMEOUT_SECONDS as configured when the analysis
+            # is created; stored with it, so the run keeps the limits it was started under.
+            budgets=RunBudgets(
+                tokens=settings.run_budget_tokens, timeout_seconds=settings.run_timeout_seconds
+            ),
             versions={"graph": GRAPH_VERSION, "registry": REGISTRY_VERSION},
         )
         dataset = load_company(self.session, company.id)
@@ -947,40 +1374,85 @@ class AnalysisService:
     # cancel / confirm -------------------------------------------------------------------------
 
     def cancel(self, analysis: Analysis, runner: AnalysisRunner, actor: UUID) -> Analysis:
-        paused = runner.has_paused(analysis.id)
-        if analysis.status == "pending" or (analysis.status == "running" and paused):
-            runner.discard(analysis.id)
-            ended = _now()
-            analysis.status = "cancelled"
-            analysis.finished_at = ended
+        """Cancel a pending analysis or one paused for scenario confirmation (never a running one).
+
+        The paused run is claimed first (the same pop resume uses), so exactly one of cancel and
+        resume wins in this process; the conditional transitions decide again in the database.
+        The status change and the ``cancelled`` event commit together.
+        """
+        invalid = AppError(
+            ErrorCode.RUN_STATE_INVALID,
+            "only a pending analysis, or one awaiting scenario confirmation, can be cancelled",
+            {"status": analysis.status},
+        )
+        claimed: _PausedRun | None = None
+        run_id: UUID | None = None
+        if analysis.status == "pending":
+            spec = CANCEL_PENDING
+        elif analysis.status == "running" and runner.has_paused(analysis.id):
+            claimed = runner.claim_paused(analysis.id)
+            if claimed is None:
+                raise invalid  # resume claimed the paused run first
+            spec = CANCEL_PAUSED
+            run_id = claimed.run_id
+        else:
+            raise invalid
+        progress = claimed.progress if claimed is not None else None
+        carried: list[EventDraft] = []
+
+        def build(s: Session, include: bool) -> TransitionResult:
+            carried.clear()
+            if include and progress is not None:
+                carried.extend(progress.pending_drafts())
+            result = apply_transition(
+                s,
+                spec,
+                analysis.id,
+                run_id=run_id,
+                payload={"journal": _journal_meta(progress, include)},
+                progress=carried,
+            )
+            if not result.won:
+                return result
             # Only the run's own pending scenario; standalone ones are independent.
-            self.session.execute(
+            s.execute(
                 update(Scenario)
                 .where(
                     Scenario.analysis_id == analysis.id,
                     Scenario.origin == "run",
                     Scenario.status == "awaiting_confirmation",
                 )
-                .values(status="cancelled", updated_at=ended)
+                .values(status="cancelled", updated_at=_now())
             )
-            run = self.latest_run(analysis)
-            if run is not None and run.ended_at is None:
-                run.status = "cancelled"
-                run.ended_at = ended
             record_audit(
-                self.session,
+                s,
                 actor=str(actor),
                 action="analysis.cancel",
                 object_type="analysis",
                 object_id=str(analysis.id),
             )
-            self.session.commit()
-            return analysis
-        raise AppError(
-            ErrorCode.RUN_STATE_INVALID,
-            "only a pending analysis, or one awaiting scenario confirmation, can be cancelled",
-            {"status": analysis.status},
-        )
+            return result
+
+        try:
+            outcome = commit_transition(
+                cast("SessionFactory", lambda: _Borrowed(self.session)), build
+            )
+        except Exception:
+            if claimed is not None:  # nothing was committed: the run stays resumable
+                runner.restore_paused(analysis.id, claimed)
+            raise
+        if progress is not None:
+            progress.close()
+        if not outcome.result.won:
+            # Another terminal transition won (e.g. recovery); a lost claim is not restored.
+            self.session.refresh(analysis)
+            raise AppError(
+                ErrorCode.RUN_STATE_INVALID,
+                invalid.message,
+                {"status": outcome.result.current_status},
+            )
+        self.session.refresh(analysis)
+        return analysis
 
     # scenarios added to an existing analysis (M8 P1) -------------------------------------------
 
@@ -1168,6 +1640,8 @@ def delete_company_analyses(session: Session, company_id: UUID) -> None:
     session.execute(delete(LLMCall).where(LLMCall.agent_run_id.in_(run_ids)))
     session.execute(delete(AgentRun).where(AgentRun.analysis_id.in_(analysis_ids)))
     session.execute(delete(Explanation).where(Explanation.analysis_id.in_(analysis_ids)))
+    # The progress journal (Stage 4C): explicit, because SQLite does not enforce the cascade.
+    session.execute(delete(RunEvent).where(RunEvent.analysis_id.in_(analysis_ids)))
     session.execute(
         delete(StressComparison).where(StressComparison.analysis_id.in_(analysis_ids))
     )

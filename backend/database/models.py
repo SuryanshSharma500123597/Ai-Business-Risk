@@ -594,3 +594,37 @@ class Explanation(Base):
     payload: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
     caveats: Mapped[list[str]] = mapped_column(JSONType, nullable=False)
     created_at: Mapped[datetime] = created_at_column()
+
+
+# --- Stage 4C-1 (migration 0006): the run progress journal --------------------------------
+
+
+class RunEvent(Base):
+    """One progress event of an analysis (api.md section 3), append-only.
+
+    The journal is a *derived, live view* of a run: the canonical record stays ``agent_steps``,
+    ``llm_calls`` and ``guardrail_events``. ``seq`` is per analysis, starts at 0 and is allocated
+    under the analysis row's lock (``backend/observability/run_progress.py``), so events commit in
+    ``seq`` order. ``source_key`` makes an emission idempotent (an ambiguous commit that is retried
+    cannot insert the event twice); the terminal event always uses the key ``terminal``, so an
+    analysis can hold at most one. Payloads hold names, counts and statuses only: never prompts,
+    model output, scenario text or state values.
+    """
+
+    __tablename__ = "run_events"
+    __table_args__ = (
+        Index("ix_run_events_analysis_id_seq", "analysis_id", "seq", unique=True),
+        Index("ix_run_events_analysis_id_source_key", "analysis_id", "source_key", unique=True),
+    )
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    analysis_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("analyses.id", ondelete="CASCADE"), nullable=False
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    type: Mapped[str] = mapped_column(Text, nullable=False)
+    ts: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, server_default=SERVER_NOW
+    )
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONType, nullable=False)
+    source_key: Mapped[str | None] = mapped_column(Text)

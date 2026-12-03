@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from backend.app.main import create_app
+from backend.core.config import get_settings
 from backend.database.models import Base
 from backend.database.session import get_db
 
@@ -80,3 +81,14 @@ def synthetic_company_body(**overrides: Any) -> dict[str, Any]:
     }
     body.update(overrides)
     return body
+
+
+@pytest.fixture()
+def agent_commentary_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Turn the supervisor/specialist LLM commentary back on (it is off by default).
+
+    The tests using this fixture exercise what is recorded when those calls happen: the trace,
+    token usage, the budget and timeout guardrails and the progress journal.
+    """
+    monkeypatch.setenv("LLM_AGENT_COMMENTARY", "true")
+    get_settings.cache_clear()

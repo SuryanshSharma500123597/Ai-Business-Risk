@@ -8,8 +8,11 @@
 - GET  /api/v1/analyses/{id}/mitigations            library-grounded mitigation candidates
 - GET  /api/v1/analyses/{id}/report                 report + numeric verification + stress summary
 - GET  /api/v1/analyses/{id}/trace                  agent steps, LLM calls, usage, guardrail events
+- GET  /api/v1/analyses/{id}/progress               journal events after a seq cursor (polling)
+- GET  /api/v1/analyses/{id}/events                 the same journal as a Server-Sent Events stream
 - POST /api/v1/analyses/{id}/cancel                 while pending or awaiting confirmation
 - POST /api/v1/analyses/{id}/scenarios              add a scenario to a finished analysis
+- GET  /api/v1/analyses/{id}/scenarios              the analysis's stored scenarios, newest first
 - GET  /api/v1/scenarios/presets                    the frozen preset library
 - POST /api/v1/scenarios/{id}/confirm               confirm an AI scenario, resume the run
 - POST /api/v1/scenarios/{id}/cancel                drop an AI scenario, resume without it
@@ -23,11 +26,15 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, Query, Request, status
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from backend.agents.state import RiskState
-from backend.app.api.deps import get_current_user
+from backend.app import progress_stream
+from backend.app.api.deps import get_current_user, oauth2_scheme, user_from_token
 from backend.app.schemas.analyses import (
     AnalysisAccepted,
     AnalysisCreate,
@@ -42,24 +49,29 @@ from backend.app.schemas.analyses import (
     MitigationOut,
     MitigationsOut,
     PresetOut,
+    ProgressOut,
     RankStabilityOut,
     ReportOut,
     RiskFactorOut,
     RisksOut,
     ScenarioCancelled,
     ScenarioConfirmed,
+    ScenarioHistoryItem,
+    ScenarioHistoryList,
     ScenarioTranslatedOut,
     ScenarioValidatedOut,
     SensitivityOut,
     TraceOut,
     WeightSensitivity,
 )
+from backend.app.security import decode_access_token
 from backend.app.services.analyses import AnalysisRunner, AnalysisService, build_trace
 from backend.app.services.companies import CompanyService
-from backend.app.timestamps import iso_utc_or_none
+from backend.app.timestamps import iso_utc, iso_utc_or_none
 from backend.core.errors import AppError, ErrorCode
-from backend.database.models import Analysis, User
+from backend.database.models import Analysis, Scenario, User
 from backend.database.session import get_db
+from backend.observability.run_progress import read_progress
 from backend.risk_engine.contracts import get_severity_label
 from backend.risk_engine.sensitivity import top_driver_group
 from backend.simulation.scenarios import list_presets
@@ -373,6 +385,109 @@ def get_trace(
     return TraceOut.model_validate(build_trace(service.session, run))
 
 
+@analysis_router.get(
+    "/{analysis_id}/progress",
+    response_model=ProgressOut,
+    summary="Progress events after a sequence cursor (polling fallback)",
+)
+def get_progress(
+    analysis_id: str,
+    after: int = Query(-1, ge=-1, description="last seq already received; -1 = from the start"),
+    limit: int = Query(50, ge=1, le=200),
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> ProgressOut:
+    """Read-only. ``after`` is a cursor (a ``seq``), not an offset; events come in ``seq`` order."""
+    analysis = service.owned_analysis(analysis_id, current_user.id)  # 404 unless owned
+    page = read_progress(service.session, analysis.id, after, limit)
+    return ProgressOut(
+        events=[progress_stream.envelope(analysis.id, row) for row in page.events],
+        last_seq=page.last_seq,
+        status=page.status,
+        terminal=page.terminal,
+    )
+
+
+def _authorize_stream(factory: Any, token: str | None, analysis_id: str) -> tuple[Any, Any, float]:
+    """Authenticate and check ownership in ONE short session, closed before streaming starts."""
+    with factory() as session:
+        user = user_from_token(token, session)
+        analysis = AnalysisService(session).owned_analysis(analysis_id, user.id)
+        expires_at = float(decode_access_token(token or "")["exp"])
+        return user.id, analysis.id, expires_at
+
+
+@analysis_router.get(
+    "/{analysis_id}/events",
+    summary="Server-Sent Events stream of the analysis' progress journal",
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {"schema": {"type": "string"}}}}},
+)
+async def stream_progress(
+    analysis_id: str,
+    request: Request,
+    last_event_id: str | None = Header(default=None),
+    token: str | None = Depends(oauth2_scheme),
+) -> StreamingResponse:
+    """Replays from ``Last-Event-ID`` (a ``seq``), then streams live until the terminal event.
+
+    Authenticated with the usual bearer header (so clients use ``fetch``, not ``EventSource``).
+    """
+    factory = _session_factory(request)
+    user_id, analysis_uuid, expires_at = await run_in_threadpool(
+        _authorize_stream, factory, token, analysis_id
+    )
+    after = -1
+    if last_event_id not in (None, ""):
+        try:
+            after = int(str(last_event_id))
+            if after < 0:
+                raise ValueError
+        except ValueError:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "Last-Event-ID must be a non-negative integer"
+            ) from None
+    if not progress_stream.limiter.acquire(user_id):
+        raise AppError(
+            ErrorCode.RATE_LIMITED,
+            "too many open progress streams",
+            {"limit": progress_stream.limiter.limit},
+        )
+    released = False
+
+    def release() -> None:
+        nonlocal released
+        if not released:
+            released = True
+            progress_stream.limiter.release(user_id)
+
+    async def body() -> Any:
+        try:
+            async for chunk in progress_stream.stream_events(
+                lambda cursor: progress_stream.read_page(
+                    factory, analysis_uuid, cursor, progress_stream.PAGE_SIZE
+                ),
+                analysis_id=analysis_uuid,
+                after=after,
+                is_disconnected=request.is_disconnected,
+                expires_at=expires_at,
+            ):
+                yield chunk
+        finally:
+            release()
+
+    return StreamingResponse(
+        body(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+        background=BackgroundTask(release),
+    )
+
+
 @analysis_router.post("/{analysis_id}/cancel", response_model=AnalysisStatus)
 def cancel_analysis(
     analysis_id: str,
@@ -468,3 +583,38 @@ def create_scenario(
         mapping_notes=list((row.translation or {}).get("mapping_notes") or []),
         status="awaiting_confirmation",
     )
+
+
+def _scenario_item(row: Scenario) -> ScenarioHistoryItem:
+    return ScenarioHistoryItem(
+        id=str(row.id),
+        name=row.name,
+        type=row.type,  # the database CHECK constraints keep these to the literals
+        origin=row.origin,
+        status=row.status,
+        params=dict(row.params or {}),
+        clamped=list(row.clamped or []),
+        mapping_notes=[str(n) for n in ((row.translation or {}).get("mapping_notes") or [])],
+        source_text=row.source_text,
+        created_at=iso_utc(row.created_at),
+        updated_at=iso_utc(row.updated_at),
+    )
+
+
+@analysis_router.get("/{analysis_id}/scenarios", response_model=ScenarioHistoryList)
+def list_scenarios(
+    analysis_id: str,
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> ScenarioHistoryList:
+    """Every stored scenario of the analysis, newest first (read-only).
+
+    Includes the scenarios sent with the analysis request and the ones added later, in
+    every status. A scenario that awaits confirmation carries the translated ``params``
+    and ``mapping_notes`` so they can be reviewed before ``POST /scenarios/{id}/confirm``.
+    """
+    analysis = service.owned_analysis(analysis_id, current_user.id)  # 404 unless owned
+    total, rows = service.list_scenarios(analysis, limit=limit, offset=offset)
+    return ScenarioHistoryList(total=total, items=[_scenario_item(r) for r in rows])

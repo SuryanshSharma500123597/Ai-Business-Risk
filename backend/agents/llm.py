@@ -6,9 +6,9 @@ Design (approved plan):
   the real OpenAI-compatible client and the test ``FakeChatModel`` implement it,
   so no provider SDK is required and unit tests never make network calls.
 - The real client speaks the OpenAI ``/chat/completions`` schema over ``httpx``
-  and is parameterised by base URL + key, so GLM / OpenAI / Ollama (and any
-  OpenAI-compatible endpoint) are supported behind one class. No provider
-  package (openai/anthropic/google) is imported.
+  and is parameterised by base URL + key, so Gemini (Google's OpenAI-compatible endpoint),
+  GLM, OpenAI and Ollama (and any OpenAI-compatible endpoint) are supported behind one
+  class. No provider package (openai/anthropic/google) is imported.
 - Credentials come only from ``backend.core.config.Settings`` (environment); no
   key is hard-coded, logged, or stored.
 
@@ -146,6 +146,15 @@ def get_chat_model(settings: Settings | None = None) -> ChatModel | None:
     if not resolved.llm_configured:
         return None
     provider = resolved.llm_provider
+    if provider == "gemini":
+        # The model id comes only from GEMINI_MODEL (never assumed); ``llm_configured`` already
+        # guarantees it, the key and the base URL are non-empty.
+        return OpenAICompatChatModel(
+            base_url=resolved.gemini_base_url,
+            api_key=resolved.gemini_api_key.get_secret_value(),
+            model=resolved.gemini_model,
+            provider="gemini",
+        )
     if provider == "glm":
         return OpenAICompatChatModel(
             base_url=resolved.glm_base_url,
@@ -167,6 +176,6 @@ def get_chat_model(settings: Settings | None = None) -> ChatModel | None:
             model="llama3.1",
             provider="ollama",
         )
-    # gemini / anthropic have no OpenAI-compatible endpoint here; treat as
-    # unavailable rather than importing a provider SDK (out of M2 scope).
+    # anthropic has no OpenAI-compatible endpoint wired here; treat as unavailable
+    # rather than importing a provider SDK (out of M2 scope).
     return None

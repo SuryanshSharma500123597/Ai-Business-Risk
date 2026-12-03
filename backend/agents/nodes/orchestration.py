@@ -211,14 +211,21 @@ def _run_specialist(agent: str, model: ChatModel | None, ask: str) -> AgentFindi
             continue
 
 
-def make_specialist_node(agent: str, model: ChatModel | None) -> Any:
-    """Build a specialist node (writes only its own ``findings[agent]`` key)."""
+def make_specialist_node(agent: str, model: ChatModel | None, *, commentary: bool = True) -> Any:
+    """Build a specialist node (writes only its own ``findings[agent]`` key).
+
+    With ``commentary=False`` the node makes no LLM call and records a ``degraded`` finding that
+    says the commentary is off (the run's scores never depend on it).
+    """
 
     def specialist(state: GraphState) -> dict[str, Any]:
         if state.get("status") == "failed":
             return {}
         if agent not in _planned_agents(state):
             return {}  # not in the plan -> skipped (no finding emitted)
+        if not commentary:
+            off = _degraded_finding(agent, "specialist commentary is turned off")
+            return {"findings": {agent: off}}
         finding = _run_specialist(agent, model, _ask_for(state, agent))
         return {"findings": {agent: finding}}
 
