@@ -1,8 +1,10 @@
 """Adapter for ``data/raw/kaggle/financial statements/Financial Statements.csv``.
 
-Verified provenance: byte-identical (SHA-256) to Kaggle dataset
-``rish59/financial-statements-of-major-companies2009-2023`` (license: ODbL /
-Database Contents). Annual panel: 161 rows, 12 companies, 2009-2023.
+Reported provenance (recorded, not re-verified): SHA-256 equal to the download of
+Kaggle dataset
+``rish59/financial-statements-of-major-companies2009-2023`` (displayed licence DbCL v1.0,
+which requires ODbL 1.0 compliance; review pending).
+Annual panel: 161 rows, 12 companies, 2009-2023.
 
 Mapping policy (Phase 3): a source column reaches the canonical
 ``PeriodFinancials`` schema only when the semantic meaning matches exactly.

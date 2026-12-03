@@ -1,8 +1,9 @@
 """Adapter for ``data/raw/kaggle/bankruptcy/Bankruptcy.csv`` (Phase 4).
 
-Verified provenance (see ``provenance_record`` in ``run_experiment``): the file
-is byte-identical (SHA-256) to ``bankruptcy_Test_X.csv`` of the Kaggle dataset
-``lupitaastari/bankruptcy`` — an unlabeled competition *test* feature matrix
+Reported provenance (see ``provenance_record`` in ``run_experiment``; not
+re-verified): all 5,000 data rows have the same content as ``bankruptcy_Test_X.csv``
+of the Kaggle dataset ``lupitaastari/bankruptcy`` (headers differ; file or hash
+equality is not established). That file is an unlabeled competition *test* feature matrix
 (``ID + Attr1..Attr64``). The companion labeled ``bankruptcy_Train.csv``
 (10,000 rows, no ID) is a *different* row set: only 55/5000 of our rows are
 content-identical to it, so no complete label set exists for the provided

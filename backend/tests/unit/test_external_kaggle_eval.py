@@ -15,6 +15,7 @@ from typing import cast
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from backend.external_data.bankruptcy import (
     BankruptcySchemaError,
@@ -22,14 +23,19 @@ from backend.external_data.bankruptcy import (
     load_bankruptcy,
     target_columns,
 )
-from backend.external_data.contracts import RANDOM_SEED
+from backend.external_data.contracts import RANDOM_SEED, DatasetAudit
 from backend.external_data.evaluation import run_isolation_forest, unavailable_evaluation
 from backend.external_data.figures import unavailable_notice
+from backend.external_data.financial_statements import audit as financial_statements_audit
 from backend.external_data.financial_statements import load_financial_statements, panel_summary
-from backend.external_data.preprocessing import build_feature_matrix, leakage_audit
-from backend.external_data.provenance import sha256_file
+from backend.external_data.preprocessing import (
+    audit_frame,
+    build_feature_matrix,
+    leakage_audit,
+)
+from backend.external_data.provenance import sha256_file, source_record
 from backend.external_data.risk_mapping import availability_summary, evaluate_companies
-from backend.external_data.run_experiment import run_cross_dataset
+from backend.external_data.run_experiment import FS_SOURCE, run_cross_dataset
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 RAW_BANKRUPTCY = REPO_ROOT / "data" / "raw" / "kaggle" / "bankruptcy" / "Bankruptcy.csv"
@@ -50,6 +56,17 @@ EXPECTED_FS_SHA256 = (
     "32e38512643a626340b43a4255bf79d45a7afc66ffe9058326507cc2885cb1b5"
 )
 
+def _requires(path: Path) -> pytest.MarkDecorator:
+    """Skip (never fail, never fake) when an optional local research dataset is absent."""
+    return pytest.mark.skipif(
+        not path.exists(),
+        reason=f"optional research dataset not present: {path.relative_to(REPO_ROOT).as_posix()}",
+    )
+
+
+requires_bankruptcy = _requires(RAW_BANKRUPTCY)
+requires_fs = _requires(RAW_FS)
+
 
 def _synthetic_features(n_rows: int = 60, n_features: int = 5) -> pd.DataFrame:
     """Deterministic complete feature frame for seed/determinism tests."""
@@ -58,6 +75,7 @@ def _synthetic_features(n_rows: int = 60, n_features: int = 5) -> pd.DataFrame:
     return pd.DataFrame(data, columns=[f"X{i}" for i in range(n_features)])
 
 
+@requires_bankruptcy
 def test_load_bankruptcy_schema_and_shape() -> None:
     frame = load_bankruptcy(RAW_BANKRUPTCY)
     assert frame.shape == (5000, 65)
@@ -80,6 +98,7 @@ def test_load_bankruptcy_rejects_bad_schema(tmp_path: Path) -> None:
         raise AssertionError("BankruptcySchemaError not raised for wrong schema")
 
 
+@requires_fs
 def test_load_financial_statements_normalizes_header() -> None:
     frame = load_financial_statements(RAW_FS)
     assert frame.shape[0] == 161
@@ -95,9 +114,16 @@ def test_load_financial_statements_normalizes_header() -> None:
     assert years[-1] == 2023
 
 
-def test_raw_files_match_recorded_sha256() -> None:
-    assert sha256_file(RAW_BANKRUPTCY) == EXPECTED_BANKRUPTCY_SHA256
-    assert sha256_file(RAW_FS) == EXPECTED_FS_SHA256
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        pytest.param(RAW_BANKRUPTCY, EXPECTED_BANKRUPTCY_SHA256, marks=requires_bankruptcy),
+        pytest.param(RAW_FS, EXPECTED_FS_SHA256, marks=requires_fs),
+    ],
+    ids=["bankruptcy", "financial-statements"],
+)
+def test_raw_files_match_recorded_sha256(path: Path, expected: str) -> None:
+    assert sha256_file(path) == expected
 
 
 def test_sha256_file_is_stable(tmp_path: Path) -> None:
@@ -181,6 +207,7 @@ def test_run_isolation_forest_drops_incomplete_rows() -> None:
     assert len(flags) == len(features) - 1
 
 
+@requires_fs
 def test_risk_engine_mapping_on_financial_statements() -> None:
     frame = load_financial_statements(RAW_FS)
     evaluation = evaluate_companies(frame)
@@ -275,3 +302,74 @@ def test_processed_run_artifacts_contract() -> None:
         assert evaluation["reason"]
         leakage = json.loads((base / "leakage.json").read_text(encoding="utf-8"))
         assert leakage["clean"] is True
+
+
+# --- target (label) detection ------------------------------------------------------
+
+EQUITY_COLUMNS = ("Share Holder Equity", "Return on Tangible Equity")
+
+
+def _audit_columns(columns: dict[str, list[object]]) -> DatasetAudit:
+    return audit_frame(
+        pd.DataFrame(columns),
+        dataset_id="probe",
+        file_name="probe.csv",
+        identifier_columns=[],
+        date_columns=[],
+    )
+
+
+@pytest.mark.parametrize("name", ["Bankrupt?", "class", "Class", "y", "Y", " y "])
+def test_real_target_names_are_detected(name: str) -> None:
+    audit = _audit_columns({"x1": [1.0, 2.0, 3.0], name: [0, 1, 0]})
+    assert audit.target_present is True
+    assert audit.target_candidates == [name]
+    assert audit.class_distribution == {"0": 2, "1": 1}
+
+
+@pytest.mark.parametrize("name", [*EQUITY_COLUMNS, "Liquidity", "Inventory Days Delay"])
+def test_names_that_only_end_in_y_are_not_targets(name: str) -> None:
+    audit = _audit_columns({name: [1.5, -2.0, 3.0]})
+    assert audit.target_present is False
+    assert audit.target_candidates == []
+    assert audit.class_distribution is None
+    assert audit.numerical_columns == [name]
+
+
+@pytest.mark.parametrize("name", ["Category", "Company", "company "])
+def test_metadata_columns_are_never_fallback_targets(name: str) -> None:
+    audit = _audit_columns({"x1": [1.0, 2.0, 3.0], name: ["a", "b", "a"]})
+    assert audit.target_present is False
+    assert audit.target_candidates == []
+
+
+def test_fallback_still_surfaces_an_unknown_low_cardinality_column() -> None:
+    audit = _audit_columns({"x1": [1.0, 2.0, 3.0], "Status": ["ok", "ceased", "ok"]})
+    assert audit.target_candidates == ["Status"]
+
+
+@requires_fs
+def test_financial_statements_audit_reports_no_target() -> None:
+    audit = financial_statements_audit(RAW_FS)
+    assert audit.target_present is False
+    assert audit.target_candidates == []
+    assert audit.class_distribution is None
+    assert set(EQUITY_COLUMNS) <= set(audit.numerical_columns)
+    assert audit.categorical_columns == ["Category"]
+    stored = json.loads(
+        (REPO_ROOT / "data/processed/kaggle/financial-statements/audit.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    assert stored == json.loads(json.dumps(audit.to_dict()))
+
+
+def test_financial_statements_licence_record_matches_generator() -> None:
+    stored = json.loads(
+        (REPO_ROOT / "data/processed/kaggle/financial-statements/provenance.json").read_text(
+            encoding="utf-8"
+        )
+    )["source"]
+    assert stored == source_record(FS_SOURCE)
+    assert stored["license_verified"] is False
+    assert "pending review" in stored["compliance_status"]

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.data_engine.contracts import SyntheticCompanyConfig
@@ -267,3 +268,105 @@ def test_timestamps_are_iso_utc_and_stable_across_reads(
     assert created["created_at"] == fetched["created_at"] == listed["created_at"]
     assert created["updated_at"] == fetched["updated_at"]
     assert created["created_at"].endswith("+00:00")
+
+
+# --- manual input rules ----------------------------------------------------------------------
+
+
+def _post_periods(
+    api_client: TestClient, headers: dict[str, str], company_id: str, **body: Any
+) -> Any:
+    return api_client.post(
+        f"/api/v1/companies/{company_id}/financials", json=body, headers=headers
+    )
+
+
+@pytest.mark.parametrize(
+    ("change", "code"),
+    [
+        ({"revenue": -1.0}, "NEGATIVE_VALUE"),
+        ({"period_start": "2999-01-01", "period_end": "2999-01-31"}, "PERIOD_IN_FUTURE"),
+        ({"source": "synthetic"}, "SOURCE_RESERVED"),
+        ({"period_start": "2022-06-01"}, "PERIOD_DURATION"),
+    ],
+)
+def test_invalid_manual_input_is_rejected_without_writes(
+    api_client: TestClient, make_user: Headers, change: dict[str, Any], code: str
+) -> None:
+    headers = make_user("a@example.com")
+    company_id = _manual_company(api_client, headers)
+    periods = _manual_periods(2)
+    periods[1].update(change)
+    response = _post_periods(api_client, headers, company_id, periods=periods)
+    assert response.status_code == 422, response.text
+    error = _envelope(response)
+    assert error["code"] == "VALIDATION_ERROR"
+    assert code in {item["code"] for item in error["details"]["errors"]}
+    detail = api_client.get(f"/api/v1/companies/{company_id}", headers=headers).json()
+    assert detail["period_count"] == 0
+
+
+def test_overlap_with_stored_period_is_rejected(
+    api_client: TestClient, make_user: Headers
+) -> None:
+    headers = make_user("a@example.com")
+    company_id = _manual_company(api_client, headers)
+    first = _manual_periods(1)
+    assert _post_periods(api_client, headers, company_id, periods=first).status_code == 201
+    shifted = dict(first[0], period_start="2023-01-15", period_end="2023-02-14")
+    response = _post_periods(api_client, headers, company_id, periods=[shifted])
+    assert response.status_code == 422
+    assert "PERIOD_OVERLAP" in {e["code"] for e in _envelope(response)["details"]["errors"]}
+
+
+def test_unconfirmed_currency_and_unit_are_disclosed(
+    api_client: TestClient, make_user: Headers
+) -> None:
+    headers = make_user("a@example.com")
+    company_id = _manual_company(api_client, headers)
+    response = _post_periods(api_client, headers, company_id, periods=_manual_periods(9))
+    assert response.status_code == 201
+    warnings = response.json()["coverage_report"]["warnings"]
+    assert any(w.startswith("CURRENCY_UNCONFIRMED") for w in warnings)
+    assert any(w.startswith("UNIT_UNCONFIRMED") for w in warnings)
+
+
+def test_confirmed_currency_and_unit_add_no_warning(
+    api_client: TestClient, make_user: Headers
+) -> None:
+    headers = make_user("a@example.com")
+    company_id = _manual_company(api_client, headers)
+    response = _post_periods(
+        api_client, headers, company_id, periods=_manual_periods(9), currency="INR", unit="units"
+    )
+    assert response.status_code == 201, response.text
+    assert not any("UNCONFIRMED" in w for w in response.json()["coverage_report"]["warnings"])
+
+
+@pytest.mark.parametrize("extra", [{"currency": "USD"}, {"unit": "thousands"}])
+def test_other_currency_or_unit_is_rejected_not_converted(
+    api_client: TestClient, make_user: Headers, extra: dict[str, str]
+) -> None:
+    headers = make_user("a@example.com")
+    company_id = _manual_company(api_client, headers)
+    response = _post_periods(
+        api_client, headers, company_id, periods=_manual_periods(2), **extra
+    )
+    assert response.status_code == 422
+    assert _envelope(response)["code"] == "VALIDATION_ERROR"
+
+
+def test_suspicious_values_are_stored_as_supplied_and_stay_disclosed(
+    api_client: TestClient, make_user: Headers
+) -> None:
+    headers = make_user("a@example.com")
+    company_id = _manual_company(api_client, headers)
+    periods = _manual_periods(3)
+    periods[2]["interest_expense"] = -123.0
+    response = _post_periods(api_client, headers, company_id, periods=periods)
+    assert response.status_code == 201, response.text
+    detail = api_client.get(f"/api/v1/companies/{company_id}", headers=headers).json()
+    assert detail["period_count"] == 3
+    assert any(
+        w.startswith("NEGATIVE_VALUE_REVIEW") for w in detail["coverage_report"]["warnings"]
+    )

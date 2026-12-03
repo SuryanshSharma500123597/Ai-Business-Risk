@@ -31,7 +31,7 @@ from backend.external_data.contracts import (
 )
 
 TARGET_NAME_PATTERN = re.compile(
-    r"(^class$|bankrupt|target|label|failed|failure|default|outcome|y$|ground.?truth)",
+    r"(^class$|bankrupt|target|label|failed|failure|default|outcome|^y$|ground.?truth)",
     re.IGNORECASE,
 )
 ROLE_OVERRIDE: dict[str, str] = {
@@ -138,6 +138,8 @@ def audit_frame(
         # non-metadata columns are surfaced for manual review.
         for name in columns:
             if name in identifier_columns or name in date_columns:
+                continue
+            if name.strip().lower() in ROLE_OVERRIDE:  # known metadata, never a target
                 continue
             series = frame[name]
             if pd.api.types.is_numeric_dtype(series):

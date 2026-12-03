@@ -52,8 +52,11 @@
   },
   "sha256": "32e38512643a626340b43a4255bf79d45a7afc66ffe9058326507cc2885cb1b5",
   "source": {
+    "compliance_status": "redistribution and compliance pending review; licensing not cleared",
+    "database_license": "Open Database License (ODbL) v1.0: compliance required by DbCL v1.0 section 2.2",
     "kaggle_ref": "rish59/financial-statements-of-major-companies2009-2023",
-    "license": "ODbL / Database Contents (as declared on the Kaggle page; redistribution not recommended)",
+    "license": "Database Contents License (DbCL) v1.0, as displayed on the Kaggle Data Card",
+    "license_identification": "displayed licence verified by the project owner on 2026-12-03",
     "license_verified": false,
     "name": "rish59/financial-statements-of-major-companies2009-2023",
     "url": "https://www.kaggle.com/datasets/rish59/financial-statements-of-major-companies2009-2023",

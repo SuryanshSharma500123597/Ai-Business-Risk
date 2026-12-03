@@ -1,5 +1,11 @@
 # Project Development Progress
 
+> **Reading note (added 2026-12-02).** This is a dated, append-only log; earlier entries are kept as written
+> and many statements in them are **superseded** (for example "no frontend", "SSE not implemented",
+> "guardrails 11 and 13 not implemented", and the older test counts). The current state is in
+> [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) and the [README](../README.md); the final section of this file,
+> *Phase 1 verification and documentation overhaul*, records the 2026-12-02 re-verification.
+
 Resumable status log. Every number below was measured in this working tree unless marked *(agent-reported)* or *(not verified)*.
 Raw outputs: `.tmp/` (local scratch, git-ignored since the Phase A-C checkpoint); the reproducible subset is copied, with personal paths redacted, to `docs/evidence/phases-a-c/`.
 
@@ -254,15 +260,15 @@ Tests: the 3 strict xfails are now passing tests. New tests cover the tokenizer 
 - **Fix** (`nodes/scenario.py`, no contract change):
   - The interrupt payload now shows the validated candidate: `{type: "scenario_confirm", params, provenance, mapping_notes, clamped}`.
   - The resume value must be `"cancel"` / `{"decision": "cancel"}`, or `{"decision": "confirm", "params": <the params shown>, "mapping_notes"?: [...]}`. A bare `"confirm"` is rejected (`ValueError`) because it doesn't say which scenario was confirmed.
-  - The confirmed params are revalidated deterministically (`validate_params` + engine `confirm`) and committed with provenance `ai`; the re-translation is discarded.
-  - The audit trail records `scenario_confirm`/`confirmed`, noting when the confirmed params differ from the re-translation. Out-of-bounds confirmed params give `scenario_confirm`/`block` and commit nothing.
-  - **Known cost:** the model is still re-called on resume. If it is unavailable at that moment, translation degrades before the interrupt is reached and the run continues without a scenario, with a `degrade` event. This is tested.
+  - The confirmed params are revalidated deterministically (`validate_params` + engine `confirm`) and committed with provenance `ai`.
+  - The audit trail records `scenario_confirm`/`confirmed`, noting when the confirmed params differ from the translated candidate. Out-of-bounds confirmed params give `scenario_confirm`/`block` and commit nothing.
+  - **Resume behaviour (corrected 2026-12-03):** the translator reuses the candidate it presented, so the model is not called again on resume. As first delivered it was re-called, and a failure there dropped the confirmed scenario; see "Confirmed-scenario resume fix (2026-12-03)" at the end of this document.
 - **Runner** (`runner.py`):
   - `run_graph_compact` no longer crashes on a paused run. It returns `status="awaiting_confirmation"` (a runner-only outcome; `RiskState` statuses are unchanged), `pending_confirmation` holding the payload, and the in-flight state (`running`, no scenario).
   - New `resume_graph_compact(graph, ids, config, decision)` resumes on the same thread. It raises `RUN_STATE_INVALID` when no confirmation is pending (before, a resume on such a thread started an empty run). Other interrupts are refused, also with `RUN_STATE_INVALID`.
 - **Tests:** new `test_scenario_confirm_resume.py` (24 tests) uses a model whose translation changes on every call. It covers:
-  - the shown scenario is committed, not the re-translation (the model is verifiably called twice);
-  - echoed notes, cancel, out-of-bounds confirm blocked, bare confirm rejected, provider down on resume;
+  - the shown scenario is committed (since 2026-12-03 the model is verifiably called only once);
+  - echoed notes, cancel, out-of-bounds confirm blocked, bare confirm rejected, provider down on resume (since 2026-12-03 the scenario is kept);
   - resume with nothing pending, or after completion, raises;
   - parser accept/reject cases, payload shape;
   - checkpointer allowlist and the paused state's round-trip.
@@ -343,6 +349,7 @@ Everything was inspected before building: the API had 9 routes (health, auth, co
 | Company create body | `{origin, generator}` / `{origin, financials}` | existing flat body + `generator_config`; manual periods via `POST /companies/{id}/financials` | your decision: keep the M8 endpoint, add ingestion |
 | Company `PUT`/`DELETE` | not in api.md | kept (pre-existing) | existing functionality |
 | Added endpoints | none | `GET /companies/{id}/analyses`, `/analyses/{id}/anomalies`, `/analyses/{id}/report`, `POST /companies/{id}/financials` | needed for the listed workflows (listing runs, ML results, reports, manual ingestion); api.md has no equivalent |
+| Scenario and stress history (Stage 4A) | none | `GET /analyses/{id}/scenarios` and `GET /analyses/{id}/stress-tests` (read-only, newest first, `limit`/`offset`) | the website kept this history in browser storage because the API could not list it; the rows already existed (`scenarios`, `stress_comparisons`), so no migration; the list also exposes a paused run's translated parameters for review before confirmation |
 | `pending_scenario_id` on analysis status | none | added | tells a client which scenario to confirm (api.md's `POST /analyses/{id}/scenarios` flow is deferred) |
 | Analysis cancel | while pending or running (cooperative) | while pending or awaiting confirmation; 409 otherwise | the graph has no cooperative-cancel hook; runs finish in seconds |
 | `/trace` `llm_calls` | per-call records | **RESOLVED in M8 P1 step 6**: per-call records from `llm_calls`, plus additive `seq` and `status` | — |
@@ -1133,6 +1140,36 @@ missing dataset, label definition and feature schema (WP-2); WP-5 is also blocke
 change control and Stage 2; WP-3 and WP-1 are not blocked. If no dataset passes WP-2, HGB cannot be
 integrated and you decide how to continue (for example, keep HGB as documented research).
 
+## Stage 4A - persistent scenario and stress history (implemented locally; not committed)
+- **API:** `GET /analyses/{id}/scenarios` (every stored scenario: both origins, every status, with its
+  parameters, clamped fields, mapping notes and source text) and `GET /analyses/{id}/stress-tests`
+  (summaries: scenario, horizon, policy, breached rules, result hash). Newest first, `limit`/`offset`,
+  owner-only (`404` otherwise). Reuses the existing tables: no migration, no change to any calculation.
+- **Website:** the Scenario Lab and Stress pages read the history from the API; the browser-storage
+  workaround (`frontend/src/lib/stored.ts`) is removed. A paused run's translated parameters are now shown
+  before confirmation. A preset or params scenario sent with the analysis can now be stress-tested.
+- **Tests:** `backend/tests/integration/test_api_history.py` (30), frontend tests in `App.test.tsx`
+  (history, pending preview, empty/error states, stress history), 9 new Postman requests (syntax-checked;
+  not run with Newman in this stage because Newman is not installed and installing it was not authorised).
+
+## Stage 4B - guardrail 11 (human review) and guardrail 13 (run limits) (implemented locally; not committed)
+- **Guardrail 13:** `RUN_BUDGET_TOKENS` (200,000) and `RUN_TIMEOUT_SECONDS` (600) are read when an
+  analysis is created, stored in its run config (`budgets`) and enforced by the run recorder. A new LLM
+  call is refused once the tokens the provider reported reach the budget; no node and no LLM call starts
+  after the execution deadline (the wait for a scenario confirmation does not use the deadline). Both
+  stops fail the run with a structured `GUARDRAIL_BLOCKED` error (`details.rule` is `token_budget` or
+  `run_timeout`), keep the partial trace and usage, and add a `block` guardrail event. No money ceiling.
+  Limits: usage is never estimated, so a provider that reports no tokens is never stopped by the budget;
+  one call may overshoot the budget; an in-flight provider request is not interrupted (the 30 s HTTP
+  timeout still bounds it).
+- **Guardrail 11:** the orchestration graph's `finalize` node (both the scenario and the no-scenario
+  path) sets `needs_review` and records one `human_review` event when the composite is above 85, three or
+  more applicable guardrail events exist (`degrade`/`block`, never `node_execution`, never counted twice,
+  and the stress/mitigation/report events that only follow from a missing scenario count once, with the
+  scenario-stage event), or coverage is below 70%. A `failed` run stays `failed`. Agent disagreement is
+  reported as not evaluable. No score or topology changes.
+- **Tests:** `test_run_limits.py`, `test_human_review.py`, `test_api_guardrails.py`, config validation.
+
 ## Blockers needing your decision
 1. ~~**Rank-stability score is vacuous**~~ - **decided (D1, Option A extended) and implemented** in M8 P1 step 1.
 2. **Other agent-reported engine issues (not verified, not changed):** silent imputations without a MISSING status (quick-ratio inventory -> 0, DSCR interest/short-term debt -> 0, missing operating cash flow scored "not constrained", empty commodity exposure -> 0), and the graph aggregator passing no market inputs so market/equity/rate metrics are never scored. Fixing them changes scores and goldens (another registry bump). - **decided 2026-12-01 (decision 13):** documented as a known limitation; no engine change.
@@ -1190,3 +1227,229 @@ Git state when prepared: branch `main`, 3 commits ahead of `origin/main`, 0 behi
    ML work packages WP-1 to WP-6 (decision 15; the Stage 0-7 table is unchanged).
 4. Then follow the implementation stages in "Approved decisions after the post-M8 P1
    reassessment", one approved stage at a time.
+
+## Phase 1 verification and documentation overhaul (2026-12-02)
+
+**Phase 1: final verification.** Re-ran on the working tree (HEAD `f22a1a0`, nothing committed): backend suite
+on SQLite, the integration suite on PostgreSQL 18.3 (disposable cluster), the migration chain `0001` to `0006` on
+PostgreSQL (upgrade, downgrade, re-upgrade; 17 of 17 checks), frontend tests, TypeScript, ESLint, a production
+build, Ruff and mypy, and a browser pass over registration, dashboard, companies, analysis, explanations,
+scenario lab, stress history, trace, audit and live progress on a disposable database. Protected areas
+(`risk_engine`, `simulation`, `ml_engine`, `external_data`, `data_engine`, datasets, frozen protocols) show no
+changes against HEAD.
+
+**Defect found and fixed.** `recover_orphaned_analyses` had, since Stage 4C-2, cancelled the run-origin scenario in a
+separate transaction from failing the analysis. A failure between the two left a failed analysis with a scenario
+still awaiting confirmation (reproduced on a scratch database). The scenario cancellation now happens in the same
+per-analysis transaction as the failure and its journal event; the startup sweep remains as a safety net and its
+failure no longer changes the recovered count. New file `backend/tests/integration/test_recovery_atomic.py` (4 tests,
+including failure injection at the scenario step).
+
+**Results after the fix:** backend suite on SQLite 1588 passed; integration suite on PostgreSQL 18.3 433 passed;
+frontend 94 passed; Ruff and mypy clean (241 files).
+
+**Phase 2: documentation.** The root `README.md` was rewritten (the previous 1496-line phase report is archived
+unchanged in `docs/development/README_archive_2026-12-02.md`). New: `PROJECT_GUIDE.md`,
+`ARCHITECTURE_WALKTHROUGH.md`, `DEVELOPMENT_STATUS.md`, `TROUBLESHOOTING.md`, `DOCUMENTATION_INDEX.md`.
+Dated status notes and corrections were added to `01_architecture/api.md`, `architecture.md`, `agents.md`,
+`testing.md`, `requirements.md`, `database.md`, `SECURITY_AND_DATABASE_NOTES.md` and `postman/README.md`.
+Historical records, research documents and frozen protocols were not edited.
+
+## Confirmed-scenario resume fix (2026-12-03)
+
+**Defect (reproduced).** Resuming a paused text scenario re-ran `scenario_translator`, which called the model again.
+If that call failed (provider unavailable, malformed or out-of-bounds output after retries), the confirmed scenario
+was dropped and the run completed without stress comparison or mitigations. If the first translation had used up the
+token budget, the resume failed the run.
+
+**Fix** (`backend/agents/nodes/scenario.py`). While a run is paused, the translator keeps the candidate it presented
+and reuses it on resume, with no further model call. Confirmed parameters are still revalidated deterministically, and
+out-of-bounds edits remain blocked. Graph structure, state contract, database schema and API are unchanged. Confirmed
+and cancelled runs now record one model call fewer.
+
+**Tests affected:** `test_scenario_confirm_resume.py` (expectations updated, regression tests added),
+`test_instrumented_graph.py` and `test_api_trace.py` (call counts), `test_api_analyses.py` (one new test).
+
+**Verification:**
+- Full backend suite: 1614 passed (run before the final typing-only test edit).
+- Resume test file: 31 passed after the typing-only edit.
+- mypy: clean across 243 files.
+- Ruff: clean on `backend` and `scripts`; whole-repository errors remain in unchanged files.
+
+**Remaining limitations:**
+- The candidate is held in server memory, like the paused run itself, so a backend restart can still lose paused runs.
+- A token budget used up before a candidate exists still fails the run before it pauses.
+
+This entry records one fix only. It does not mark any roadmap stage or the project as complete.
+
+## Stage 2 completion work: data engineering and dataset governance (2026-12-03)
+
+**Status: PARTIAL** (open items below). Nothing was staged or committed. No database, schema, dependency, model,
+risk-engine or protocol change; no dataset was downloaded; no experiment was run.
+
+**Done:**
+- [Dataset register](DATASET_REGISTER.md) for all seven data sources, and
+  [ingestion status and strategy](DATA_INGESTION_STATUS.md).
+- Integrity: SHA-256 of datasets 1-4 equal the recorded values; the four V4FinBench protocol and record files are
+  unchanged. Both Kaggle `audit.json` files equal what the current code produces.
+- Manual financial input: invalid periods are rejected without writes, suspicious ones are stored unchanged and
+  disclosed; optional `currency` and `unit` confirmations ([API](01_architecture/api.md)).
+- Tests that need local research files skip with the file named when it is absent.
+- Tests no longer read provider keys from `.env`. Before this fix a configured key made two tests fail and, most
+  likely, sent a real provider request containing test text.
+- Removed the unproven "byte-identical" claim about the bankruptcy file from two code comments, one result message
+  and the two result files that carry it (text only; nothing was rerun).
+
+**Verification:** backend suite 1691 passed (outbound requests blocked by an unreachable proxy); fresh copy without
+`.env` or ignored data 1672 passed, 19 skipped for absent research files;
+Ruff clean on `backend` and `scripts`; mypy clean on 245 files. Frontend not changed and not run.
+
+**Update (2026-12-03):** the project owner verified that the Kaggle Data Card of dataset 2 displays
+[DbCL v1.0](https://opendatacommons.org/licenses/dbcl/1-0/), which requires compliance with [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). This updates the first item below for
+dataset 2: the displayed licence is known; redistribution and compliance review is pending.
+
+**Update (2026-12-03), provenance consistency:** the [Kaggle Data Card](https://www.kaggle.com/datasets/lupitaastari/bankruptcy) of dataset 1 displays the licence
+"Unknown", so no permission is established. The dataset 2 generator and `provenance.json` now record DbCL 1.0, the
+ODbL 1.0 requirement, the owner's verification and "pending review"; only the artifact's `source` block changed and no
+experiment was rerun. Checks: focused provenance tests, Ruff and mypy; the full suite was not rerun. Stage 2 remains
+**PARTIAL**.
+
+**Open, so Stage 2 is not marked complete:**
+- Licences of datasets 1 and 2 are unverified, the original publisher of dataset 2 is unconfirmed, and tracked
+  `explanations.json` files carry some of their row values.
+- V4FinBench: EMIS terms, identifier redistribution statements, country codes and label cases are unresolved;
+  there is no processing code and execution is not authorized.
+- Real-data ingestion is not connected; the strategy is a proposal.
+
+## Publication audit of tracked dataset artifacts (2026-12-03)
+
+**Earlier exposure.** The GitHub repository was public and its `main` branch (`c01022a`) held values from the two
+Kaggle datasets: 25 values equal to raw cells in each `explanations.json`; the whole Share Holder Equity column in
+the published Financial Statements `audit.json`; revenue, net income and EBITDA plots for 12 companies in
+`financial-trends.png`; and further derived content in other tracked artifacts.
+
+**Current status.** The owner made the repository private. Anonymous checks of the repository page, API and the four
+files then returned 404 (one cached link a few minutes later, by 09:44 GMT). Copies, forks or downloads made earlier
+cannot be recalled.
+
+No file was modified, deleted or redacted, no history was rewritten, and nothing was committed. Details, assessments
+and the audit's limitations: [dataset register](DATASET_REGISTER.md#publication-audit-2026-12-03).
+
+**Stage 2 remains PARTIAL.** Additional open item: licence review and any cleanup of the published values.
+
+## Stage 2 gate decisions D1-D3 (2026-12-03)
+
+The owner decided:
+- **D1: yes, with qualification.** The Kaggle distributor is the known acquisition source for datasets 1 and 2. The
+  original publisher or source stays marked unestablished. No ownership, licensing or redistribution permission is
+  implied.
+- **D2: no.** The frozen V4FinBench protocol alone is not a reproducible processing procedure. A Python
+  implementation of Draft 5 is required, with methodology, inputs and frozen documents unchanged. First a plan with
+  the minimum script and validation tests; creating or executing it needs separate approval. PF-8 and the experiment
+  are not authorized.
+- **D3: live external integration deferred.** The existing adapters, normalization and related code must still be
+  inspected and verified with deterministic test responses and documented. Live ingestion is not implemented.
+
+**Mandatory items still open:**
+1. V4FinBench reproducible processing implementation (D2).
+2. Recorded verification of feature engineering, normalization, adapters and caching.
+3. Full backend suite and fresh-copy run on the current code (last full run predates the provenance changes).
+
+**Not decided:** what to do with the published values and Git history, and approval for the full test run.
+Licensing permission and public-release readiness are separate from this technical completion and remain open.
+
+**Stage 2 remains PARTIAL.** Stage 3 has not started.
+
+## Stage 2 verification of ingestion, normalization, caching and features (2026-12-03)
+
+Offline only: 146 existing targeted tests passed with sockets blocked; new adapter tests: 3 passed and 7 strict
+expected failures. Seven adapter defects are confirmed and **not fixed**, including EDGAR reporting a year-to-date
+value as a quarter. Currency conversion and the adapters remain unused; live ingestion is not implemented. No
+application code was changed. Details: [ingestion status](DATA_INGESTION_STATUS.md#offline-verification-2026-12-03).
+
+The verification is recorded; **fixing or formally deferring the defects is open.** Also still open: the V4FinBench
+processing implementation (D2) and the full test run. **Stage 2 remains PARTIAL.**
+
+## Stage 2 adapter defect fixes (2026-12-03)
+
+Owner approved fixing all seven defects (A1-A7) from the verification above. Changed `data_engine/ingest/edgar.py`,
+`edgar_map.py` (mapping version `us-gaap-map-2`), `stooq.py`, `yahoo.py` and
+`backend/tests/unit/test_external_adapter_gaps.py`. Behaviour is listed in [data ingestion status](DATA_INGESTION_STATUS.md).
+
+- Targeted tests with sockets blocked: 160 passed. Ruff and mypy (246 files) clean. Full suite not run.
+- The adapters are still not called by the application; live ingestion is not implemented. No provider was contacted.
+- Open: EDGAR stale-cache warning observation; V4FinBench processing implementation (D2); full-suite and fresh-copy run.
+- Stage 2 remains **PARTIAL**. Nothing staged or committed.
+
+## V4FinBench processing plan (2026-12-03)
+
+Plan for decision D2 written: [V4FinBench processing plan](V4FINBENCH_PROCESSING_PLAN.md). Proposal only: no script or
+test was written, the Parquet files were not opened, and PF-8 stays unauthorized. Writing the code, and running it on
+the data, each need approval. Stage 2 remains **PARTIAL**.
+
+## V4FinBench processing implementation and verification run (2026-12-03)
+
+Decision D2, steps A to C of the [processing plan](V4FINBENCH_PROCESSING_PLAN.md), each approved separately.
+Added `scripts/v4finbench_hgb_distress.py` and `backend/tests/unit/test_v4finbench_processing.py`; a pre-run check
+led to two fixes (status written after every step; expected values recorded beside actual ones). One run on the real
+files returned `VERIFIED`: all 10 stop checks and 8 comparison figures match, and the input hashes were unchanged.
+Details and limits are in the [dataset register](DATASET_REGISTER.md#4-v4finbench). Earlier entries saying that no
+processing code exists describe the state before this work.
+
+- No model was fitted or scored; PF-8 stays unauthorized. Draft 5 and its freeze record are unchanged.
+- Open for Stage 2: full backend suite and fresh-copy run, then the completion audit. Separately undecided: the
+  published raw values and Git history; licence reviews. EDGAR stale-cache warning observation also open.
+- Stage 2 remains **PARTIAL**. Nothing staged or committed.
+
+## Stage 2 full-suite and fresh-copy run (2026-12-03)
+
+Run on the current working files, with non-loopback connections blocked in the test process:
+
+- Working tree: **1741 passed, 2 skipped** (V4FinBench tests needing `pyarrow` or the protocol interpreter; both
+  pass under that interpreter). Ruff and mypy (247 files) clean.
+- Fresh copy of the tracked and untracked, non-ignored files (no `.env`, no local datasets): **1722 passed,
+  21 skipped** (19 for absent research files, the same 2 V4FinBench tests). Ruff and mypy clean.
+- The fresh copy used the existing project environment; installing dependencies from scratch was not tested. It is
+  not a Git clone, because the work is not committed.
+- The suite includes tests that fit small models. A test rewrote `data/processed/uci-bankruptcy/benchmark_results.json`
+  with identical content (its timestamp changed, its hash did not).
+- Stage 2 remains **PARTIAL** until the completion audit. Nothing staged or committed.
+
+## Stage 2 technical completion audit: PASS (2026-12-03)
+
+A read-only audit returned **PASS: technical completion**, and the owner accepted it. This entry supersedes the
+**PARTIAL** status in the Stage 2 entries above, which are kept as history.
+
+**Gate evaluated (roadmap wording):** "Every dataset used by the project has a known source, purpose, limitations and
+reproducible processing procedure."
+
+| Dataset | Outcome | Basis and qualification |
+|---|---|---|
+| Kaggle Bankruptcy | Met | Kaggle distributor accepted as acquisition source (D1); original source unestablished |
+| Kaggle Financial Statements | Met | Kaggle distributor accepted (D1); original publisher unestablished |
+| UCI Taiwanese Bankruptcy | Met | UCI 572; research only |
+| V4FinBench | Met | Frozen protocol with a verified preparation script (D2) |
+| Synthetic companies | Met | Seeded generator; used by the application |
+| Manually supplied periods | Met | Validated on write; source and accuracy not verified; used by the application |
+| Golden files and fixtures | Met, minor gap | Version-controlled test files; how the fixture values were written is not recorded |
+
+**Owner decisions that informed it:** D1, the Kaggle distributor is the known acquisition source of datasets 1 and 2,
+with no ownership or permission implied. D2, a processing implementation of Draft 5 was required, not the document
+alone. D3, live external integration is deferred; adapters and related code are verified offline only.
+
+**Evidence:**
+- Full backend suite: **1741 passed, 2 skipped**. Fresh copy: **1722 passed, 21 skipped**. Ruff and mypy clean.
+- V4FinBench preparation run: **VERIFIED**, 10 of 10 stop checks and 8 of 8 comparison figures.
+- The audit reran no tests and no V4FinBench run; it relied on those logs, and it was not independent of the work.
+
+**Qualifications on this PASS:**
+- Reproduction requires the approved datasets and the appropriate Python environment to be available (for V4FinBench,
+  the protocol's interpreter, package versions and machine).
+- Reproducibility from a fresh clone and installation of dependencies from scratch are **not established**. The fresh
+  copy was a copy of the working files and used the existing environment.
+- Unresolved separately, outside this gate: licensing and redistribution (datasets 1, 2 and 4), the publication
+  history of raw values, and the EDGAR stale-cache warning (not reproduced).
+
+No licence or publication clearance is claimed. PF-8 stays unauthorized and Stage 3 has not started. Nothing staged or
+committed.
+

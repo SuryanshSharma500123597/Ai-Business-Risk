@@ -23,6 +23,33 @@ new datasets were downloaded or redistributed.**
 
 ---
 
+## Current licence status (update 2026-12-03)
+
+Added after the audit. **This section states the current position.** The numbered sections below are the unchanged
+historical findings of 2026-10-11 (and their reproduction note refers to that session).
+
+**Financial Statements**
+
+- The project owner verified that the Kaggle Data Card for
+  `rish59/financial-statements-of-major-companies2009-2023` displays the
+  [Database Contents License (DbCL) v1.0](https://opendatacommons.org/licenses/dbcl/1-0/). This replaces "page inaccessible" for the displayed licence.
+- DbCL section 2.2 requires compliance with the [Open Database License (ODbL) v1.0](https://opendatacommons.org/licenses/odbl/1-0/) for the database.
+  DbCL covers the individual contents and not rights in the database (section 2.3).
+- **Redistribution and compliance: pending review.** Licensing is not cleared. The original publisher and the
+  distributor's right to license the compilation are still not established.
+- `provenance.json` and its generator (`FS_SOURCE` in `backend/external_data/run_experiment.py`) now record these
+  facts. Only the `source` block of the artifact was rewritten; no experiment was rerun. `license_verified` stays
+  `false` because redistribution and compliance have not been reviewed.
+
+**Bankruptcy**
+
+- The [Kaggle Data Card](https://www.kaggle.com/datasets/lupitaastari/bankruptcy), read on 2026-12-03, displays the licence **"Unknown"**. This replaces
+  "page inaccessible". No licence is named, so no official licence text applies.
+- The page lists no associated notebooks, so there is no separate code licence.
+- Reuse and redistribution permission: **not established**.
+
+---
+
 ## 1. Summary verdicts
 
 | Dataset | Download location | Original source (verified?) | License | Verdict |

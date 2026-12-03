@@ -131,7 +131,9 @@ def add_financials(
     company = service.get_company(company_id, owner_id=current_user.id)
     if company is None:
         raise _not_found()
-    added, coverage = service.add_financials(company, payload.periods)
+    added, coverage = service.add_financials(
+        company, payload.periods, currency=payload.currency, unit=payload.unit
+    )
     return FinancialsIngestResult(
         company_id=str(company.id),
         periods_added=added,

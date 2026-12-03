@@ -16,9 +16,8 @@ from backend.data_engine.ingest.base import (
     MarketObservation,
     MarketSeries,
     RateLimiter,
-    SourceStatus,
     fetch_payload,
-    record_metadata,
+    sorted_unique,
     unavailable_market,
 )
 
@@ -53,6 +52,17 @@ class StooqAdapter:
             params["d1"] = start.strftime("%Y%m%d")
         if end is not None:
             params["d2"] = end.strftime("%Y%m%d")
+        def parse(payload: bytes) -> list[MarketObservation]:
+            # The source may ignore its date parameters: enforce the requested bounds. An empty
+            # or duplicated series raises, so it is neither cached nor reported as fetched.
+            return sorted_unique(
+                [
+                    point
+                    for point in self._parse_payload(payload)
+                    if (start is None or point.date >= start) and (end is None or point.date <= end)
+                ]
+            )
+
         fetched = fetch_payload(
             source=self.source,
             url=STOOQ_URL,
@@ -65,7 +75,7 @@ class StooqAdapter:
             offline=offline,
             session=session,
             request=request,
-            validate=self._parse_payload,
+            validate=parse,
         )
         if fetched.payload is None:
             return unavailable_market(
@@ -75,19 +85,9 @@ class StooqAdapter:
                 license_tag=LICENSE_TAG,
                 detail=fetched.metadata.detail,
             )
-        try:
-            observations = self._parse_payload(fetched.payload)
-        except (ValueError, TypeError, pd.errors.ParserError) as exc:
-            metadata = fetched.metadata.model_copy(
-                update={
-                    "status": SourceStatus.UNAVAILABLE,
-                    "detail": {"error": f"invalid Stooq payload: {exc}"},
-                }
-            )
-            record_metadata(session, metadata)
-            return MarketSeries(symbol=symbol, metadata=metadata)
-        observations.sort(key=lambda observation: observation.date)
-        return MarketSeries(symbol=symbol, observations=observations, metadata=fetched.metadata)
+        return MarketSeries(
+            symbol=symbol, observations=parse(fetched.payload), metadata=fetched.metadata
+        )
 
     @staticmethod
     def _parse_payload(payload: bytes) -> list[MarketObservation]:

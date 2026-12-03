@@ -30,6 +30,17 @@ from backend.database.session import reset_engine_cache  # noqa: E402
 
 GOLDEN_UPDATE_OPTION = "--regen-golden"
 
+#: Provider settings a developer may have in ``.env``. Tests must not read them: the suite would
+#: depend on the machine and could send real requests. A test that needs a value sets its own.
+PROVIDER_ENV: dict[str, str] = {
+    "LLM_PROVIDER": "gemini",
+    "GEMINI_API_KEY": "",
+    "GLM_API_KEY": "",
+    "OPENAI_API_KEY": "",
+    "ANTHROPIC_API_KEY": "",
+    "FRED_API_KEY": "",
+}
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Register ``--regen-golden`` (testing.md §4).
@@ -55,6 +66,8 @@ def regen_golden(request: pytest.FixtureRequest) -> bool:
 def _isolated_settings(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     """Each test gets a fresh Settings/engine cache bound to an in-memory DB."""
     monkeypatch.setenv("DATABASE_URL", "sqlite+pysqlite:///:memory:")
+    for name, value in PROVIDER_ENV.items():
+        monkeypatch.setenv(name, value)
     get_settings.cache_clear()
     reset_engine_cache()
     login_throttle.reset()

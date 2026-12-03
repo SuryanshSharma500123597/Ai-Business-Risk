@@ -67,12 +67,32 @@ RAW_FS = (
 PROCESSED_ROOT = REPO_ROOT / "data" / "processed" / "kaggle"
 FIGURES_ROOT = REPO_ROOT / "docs" / "assets" / "external-evaluation"
 
+#: Licence facts for the Financial Statements file. ``license_verified`` stays False until
+#: redistribution and compliance have been reviewed, not merely the licence name identified.
+FS_SOURCE = SourceRef(
+    name="rish59/financial-statements-of-major-companies2009-2023",
+    url="https://www.kaggle.com/datasets/rish59/financial-statements-of-major-companies2009-2023",
+    kaggle_ref="rish59/financial-statements-of-major-companies2009-2023",
+    license="Database Contents License (DbCL) v1.0, as displayed on the Kaggle Data Card",
+    license_verified=False,
+    verification=(
+        "SHA-256 equality with the downloaded upstream data.csv; "
+        "local file renamed to Financial Statements.csv"
+    ),
+    database_license=(
+        "Open Database License (ODbL) v1.0: compliance required by DbCL v1.0 section 2.2"
+    ),
+    license_identification="displayed licence verified by the project owner on 2026-12-03",
+    compliance_status="redistribution and compliance pending review; licensing not cleared",
+)
+
 ATTRIBUTION_SAMPLE = 100  # evenly spaced rows; documented in the report
 TOP_EXAMPLES = 5
 
 NO_LABEL_REASON_BANKRUPTCY = (
     "Bankruptcy.csv is the unlabeled competition test feature matrix "
-    "(byte-identical to lupitaastari/bankruptcy 'bankruptcy_Test_X.csv'). "
+    "(reported to have the same row content as lupitaastari/bankruptcy "
+    "'bankruptcy_Test_X.csv'). "
     "Its companion labeled train file covers a different row set (55/5000 "
     "content-identical rows), so no genuine labels exist for these 5000 rows. "
     "PR-AUC/ROC-AUC/precision/recall/F1 would require fabricated labels and "
@@ -550,20 +570,7 @@ def run_fs_experiment(
         build_provenance(
             dataset_id="financial-statements",
             file_path=RAW_FS,
-            source=SourceRef(
-                name="rish59/financial-statements-of-major-companies2009-2023",
-                url="https://www.kaggle.com/datasets/rish59/financial-statements-of-major-companies2009-2023",
-                kaggle_ref="rish59/financial-statements-of-major-companies2009-2023",
-                license=(
-                    "ODbL / Database Contents (as declared on the Kaggle page; "
-                    "redistribution not recommended)"
-                ),
-                license_verified=False,
-                verification=(
-                    "SHA-256 equality with the downloaded upstream data.csv; "
-                    "local file renamed to Financial Statements.csv"
-                ),
-            ),
+            source=FS_SOURCE,
             rows=audit.rows,
             columns=len(audit.columns),
             seeds={"model": RANDOM_SEED, "attribution": 42},

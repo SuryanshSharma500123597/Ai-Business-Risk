@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from backend.external_data.evaluation import external_rule_baseline
 from backend.external_data.stability import (
@@ -27,6 +28,22 @@ from backend.external_data.stability import (
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+_RAW = REPO_ROOT / "data" / "raw" / "kaggle"
+_PROCESSED = REPO_ROOT / "data" / "processed" / "kaggle"
+
+
+def _requires(*paths: Path) -> pytest.MarkDecorator:
+    """Skip when an optional local dataset or its git-ignored derived file is absent."""
+    missing = [p.relative_to(REPO_ROOT).as_posix() for p in paths if not p.exists()]
+    return pytest.mark.skipif(
+        bool(missing), reason=f"optional research files not present: {', '.join(missing)}"
+    )
+
+
+_BANKRUPTCY_CSV = _RAW / "bankruptcy" / "Bankruptcy.csv"
+_FS_CSV = _RAW / "financial statements" / "Financial Statements.csv"
+requires_bankruptcy = _requires(_BANKRUPTCY_CSV)
+requires_fs = _requires(_FS_CSV)
 
 
 def _toy_panel() -> tuple[pd.DataFrame, list[str], list[int]]:
@@ -47,20 +64,34 @@ def _toy_panel() -> tuple[pd.DataFrame, list[str], list[int]]:
     return pd.DataFrame(feats, columns=["X0", "X1"]), groups, years
 
 
-def test_threshold_reference_reproduces_committed_artifacts() -> None:
-    """Reference flag set must match the committed anomaly_scores.csv exactly."""
-    for dataset_id, expected in (
-        ("bankruptcy", 834),
-        ("financial-statements", 27),
-    ):
-        result = threshold_sensitivity(dataset_id)
-        repro = result["reproduction_check"]
-        assert repro["recomputed_reference_flagged_count"] == expected
-        assert repro["saved_artifact_flagged_count"] == expected
-        assert repro["exact_match"] is True
-        assert repro["mismatched_rows"] == 0
+@pytest.mark.parametrize(
+    ("dataset_id", "expected"),
+    [
+        pytest.param(
+            "bankruptcy",
+            834,
+            marks=_requires(_BANKRUPTCY_CSV, _PROCESSED / "bankruptcy" / "anomaly_scores.csv"),
+        ),
+        pytest.param(
+            "financial-statements",
+            27,
+            marks=_requires(_FS_CSV, _PROCESSED / "financial-statements" / "anomaly_scores.csv"),
+        ),
+    ],
+)
+def test_threshold_reference_reproduces_committed_artifacts(
+    dataset_id: str, expected: int
+) -> None:
+    """Reference flag set must match the saved anomaly_scores.csv exactly."""
+    result = threshold_sensitivity(dataset_id)
+    repro = result["reproduction_check"]
+    assert repro["recomputed_reference_flagged_count"] == expected
+    assert repro["saved_artifact_flagged_count"] == expected
+    assert repro["exact_match"] is True
+    assert repro["mismatched_rows"] == 0
 
 
+@requires_bankruptcy
 def test_threshold_sweep_is_monotonic_and_marks_reference() -> None:
     """Flag counts must be non-decreasing in rate; exactly one reference row."""
     result = threshold_sensitivity("bankruptcy")
@@ -71,6 +102,7 @@ def test_threshold_sweep_is_monotonic_and_marks_reference() -> None:
     assert abs(ref_rows[0]["expected_rate"] - REFERENCE_RATE) < 1e-3
 
 
+@requires_fs
 def test_threshold_sensitivity_reports_no_label_metrics() -> None:
     """Label-gated metrics must be explicitly unavailable (no ground truth)."""
     result = threshold_sensitivity("financial-statements")
@@ -78,12 +110,14 @@ def test_threshold_sensitivity_reports_no_label_metrics() -> None:
     assert "PR-AUC" in result["label_gated_metrics"]["note"]
 
 
+@requires_fs
 def test_threshold_sensitivity_is_deterministic() -> None:
     """Two runs on the same dataset must be byte-identical (JSON-stable)."""
     a = json.dumps(threshold_sensitivity("financial-statements"), sort_keys=True)
     b = json.dumps(threshold_sensitivity("financial-statements"), sort_keys=True)
     assert a == b
 
+@requires_fs
 def test_seed_stability_reference_is_perfect() -> None:
     """Seed 42 (reference) must correlate 1.0 with itself and have top-k J=1.0."""
     result = seed_rank_stability("financial-statements", top_k=27)
@@ -93,6 +127,7 @@ def test_seed_stability_reference_is_perfect() -> None:
     assert ref["topk_jaccard_vs_reference"] == 1.0
 
 
+@requires_fs
 def test_seed_stability_records_frozen_config_per_seed() -> None:
     """Each seed records its own random_state with frozen hyperparameters intact."""
     result = seed_rank_stability("financial-statements", top_k=27)
@@ -106,6 +141,7 @@ def test_seed_stability_records_frozen_config_per_seed() -> None:
     assert result["frozen_core_unchanged"]
 
 
+@requires_fs
 def test_seed_stability_flagged_count_is_seed_invariant() -> None:
     """Train-quantile threshold keeps the reference flagged count constant."""
     result = seed_rank_stability("financial-statements", top_k=27)

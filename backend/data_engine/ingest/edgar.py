@@ -22,6 +22,7 @@ from backend.data_engine.ingest.base import (
     record_metadata,
 )
 from backend.data_engine.ingest.edgar_map import EDGAR_MAP_VERSION, US_GAAP_FIELD_TAGS
+from backend.data_engine.validate.manual_input import DURATION_DAYS
 
 EDGAR_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
 LICENSE_TAG = "public-domain"
@@ -79,25 +80,23 @@ class EdgarAdapter:
             offline=offline,
             session=session,
             request=request,
+            validate=self._parse_payload,
         )
         if fetched.payload is None:
             return EdgarDataset(cik=normalized_cik, metadata=fetched.metadata)
-        try:
-            body = json.loads(fetched.payload.decode("utf-8"))
-            periods = self._to_periods(body)
-        except (ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
-            metadata = fetched.metadata.model_copy(
-                update={
-                    "status": SourceStatus.UNAVAILABLE,
-                    "detail": {"error": f"invalid EDGAR company-facts payload: {exc}"},
-                }
-            )
-            record_metadata(session, metadata)
-            return EdgarDataset(cik=normalized_cik, metadata=metadata)
+        periods = self._parse_payload(fetched.payload)
         metadata = fetched.metadata.model_copy(
             update={"detail": {"mapping_version": EDGAR_MAP_VERSION}}
         )
         return EdgarDataset(cik=normalized_cik, periods=periods, metadata=metadata)
+
+    @classmethod
+    def _parse_payload(cls, payload: bytes) -> list[PeriodFinancials]:
+        """Periods of a company-facts payload; raises so an unusable one is never cached."""
+        periods = cls._to_periods(json.loads(payload.decode("utf-8")))
+        if not periods:
+            raise ValueError("EDGAR company facts contain no usable periods")
+        return periods
 
     @staticmethod
     def _normalize_cik(cik: str) -> str:
@@ -129,17 +128,24 @@ class EdgarAdapter:
     @classmethod
     def _to_periods(cls, body: dict[str, Any]) -> list[PeriodFinancials]:
         facts = cls._facts_by_field(body)
-        grouped: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
+        by_end: dict[str, dict[str, list[dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
         for field, rows in facts.items():
             for row in rows:
-                end = row["end"]
-                previous = grouped[end].get(field)
-                if previous is None or cls._row_priority(row) >= cls._row_priority(previous):
-                    grouped[end][field] = row
+                by_end[row["end"]][field].append(row)
         periods: list[PeriodFinancials] = []
-        for end_text, fields in sorted(grouped.items()):
+        for end_text, candidates in sorted(by_end.items()):
             end = date.fromisoformat(end_text)
-            frequency = cls._frequency(fields)
+            frequency = cls._frequency(candidates)
+            # Keep balance-sheet instants and durations as long as the period itself. A
+            # year-to-date or other duration ending on the same date is a different quantity.
+            fields: dict[str, dict[str, Any]] = {}
+            for field, rows in candidates.items():
+                usable = [r for r in rows if not r.get("start") or cls._spans(r, frequency)]
+                if usable:
+                    # Later rows win ties, as before.
+                    fields[field] = max(reversed(usable), key=cls._row_priority)
+            if not fields:
+                continue
             start = cls._period_start(fields, end, frequency)
             values = {field: float(row["val"]) for field, row in fields.items()}
             if "capex" in values:
@@ -172,9 +178,22 @@ class EdgarAdapter:
         return form_priority, str(row.get("filed", ""))
 
     @staticmethod
-    def _frequency(fields: dict[str, dict[str, Any]]) -> Frequency:
-        forms = {str(row.get("form", "")) for row in fields.values()}
-        return Frequency.ANNUAL if "10-K" in forms or "10-K/A" in forms else Frequency.QUARTERLY
+    def _spans(row: dict[str, Any], frequency: Frequency) -> bool:
+        """Whether a duration fact is about as long as one period of ``frequency``."""
+        days = (date.fromisoformat(row["end"]) - date.fromisoformat(str(row["start"]))).days + 1
+        _, _, low, high = DURATION_DAYS[frequency]
+        return low <= days <= high
+
+    @classmethod
+    def _frequency(cls, candidates: dict[str, list[dict[str, Any]]]) -> Frequency:
+        """Annual when an annual report gives a year-long (or only instant) fact for the date."""
+        rows = [row for group in candidates.values() for row in group]
+        annual = [r for r in rows if str(r.get("form", "")) in {"10-K", "10-K/A"}]
+        if any(r.get("start") and cls._spans(r, Frequency.ANNUAL) for r in annual):
+            return Frequency.ANNUAL
+        if annual and not any(r.get("start") for r in rows):
+            return Frequency.ANNUAL
+        return Frequency.QUARTERLY
 
     @staticmethod
     def _period_start(fields: dict[str, dict[str, Any]], end: date, frequency: Frequency) -> date:

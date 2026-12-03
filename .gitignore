@@ -23,6 +23,8 @@ htmlcov/
 
 # local dev databases
 *.db
+*.db-wal
+*.db-shm
 *.sqlite3
 
 # frontend (Phase 11)
@@ -74,3 +76,4 @@ env/
 /data/processed/kaggle/*/features.csv
 /data/processed/kaggle/*/anomaly_scores.csv
 /data/processed/kaggle/financial-statements/risk_reports.json
+/data/processed/v4finbench_runs/

@@ -6,7 +6,7 @@ boundary so invalid data is rejected before it reaches the database.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -101,11 +101,17 @@ class CoverageReport(BaseModel):
 
 
 class FinancialsIngest(BaseModel):
-    """Manual financial periods to add (canonical ``PeriodFinancials`` objects)."""
+    """Manual financial periods to add (canonical ``PeriodFinancials`` objects).
+
+    ``currency`` and ``unit`` are optional confirmations. Nothing is converted or rescaled:
+    a different currency is rejected, and only whole currency units are accepted.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     periods: list[dict[str, Any]] = Field(min_length=1, max_length=120)
+    currency: Literal["INR", "USD", "EUR"] | None = None
+    unit: Literal["units"] | None = None
 
 
 class FinancialsIngestResult(BaseModel):

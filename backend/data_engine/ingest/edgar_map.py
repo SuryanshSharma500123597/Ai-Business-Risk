@@ -1,6 +1,6 @@
 """Versioned SEC us-gaap to canonical financial-field mapping."""
 
-EDGAR_MAP_VERSION = "us-gaap-map-1"
+EDGAR_MAP_VERSION = "us-gaap-map-2"
 
 # Ordered alternatives are intentional: company facts uses taxonomy-specific
 # tags and filers do not all report the same synonym.

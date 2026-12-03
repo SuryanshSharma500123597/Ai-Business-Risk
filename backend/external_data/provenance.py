@@ -12,7 +12,7 @@ import hashlib
 import json
 import platform
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from importlib import metadata as importlib_metadata
 from pathlib import Path
@@ -40,6 +40,16 @@ class SourceRef:
     license: str
     license_verified: bool
     verification: str
+    #: Set only where they add to ``license``; omitted from the record when ``None``.
+    database_license: str | None = None
+    license_identification: str | None = None
+    compliance_status: str | None = None
+
+
+def source_record(source: SourceRef) -> dict[str, Any]:
+    """The ``source`` block of a provenance record."""
+    record = asdict(source)
+    return {k: v for k, v in record.items() if v is not None or k == "kaggle_ref"}
 
 
 def sha256_file(path: str | Path) -> str:
@@ -92,14 +102,7 @@ def build_provenance(
         "bytes": path.stat().st_size,
         "rows": rows,
         "columns": columns,
-        "source": {
-            "name": source.name,
-            "url": source.url,
-            "kaggle_ref": source.kaggle_ref,
-            "license": source.license,
-            "license_verified": source.license_verified,
-            "verification": source.verification,
-        },
+        "source": source_record(source),
         "seeds": seeds,
         "configuration": configuration,
         "environment": environment_record(),

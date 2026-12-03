@@ -8,7 +8,7 @@ its terms-of-use caveat.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import date
+from datetime import date, datetime
 from io import StringIO
 from typing import Any
 
@@ -65,10 +65,12 @@ class YahooAdapter:
             cache_status: str,
             checksum: str | None,
             detail: dict[str, Any] | None = None,
+            fetched_at: str | None = None,
         ) -> SourceMetadata:
             return SourceMetadata(
                 source=self.source,
                 url=url,
+                retrieved_at=datetime.fromisoformat(fetched_at) if fetched_at else None,
                 license_tag=LICENSE_TAG,
                 checksum=checksum,
                 cache_status=cache_status,
@@ -81,7 +83,12 @@ class YahooAdapter:
             result = self._from_csv(
                 symbol,
                 cached.payload,
-                metadata(SourceStatus.CACHE_HIT, "hit", cached.entry.checksum),
+                metadata(
+                    SourceStatus.CACHE_HIT,
+                    "hit",
+                    cached.entry.checksum,
+                    fetched_at=cached.entry.fetched_at,
+                ),
             )
             record_metadata(session, result.metadata)
             return result
@@ -94,6 +101,7 @@ class YahooAdapter:
                     "stale",
                     cached.entry.checksum,
                     {"warning": "offline stale cache"},
+                    fetched_at=cached.entry.fetched_at,
                 ),
             )
             record_metadata(session, result.metadata)
@@ -117,7 +125,11 @@ class YahooAdapter:
                 cache_dir, self.source, key, csv_payload, url, LICENSE_TAG, requested_params=params
             )
             result = self._from_csv(
-                symbol, csv_payload, metadata(SourceStatus.FETCHED, "miss", entry.checksum)
+                symbol,
+                csv_payload,
+                metadata(
+                    SourceStatus.FETCHED, "miss", entry.checksum, fetched_at=entry.fetched_at
+                ),
             )
         except (ImportError, OSError, ValueError, TypeError, KeyError) as exc:
             if cached.payload is not None and cached.entry is not None:
@@ -129,6 +141,7 @@ class YahooAdapter:
                         "stale",
                         cached.entry.checksum,
                         {"error": str(exc), "warning": "live request failed; stale cache used"},
+                        fetched_at=cached.entry.fetched_at,
                     ),
                 )
             else:
@@ -189,4 +202,7 @@ class MarketSeriesProvider:
         primary = self.stooq.fetch_series(symbol, **kwargs)
         if primary.observations:
             return primary
-        return self.yahoo.fetch_series(symbol, **kwargs)
+        # ``request`` is the Stooq HTTP transport; Yahoo downloads through ``download_fn``.
+        return self.yahoo.fetch_series(
+            symbol, **{key: value for key, value in kwargs.items() if key != "request"}
+        )
