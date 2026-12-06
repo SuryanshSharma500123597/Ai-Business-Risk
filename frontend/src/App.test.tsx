@@ -157,7 +157,21 @@ describe("analysis progress and results", () => {
     const dims = screen.getByRole("heading", { name: "Dimensions" }).closest("section")!;
     expect(within(dims).getAllByText("Liquidity").length).toBeGreaterThanOrEqual(1);
     expect(await screen.findByText("No report for this run")).toBeInTheDocument();
+    expect(dims).not.toHaveTextContent("Not scored for lack of data");
   }, 10000);
+
+  it("says which dimensions had no data when the weights are re-scaled", async () => {
+    const weights_used = { liquidity: 0.4, credit: 0.4, concentration: 0.2 };
+    authenticated({
+      "GET /api/v1/analyses/a1": { body: analysis() },
+      "GET /api/v1/analyses/a1/risks": { body: { ...RISKS, composite: { ...RISKS.composite, weights_used } } },
+      "GET /api/v1/analyses/a1/mitigations": { body: { items: [] } },
+      "GET /api/v1/analyses/a1/report": { status: 404, body: envelope("NOT_FOUND", "this analysis has no report") },
+      "GET /api/v1/analyses/a1/anomalies": { body: { enabled: false, items: [] } },
+    });
+    renderWithProviders(<App />, "/analyses/a1");
+    expect(await screen.findByText(/Not scored for lack of data: Concentration\./)).toBeInTheDocument();
+  });
 
   it("explains a failed analysis with the server's error", async () => {
     authenticated({
@@ -402,6 +416,22 @@ describe("scenario lab and stress testing", () => {
     const history = screen.getByRole("heading", { name: "Stress tests for this analysis" }).closest("section")!;
     expect(await within(history).findByRole("button", { name: /Recession · .* · 1 breach/ })).toBeInTheDocument();
     expect(window.localStorage.length).toBe(0);
+  });
+
+  it("shows the 999-month runway marker as no cash burn, with no change computed from it", async () => {
+    const runway = { metric: "runway", scope: "trough", baseline: 999, stressed: 8.95, delta_absolute: -990.05, delta_pct: -0.991, delta_pct_reason: "", unit: "months", higher_better: true };
+    authenticated({
+      "GET /api/v1/analyses/a1": { body: analysis() },
+      "GET /api/v1/analyses/a1/scenarios": { body: page([scenarioItem()]) },
+      "GET /api/v1/analyses/a1/stress-tests": { body: page([summary()]) },
+      "GET /api/v1/stress-tests/st1": { body: { ...STRESS, kpi_comparison: [runway] } },
+    });
+    renderWithProviders(<App />, "/analyses/a1/stress");
+    const table = (await screen.findByRole("heading", { name: "KPI comparison" })).closest("section")!;
+    expect(table).toHaveTextContent("No cash burn");
+    expect(table).toHaveTextContent("8.95");
+    expect(table).not.toHaveTextContent("999");
+    expect(table).not.toHaveTextContent("990");
   });
 
   it("restores earlier stress tests from the server and switches between them", async () => {

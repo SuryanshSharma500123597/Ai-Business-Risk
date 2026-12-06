@@ -147,3 +147,19 @@ export function scoreTone(score: number | null | undefined): "low" | "moderate" 
   if (score < 75) return "high";
   return "critical";
 }
+
+/** "3 Dec 2026": unambiguous in every locale. */
+export function fmtDay(value: string | null | undefined): string {
+  if (!value) return EM_DASH;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** "3 Dec 2026, 18:07". */
+export function fmtMoment(value: string | null | undefined): string {
+  if (!value) return EM_DASH;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${fmtDay(value)}, ${date.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`;
+}

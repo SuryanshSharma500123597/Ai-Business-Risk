@@ -5,6 +5,7 @@ import { hasResults, useRunStressTest, useScenarioHistory, useStressHistory, use
 import type { StressTest } from "../api/types";
 import { Chart, chartTheme } from "../components/Chart";
 import { EmptyState, ErrorState, Loading, Notice, StatusBadge } from "../components/ui";
+import { WhatIf } from "../components/WhatIf";
 import { EM_DASH, fmtDateTime, fmtFraction, fmtNumber, titleCase, unitLabel } from "../lib/format";
 import { canStressTest, scenarioTitle } from "../lib/scenarios";
 import { useAnalysisContext } from "./AnalysisLayout";
@@ -121,20 +122,25 @@ function StressResult({ test }: { test: StressTest }) {
               </tr>
             </thead>
             <tbody>
-              {test.kpi_comparison.map((k) => (
+              {test.kpi_comparison.map((k) => {
+                // 999 months is the engine's marker for "no cash burn", so no change is computed from it.
+                const noBurn = k.metric === "runway" && (k.baseline === 999 || k.stressed === 999);
+                const level = (v: number | null) => (k.metric === "runway" && v === 999 ? "No cash burn" : fmtNumber(v, 2));
+                return (
                 <tr key={`${k.metric}:${k.scope}`}>
                   <td>
                     {titleCase(k.metric)} {unitLabel(k.unit) && <span className="muted small">({unitLabel(k.unit)})</span>}
                   </td>
                   <td>{titleCase(k.scope)}</td>
-                  <td className="num">{fmtNumber(k.baseline, 2)}</td>
-                  <td className="num">{fmtNumber(k.stressed, 2)}</td>
-                  <td className="num">{fmtNumber(k.delta_absolute, 2)}</td>
+                  <td className="num">{level(k.baseline)}</td>
+                  <td className="num">{level(k.stressed)}</td>
+                  <td className="num">{noBurn ? EM_DASH : fmtNumber(k.delta_absolute, 2)}</td>
                   <td className="num" title={k.delta_pct_reason || undefined}>
-                    {fmtFraction(k.delta_pct)}
+                    {noBurn ? EM_DASH : fmtFraction(k.delta_pct)}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -171,7 +177,9 @@ function StressResult({ test }: { test: StressTest }) {
                     <StatusBadge status={b.status} />
                   </td>
                   <td className="num">{fmtNumber(b.threshold, 2)}</td>
-                  <td className="num">{fmtNumber(b.observed, 2)}</td>
+                  <td className="num">
+                    {b.metric.startsWith("runway") && b.observed === 999 ? "No cash burn" : fmtNumber(b.observed, 2)}
+                  </td>
                   <td className="small">{b.periods.length > 0 ? b.periods.join(", ") : EM_DASH}</td>
                 </tr>
               ))}
@@ -325,6 +333,8 @@ export function StressPage() {
       </section>
 
       {selectedId && <Selected stressTestId={selectedId} />}
+
+      <WhatIf analysisId={analysisId} />
     </>
   );
 }

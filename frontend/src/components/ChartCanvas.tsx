@@ -47,7 +47,8 @@ export default function ChartCanvas({ option, height = 320, label }: ChartProps)
   }, []);
 
   useEffect(() => {
-    instance.current?.setOption(option, true);
+    const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    instance.current?.setOption({ textStyle: { fontFamily: "IBM Plex Sans, system-ui, sans-serif" }, ...option, animation: !still }, true);
   }, [option]);
 
   return <div ref={ref} className="chart" style={{ height }} role="img" aria-label={label} />;

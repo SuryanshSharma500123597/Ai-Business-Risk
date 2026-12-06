@@ -1,7 +1,8 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { describeError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { BrandMark } from "../components/BrandMark";
 import { Loading } from "../components/ui";
 
 /** Mirrors backend/app/security.py validate_password_strength (the server stays authoritative). */
@@ -14,6 +15,13 @@ export function passwordProblem(password: string): string | null {
   return null;
 }
 
+const PASSWORD_RULES: [string, (p: string) => boolean][] = [
+  ["8 to 128 characters", (p) => p.length >= 8 && p.length <= 128],
+  ["An uppercase letter", (p) => /[A-Z]/.test(p)],
+  ["A lowercase letter", (p) => /[a-z]/.test(p)],
+  ["A digit", (p) => /[0-9]/.test(p)],
+];
+
 export function LoginPage() {
   const { status, signIn, signUp } = useAuth();
   const navigate = useNavigate();
@@ -21,6 +29,7 @@ export function LoginPage() {
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -54,14 +63,18 @@ export function LoginPage() {
 
   return (
     <div className="auth-wrap">
-      <div className="card auth-card">
-        <h1>
-          AI <span style={{ color: "var(--accent)" }}>Business Risk</span>
-        </h1>
-        <p className="muted">
+      <aside className="auth-side">
+        <Link to="/welcome" className="brand">
+          <BrandMark />
+          AI Business Risk
+        </Link>
+        <h1>Know where a company is exposed</h1>
+        <p>
           Risk intelligence and stress testing. A decision-support tool: not investment or financial
           advice.
         </p>
+      </aside>
+      <div className="auth-card">
         <h2>{mode === "login" ? "Sign in" : "Create an account"}</h2>
         <form onSubmit={onSubmit} noValidate>
           <div className="field">
@@ -77,16 +90,29 @@ export function LoginPage() {
           </div>
           <div className="field">
             <label htmlFor="password">Password</label>
-            <input
-              id="password"
-              type="password"
-              autoComplete={mode === "login" ? "current-password" : "new-password"}
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <div className="input-with-action">
+              <input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete={mode === "login" ? "current-password" : "new-password"}
+                required
+                aria-describedby={mode === "register" ? "password-rules" : undefined}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button type="button" className="btn small" aria-pressed={showPassword} onClick={() => setShowPassword((v) => !v)}>
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
             {mode === "register" && (
-              <span className="hint">At least 8 characters with an uppercase letter, a lowercase letter and a digit.</span>
+              <ul className="rules" id="password-rules">
+                {PASSWORD_RULES.map(([label, met]) => (
+                  <li key={label} className={met(password) ? "met" : undefined}>
+                    {label}
+                    <span className="sr-only">{met(password) ? " (met)" : " (not yet met)"}</span>
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
           {error && (

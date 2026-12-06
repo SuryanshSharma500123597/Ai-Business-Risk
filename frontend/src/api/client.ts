@@ -121,14 +121,20 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 export function describeError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "VALIDATION_ERROR") {
-      const errors = (error.details as { errors?: { loc?: unknown[]; msg?: string }[] }).errors;
+      // Request-shape errors carry loc/msg; the financial data rules carry detail.
+      const errors = (error.details as { errors?: { loc?: unknown[]; msg?: string; detail?: string }[] }).errors;
       if (Array.isArray(errors) && errors.length > 0) {
         const parts = errors.slice(0, 3).map((e) => {
           const loc = (e.loc ?? []).filter((p) => p !== "body").join(".");
-          return loc ? `${loc}: ${e.msg ?? "invalid"}` : (e.msg ?? "invalid");
+          const msg = e.msg ?? e.detail ?? "invalid";
+          return loc ? `${loc}: ${msg}` : msg;
         });
         return `${error.message} (${parts.join("; ")})`;
       }
+    }
+    if (error.code === "DATA_COVERAGE_LOW") {
+      const missing = error.details["missing"];
+      if (Array.isArray(missing) && missing.length > 0) return `${error.message} (missing: ${missing.join(", ")})`;
     }
     if (error.code === "RATE_LIMITED") {
       const wait = error.details["retry_after_seconds"];

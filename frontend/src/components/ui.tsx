@@ -8,6 +8,11 @@ export function Loading({ label = "Loading" }: { label?: string }) {
     <div className="state" role="status" aria-live="polite">
       <span className="spinner" aria-hidden="true" />
       {label}…
+      <span className="skeleton" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </span>
     </div>
   );
 }

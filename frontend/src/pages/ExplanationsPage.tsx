@@ -1,5 +1,8 @@
 import { useExplanations, hasResults } from "../api/queries";
 import type { ExplanationLayer } from "../api/types";
+import { AiExplanationCard } from "../components/AiExplanation";
+import { PeriodLengthNotice } from "../components/PeriodLengthNotice";
+import { SpecialistFindings } from "../components/SpecialistFindings";
 import { EmptyState, ErrorState, Loading, Notice } from "../components/ui";
 import { EM_DASH, fmtFraction, fmtNumber, fmtScore, fmtWithUnit, titleCase } from "../lib/format";
 import { useAnalysisContext } from "./AnalysisLayout";
@@ -9,6 +12,14 @@ const LAYER_TITLES: Record<string, { title: string; nature: string }> = {
   shap: { title: "L2 · Anomaly-model attribution", nature: "A local explanation of the anomaly model's decision (not causal)." },
   counterfactual: { title: "L3 · Scenario counterfactual", nature: "Assumption-based intervention on the twin (not observed causality)." },
   narrative: { title: "L4 · Agent narrative", nature: "LLM-written text; its numbers are checked by the numeric verifier." },
+};
+
+/** Plain wording for the layers that are not built, so the page does not contradict itself. */
+const NOT_BUILT: Record<string, string> = {
+  counterfactual:
+    "This stored explanation layer is not implemented. Hypothetical what-if comparisons are on the Stress testing tab.",
+  narrative:
+    "This stored explanation layer is not implemented. The explanation you can request at the top of this page is separate and is not saved.",
 };
 
 const METHODS: Record<string, string> = {
@@ -23,6 +34,11 @@ const num = (value: unknown): number | null => (typeof value === "number" ? valu
 function Deterministic({ payload }: { payload: Row }) {
   const dims = asRows(payload["dimensions"]);
   const additivity = payload["additivity"] as Row | undefined;
+  const rescaled = dims.some((d) => {
+    const configured = num(d["weight"]);
+    const used = num(d["effective_weight"]);
+    return configured !== null && used !== null && Math.abs(used - configured) > 1e-9;
+  });
   return (
     <>
       <p className="small muted">{String(payload["method"] ?? "")}</p>
@@ -50,6 +66,12 @@ function Deterministic({ payload }: { payload: Row }) {
           </tbody>
         </table>
       </div>
+      {rescaled && (
+        <p className="small muted" style={{ marginTop: "0.5rem" }}>
+          At least one dimension had no data. The other weights are re-scaled, so each contribution is larger
+          than its score times the listed (configured) weight.
+        </p>
+      )}
       {additivity && (
         <p className="small muted" style={{ marginTop: "0.5rem" }}>
           Check: dimension contributions sum to {fmtNumber(num(additivity["sum_of_dimension_contributions"]), 3)}; composite{" "}
@@ -150,7 +172,9 @@ function Layer({ layer }: { layer: ExplanationLayer }) {
       </div>
       <p className="small muted">{meta.nature}</p>
       {!available ? (
-        <Notice tone="info">{String(layer.payload.reason ?? "This layer is not available for this analysis.")}</Notice>
+        <Notice tone="info">
+          {NOT_BUILT[layer.layer] ?? String(layer.payload.reason ?? "This layer is not available for this analysis.")}
+        </Notice>
       ) : layer.layer === "deterministic" ? (
         <Deterministic payload={layer.payload} />
       ) : layer.layer === "shap" ? (
@@ -185,6 +209,9 @@ export function ExplanationsPage() {
 
   return (
     <>
+      <PeriodLengthNotice />
+      <AiExplanationCard analysisId={analysisId} />
+      <SpecialistFindings analysisId={analysisId} />
       <Notice tone="info">
         Each layer states what kind of claim it makes. Correlation is never presented as causation, and
         the counterfactual layer is an assumption-based intervention on the model, not discovered causal truth.
