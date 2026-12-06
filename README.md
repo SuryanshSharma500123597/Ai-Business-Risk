@@ -73,6 +73,7 @@ Only features verified in the running system are listed. Status vocabulary is de
 | Business risk assessment | 40 metrics, 7 dimensions, composite 0-100 score, severity band (Low / Moderate / High / Critical), weight sensitivity. Eight of the 40 metrics need market or macro series that no run supplies (see [Limitations](#limitations-and-roadmap)) | Implemented and tested, with data limits |
 | Deterministic scoring | Same input always gives the same score (golden tests pin results) | Implemented and tested |
 | Data validation | Required-data coverage gate (70%) blocks analysis of incomplete data | Implemented and tested |
+| File upload | Create a manual company from, or add figures to one with, a CSV or Excel (.xlsx) file: months across the top, one line item per row. The figures are read, you check and correct them, and nothing is stored until you confirm. Blank cells stay missing; amounts are never rescaled. Sample files are in `sample_data/` | Implemented and tested (CSV, .xlsx); .xls and PDF not supported |
 | Anomaly detection | Isolation Forest per run with SHAP drivers, **off by default**, experimental | Implemented, experimental |
 | Specialist agents | Supervisor + financial, market, operational and macro specialists report engine values, weaknesses and missing data; optional AI commentary | Implemented with limits (no live market or macro data; tool registry not connected) |
 | Grounded AI explanation | On request, the language model explains verified figures; unusable output is replaced by application-written text | Implemented; tested with a mocked model only |
@@ -219,7 +220,7 @@ been executed.
 | Group | Endpoints (summary) |
 |---|---|
 | Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
-| Companies | list, create (synthetic or manual), read, update, delete, `POST /companies/{id}/financials` |
+| Companies | list, create (synthetic or manual), read, update, delete, `POST /companies/{id}/financials`, `POST /companies/{id}/documents/extract` and `POST /documents/extract` (CSV/.xlsx upload; reads figures, stores nothing) |
 | Analyses | `POST /companies/{id}/analyses` (202), list, `GET /analyses/{id}`, `/risks`, `/anomalies`, `/bankruptcy-models`, `/mitigations`, `/report`, `/explanations`, `/findings`, `/trace`, `POST /ai-explanation`, `POST /cancel` |
 | What-if | `GET/POST /analyses/{id}/counterfactuals`, `POST /analyses/{id}/minimum-intervention` |
 | Progress | `GET /analyses/{id}/progress?after=&limit=` (polling) and `GET /analyses/{id}/events` (SSE with `Last-Event-ID`) |

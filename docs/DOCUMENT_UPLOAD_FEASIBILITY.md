@@ -1,6 +1,6 @@
 # Document upload and extraction: backend feasibility audit
 
-Date: 2026-12-05. Status: **audit only, nothing implemented; waiting for approval.**
+Date: 2026-12-05. Status: **approved 2026-12-05; CSV and .xlsx implemented 2026-12-06** (extract endpoints, website and Android screens, tests). PDF, .xls and OCR are not implemented. The audit text below is the original design.
 Audited: the working tree (including uncommitted changes), Python 3.12.10.
 
 ## Verdict
