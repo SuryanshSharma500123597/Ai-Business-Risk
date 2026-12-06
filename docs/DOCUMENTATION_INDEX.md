@@ -1,5 +1,8 @@
 # Documentation index and inventory
 
+> Some documents listed here (older audit and summary reports, an empty Postman guide and the frozen
+> V4FinBench records) are kept local and are not in the public repository, so those links do not open.
+
 *Every project Markdown file, classified on 2026-12-02 and updated on 2026-12-03. The documentation overhaul updated only the
 documents marked "updated"; historical records, research reports and frozen protocols were preserved
 unchanged.*
