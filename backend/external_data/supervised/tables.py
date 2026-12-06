@@ -1,0 +1,423 @@
+"""Build the comparison tables and the artifact manifest from the saved research results.
+
+    python -m backend.external_data.supervised.tables
+
+Reads result files only; trains and scores nothing. Writes results-tables.md, analysis-tables.md
+and hardware-comparison.md in docs/ml-engine/supervised-research/, and
+data/processed/supervised/research/artifact-manifest.json (all derived and rewritten).
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+from scipy import stats
+
+from backend.external_data.supervised.datasets import REPO_ROOT
+from backend.external_data.uci_bankruptcy import sha256_file
+
+PROCESSED = REPO_ROOT / "data" / "processed" / "supervised"
+RESEARCH = PROCESSED / "research"
+MODEL_ROOT = REPO_ROOT / "data" / "models" / "supervised"
+DOCS = REPO_ROOT / "docs" / "ml-engine" / "supervised-research"
+POLISH = tuple(
+    f"uci-polish-{year}year{suffix}" for year in (5, 4, 3, 2, 1) for suffix in ("", "-app25")
+)
+SHORT = {
+    "HGB_default": "HGB",
+    "HGB_balanced": "HGB balanced",
+    "RandomForest_balanced_subsample": "Random Forest",
+    "LogisticRegression_balanced": "Logistic Regression",
+    "LightGBM_default": "LightGBM",
+    "CatBoost_default": "CatBoost",
+}
+#: later experiments, each kept in its own result folder
+SUPPLEMENTARY = {
+    "LightGBM_default": "supplementary-lightgbm",
+    "CatBoost_default": "supplementary-catboost",
+}
+
+
+def corrected_p(a: list[float], b: list[float], n_splits: int = 5) -> float:
+    """Two-sided Nadeau-Bengio corrected resampled t-test on paired fold values."""
+    d = np.asarray(a) - np.asarray(b)
+    k = len(d)
+    variance = d.var(ddof=1)
+    if variance == 0:
+        return 1.0 if d.mean() == 0 else 0.0
+    t = d.mean() / np.sqrt((1 / k + 1 / (n_splits - 1)) * variance)
+    return float(2 * stats.t.sf(abs(t), k - 1))
+
+
+def read(path: Path) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def table(header: list[str], rows: list[list[str]]) -> list[str]:
+    return [
+        "| " + " | ".join(header) + " |",
+        "|" + "---|" * len(header),
+        *("| " + " | ".join(row) + " |" for row in rows),
+        "",
+    ]
+
+
+def metric_rows(results: dict[str, Any], variant: str) -> list[list[str]]:
+    rows = []
+    for model, entry in results.items():
+        e = entry[variant]
+        ap = e["average_precision"]
+        c = e["confusion_summed"]
+        rows.append(
+            [
+                SHORT[model],
+                f"{ap['mean']:.3f} ± {ap['std']:.3f}",
+                f"{ap['ci95'][0]:.3f} to {ap['ci95'][1]:.3f}",
+                *(
+                    f"{e[m]['mean']:.3f}"
+                    for m in ("roc_auc", "precision", "recall", "f1")
+                ),
+                f"{e['false_positive_rate']['mean']:.4f}",
+                f"{e['brier']['mean']:.4f}",
+                f"{e['ece10']['mean']:.4f}",
+                f"{c['tn']}/{c['fp']}/{c['fn']}/{c['tp']}",
+                f"{e['fit_seconds_mean']:.2f}",
+                f"{e['inference_us_per_row']:.1f}",
+            ]
+        )
+    return rows
+
+
+METRIC_HEADER = [
+    "Model", "AP (mean ± std)", "AP 95% interval", "ROC-AUC", "Precision", "Recall", "F1", "FPR",
+    "Brier", "ECE", "TN/FP/FN/TP (5 repeats summed)", "Fit s", "Predict µs/row",
+]
+
+
+def leaders(results: dict[str, Any]) -> list[str]:
+    def best(metric: str, pick: Any = max) -> str:
+        values = {m: e["raw"][metric]["mean"] for m, e in results.items()}
+        name = pick(values, key=values.__getitem__)
+        return f"{SHORT[name]} ({values[name]:.3f})"
+
+    spread = {m: e["raw"]["average_precision"]["std"] for m, e in results.items()}
+    stable = min(spread, key=spread.__getitem__)
+    return [
+        best("average_precision"),
+        best("recall"),
+        best("precision"),
+        best("false_positive_rate", min),
+        f"{SHORT[stable]} (std {spread[stable]:.3f})",
+    ]
+
+
+def load_results() -> dict[str, dict[str, Any]]:
+    """Original results per dataset, with any supplementary result files beside them."""
+    out = {}
+    for folder in ("uci-taiwanese", *POLISH):
+        original = read(PROCESSED / folder / "comparison.json")["repeated_cv"]
+        extras = {
+            model: read(path)
+            for model, sub in SUPPLEMENTARY.items()
+            if (path := RESEARCH / sub / f"{folder}.json").exists()
+        }
+        if len({e["outer_fold_digest"] for e in extras.values()}) > 1:
+            raise ValueError(f"{folder}: supplementary runs used different outer folds")
+        out[folder] = {"original": original, "extras": extras}
+    return out
+
+
+def merged_results(found: dict[str, Any]) -> dict[str, Any]:
+    added = {model: extra["repeated_cv"][model] for model, extra in found["extras"].items()}
+    return found["original"] | added
+
+
+def render(results: dict[str, dict[str, Any]]) -> str:
+    lines = [
+        "# Supervised research: result tables",
+        "",
+        "Generated by `python -m backend.external_data.supervised.tables` from the saved result",
+        "files. Do not edit. Repeated stratified 5x5 cross-validation, raw probabilities unless",
+        "stated, threshold chosen inside each training fold. Times are indicative. Do not compare",
+        "values between datasets. **Polish scores are inflated by informative missingness and are",
+        "not evidence of predictive ability.** LightGBM and CatBoost are supplementary experiments",
+        "on identical folds: CatBoost in the project environment, LightGBM in a different",
+        "interpreter (Python 3.10, scikit-learn 1.7.2).",
+        "",
+        "## Leaders per dataset (raw probabilities, all models run on that dataset)",
+        "",
+    ]
+    summary, merged_all = [], {}
+    for folder, found in results.items():
+        merged = merged_results(found)
+        merged_all[folder] = merged
+        summary.append([folder, *leaders(merged)])
+    lines += table(
+        ["Dataset", "Highest AP", "Highest recall", "Highest precision", "Lowest FPR",
+         "Smallest AP spread"],
+        summary,
+    )
+    for folder, merged in merged_all.items():
+        lines += [f"## {folder}", "", "Raw probabilities:", ""]
+        lines += table(METRIC_HEADER, metric_rows(merged, "raw"))
+        lines += ["Calibrated inside the training fold:", ""]
+        lines += table(METRIC_HEADER, metric_rows(merged, "calibrated"))
+
+    lines += [
+        "## Paired AP differences against HGB (25 identical folds)",
+        "",
+        "Corrected resampled t-test (Nadeau-Bengio). Not adjusted for the number of comparisons.",
+        "The Taiwanese recorded files hold no per-fold values: its rows use the HGB control of the",
+        "CatBoost run, and the earlier models are paired in the Phase C record.",
+        "The last column is the HGB control refitted for the LightGBM run minus the recorded HGB:",
+        "it shows how much the change of interpreter alone moves the figure.",
+        "",
+    ]
+    rows = []
+    for folder, merged in merged_all.items():
+        base = merged["HGB_default"]["raw"].get("average_precision_folds")
+        if base is None:  # recorded without fold values: use a refitted control, if one was run
+            controls = [
+                e["repeated_cv"]["HGB_default"]["raw"]["average_precision_folds"]
+                for e in results[folder]["extras"].values()
+                if "HGB_default" in e["repeated_cv"]
+            ]
+            if not controls:
+                continue
+            base = controls[0]
+        for model, entry in merged.items():
+            if model == "HGB_default" or "average_precision_folds" not in entry["raw"]:
+                continue
+            other = entry["raw"]["average_precision_folds"]
+            control = "-"
+            if model == "LightGBM_default":
+                refit = results[folder]["extras"][model]["repeated_cv"]["HGB_default"]["raw"]
+                control = f"{np.mean(refit['average_precision_folds']) - np.mean(base):+.4f}"
+            rows.append(
+                [
+                    folder,
+                    SHORT[model],
+                    f"{np.mean(other) - np.mean(base):+.3f}",
+                    f"{int((np.asarray(other) > np.asarray(base)).sum())}/{len(base)}",
+                    f"{corrected_p(other, base):.2g}",
+                    control,
+                ]
+            )
+    lines += table(
+        ["Dataset", "Model", "AP minus HGB", "Folds above HGB", "p", "HGB control minus HGB"], rows
+    )
+
+    rows = [
+        [
+            folder,
+            SHORT[model],
+            f"{v['all_features']:.3f}",
+            f"{v['without_attr27_attr21']:.3f}",
+            f"{v['missingness_flags_only']:.3f}",
+        ]
+        for folder, found in results.items()
+        for extra in found["extras"].values()
+        for model, v in (extra["leakage_variants_ap"] or {}).items()
+    ]
+    if rows:
+        lines += [
+            "## Polish: score without the known missingness carriers",
+            "",
+            "Mean AP, one stratified 5-fold run. `Attr27` and `Attr21` are removed in the third",
+            "column (only `Attr21` is among the 25); the last uses only which values are missing.",
+            "",
+        ]
+        lines += table(
+            ["Dataset", "Model", "All features", "Without Attr27, Attr21", "Missing flags only"],
+            rows,
+        )
+    return "\n".join(lines)
+
+
+def point(p: dict[str, float]) -> str:
+    return (
+        f"{p['threshold']:.3f}: {p['precision']:.2f} / {p['recall']:.2f} / "
+        f"{p['false_positive_rate']:.3f}"
+    )
+
+
+def render_analysis(results: dict[str, dict[str, Any]]) -> str:
+    """Threshold sensitivity, reliability, imbalance and importance from the 5-fold analyses."""
+    lines = [
+        "# Supervised research: thresholds, reliability and feature importance",
+        "",
+        "Generated by `python -m backend.external_data.supervised.tables`. Do not edit. One",
+        "stratified 5-fold run; descriptive only (thresholds come from the scored predictions).",
+        "Permutation importance is the drop in test-fold AP when one column is shuffled.",
+        "Correlated columns share or hide importance, and it says nothing about cause.",
+        "",
+    ]
+    for folder, found in results.items():
+        path = RESEARCH / "analysis" / f"{folder}.json"
+        models = dict(read(path)["models"]) if path.exists() else {}
+        models |= {model: extra["analysis"] for model, extra in found["extras"].items()}
+        if not models:
+            continue
+        lines += [f"## {folder}", "", "Operating points (threshold: precision / recall / FPR):", ""]
+        rows = [
+            [
+                SHORT[model],
+                point(a["threshold_factors"]["0.5"]),
+                point(a["best_f1_point"]),
+                point(a["threshold_factors"]["2.0"]),
+                point(a["recall_targets"]["0.7"]),
+                point(a["recall_targets"]["0.9"]),
+                f"{a['precision_among_top_k']:.2f}",
+                " / ".join(f"{v:.2f}" for v in a["precision_at_prevalence"].values()),
+            ]
+            for model, a in models.items()
+        ]
+        lines += table(
+            ["Model", "Half best-F1 threshold", "Best F1", "Double", "Recall ≥ 0.7",
+             "Recall ≥ 0.9", "Precision in top k", "Precision at 1% / 3% / 10% base rate"],
+            rows,
+        )
+        lines += ["Reliability (mean predicted → observed rate, rows):", ""]
+        rows = [
+            [
+                SHORT[model],
+                "; ".join(
+                    f"{b['mean_predicted']:.2f}→{b['observed_rate']:.2f} ({b['rows']})"
+                    for b in a["reliability"]
+                ),
+            ]
+            for model, a in models.items()
+        ]
+        lines += table(["Model", "Ten equal-width probability bins, empty bins omitted"], rows)
+        lines += ["Permutation importance, eight largest (AP drop):", ""]
+        rows = [
+            [
+                SHORT[model],
+                "; ".join(
+                    f"{f['feature']} {f['ap_drop_mean']:.3f}"
+                    for f in a["permutation_importance"][:8]
+                ),
+            ]
+            for model, a in models.items()
+        ]
+        lines += table(["Model", "Features"], rows)
+    return "\n".join(lines)
+
+
+def render_hardware(results: dict[str, dict[str, Any]], benchmark: dict[str, Any]) -> str:
+    """CatBoost CPU against GPU defaults, and the CPU times recorded by the supplementary runs."""
+    facts = benchmark["hardware"]
+    lines = [
+        "# Supervised research: hardware comparison",
+        "",
+        "Generated by `python -m backend.external_data.supervised.tables`. Do not edit.",
+        f"GPU {facts['gpu']} ({facts['gpu_memory_mib']} MiB, driver {facts['gpu_driver']}); CPU "
+        f"{facts['cpu']}, {benchmark['cpu_threads']} threads per fit; {facts['platform']}.",
+        "**Every study result was trained on the CPU.** The GPU appears only in this benchmark.",
+        "",
+        "## CatBoost: one fit on outer fold 0, same requested parameters",
+        "",
+        f"Median of {benchmark['repeats']} fits, run one at a time. CatBoost picks different",
+        "defaults per device (boosting type, bootstrap, border count, learning rate), so this",
+        "compares the two default configurations, not the processors alone, and the single-fold",
+        "AP differences are not evidence about model quality. GPU memory is whole-card usage;",
+        "CatBoost reserves most of it by default. Prediction ran on the CPU for both.",
+        "",
+    ]
+    rows = [
+        [
+            name,
+            device.upper(),
+            str(r["train_rows"]),
+            f"{r['fit_seconds_median']:.1f}",
+            f"{r['predict_us_per_row_median']:.1f}",
+            f"{r['average_precision_fold0']:.3f}",
+            str(r["gpu_memory_mib_peak"]) if device == "gpu" else "-",
+            f"{r['effective_parameters']['boosting_type']}, "
+            f"{r['effective_parameters']['bootstrap_type']}, "
+            f"{r['effective_parameters']['border_count']} borders, "
+            f"lr {r['effective_parameters']['learning_rate']:.3f}",
+        ]
+        for name, devices in benchmark["datasets"].items()
+        for device, r in devices.items()
+    ]
+    lines += table(
+        ["Dataset", "Device", "Training rows", "Fit s", "Predict µs/row", "AP (fold 0)",
+         "GPU peak MiB", "Effective defaults"],
+        rows,
+    )
+    lines += [
+        "## LightGBM",
+        "",
+        "The installed LightGBM 4.7.0 (Python 3.10) has neither the OpenCL GPU nor the CUDA tree",
+        "learner (\"not enabled in this build\"). It was run on the CPU; no other build or",
+        "implementation was substituted.",
+        "",
+        "## Mean CPU fit time in the 5x5 comparisons (seconds, raw model)",
+        "",
+        "Indicative only: CatBoost folds ran four at a time and LightGBM folds one at a time,",
+        "in different interpreters, so the two columns are not a speed comparison.",
+        "",
+    ]
+    rows = [
+        [
+            folder,
+            *(
+                f"{found['extras'][m]['repeated_cv'][m]['raw']['fit_seconds_mean']:.2f}"
+                if m in found["extras"]
+                else "-"
+                for m in SUPPLEMENTARY
+            ),
+        ]
+        for folder, found in results.items()
+    ]
+    lines += table(["Dataset", *(SHORT[m] for m in SUPPLEMENTARY)], rows)
+    return "\n".join(lines)
+
+
+def manifest() -> list[dict[str, Any]]:
+    """Every saved research model with its hash check against the metadata beside it."""
+    out = []
+    for meta_path in sorted(MODEL_ROOT.rglob("*.json")):
+        meta = read(meta_path)
+        model_path = meta_path.with_suffix(".joblib")
+        present = model_path.exists()
+        out.append(
+            {
+                "metadata": meta_path.relative_to(REPO_ROOT).as_posix(),
+                "model": meta["model"],
+                "dataset": meta["dataset"],
+                "dataset_sha256": meta["dataset_sha256"],
+                "features": len(meta["feature_names"]),
+                "model_sha256": meta["model_sha256"],
+                "file_present": present,
+                "hash_matches": present and sha256_file(model_path) == meta["model_sha256"],
+                "versions": meta["versions"],
+            }
+        )
+    return out
+
+
+def main() -> None:
+    results = load_results()
+    DOCS.mkdir(parents=True, exist_ok=True)
+    RESEARCH.mkdir(parents=True, exist_ok=True)
+    (DOCS / "results-tables.md").write_text(render(results), encoding="utf-8")
+    (DOCS / "analysis-tables.md").write_text(render_analysis(results), encoding="utf-8")
+    benchmark = RESEARCH / "gpu" / "catboost-benchmark.json"
+    if benchmark.exists():
+        (DOCS / "hardware-comparison.md").write_text(
+            render_hardware(results, read(benchmark)), encoding="utf-8"
+        )
+    entries = manifest()
+    (RESEARCH / "artifact-manifest.json").write_text(
+        json.dumps(entries, indent=2), encoding="utf-8"
+    )
+    print(len(entries), "artifacts;", sum(e["hash_matches"] for e in entries), "hashes match")
+
+
+if __name__ == "__main__":
+    main()
