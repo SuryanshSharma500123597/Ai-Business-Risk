@@ -49,6 +49,20 @@ identifiers.
 `AgentFinding = {agent, dimensions[], severity, drivers[], narrative, tool_calls_summary, confidence,
 status: ok|degraded}`. `GuardrailEvent = {seq, rule, severity: info|degrade|block, action, detail}`.
 
+> **Contract addition (approved 2026-12-03, Stage 3 M1).** `ml` has one optional field, `run`
+> (`MLRunMetadata`): model and feature-schema versions, scikit-learn version, model settings, expected flag rate and
+> applied threshold, total and scored period counts, unscored periods with their reason and missing ratios, imputed
+> periods, and a SHA-256 of the model input. It is `None` in analyses stored earlier; code older than this change
+> cannot read analyses that carry it. A failure while preparing, fitting or scoring no longer fails the run: `ml`
+> stays `None` and a `degrade` / `failed` event records the error type only. A failed explanation keeps the flag
+> without drivers (`degrade` / `explanation_failed`).
+
+> **Contract addition (approved 2026-12-03, Stage 3 M2).** Each stored anomaly has two optional fields,
+> `explainer` (`shap_permutation` or `permutation_importance`) and `explainer_version`. Only
+> `shap_permutation` attributions have a direction; the fallback and anomalies stored without a method show
+> "not available". Both fields are empty when the explanation failed. Code older than this change cannot read
+> analyses that carry them.
+
 ## 2. Graph topology — frozen
 
 ```text

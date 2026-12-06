@@ -22,9 +22,11 @@ from backend.agents.state import (
 from backend.app.services.explanations import (
     DETAIL_MISSING_CAVEAT,
     DETERMINISTIC_CAVEAT,
-    EXPLAINER_NOT_RECORDED_CAVEAT,
+    FEATURE_VALUES_CAVEAT,
     GENERATOR_VERSION,
     LAYER_ORDER,
+    METHOD_NOT_RECORDED_CAVEAT,
+    NO_DRIVERS_CAVEAT,
     deferred_layer,
     deterministic_layer,
     shap_layer,
@@ -190,7 +192,7 @@ def _ml_state(ml: MLFindings | None, *events: GuardrailEvent, include_ml: bool =
 def test_shap_layer_reports_the_stored_attributions_exactly() -> None:
     ml = MLFindings(
         anomalies=[
-            MLAnomaly(period="2025-06-30", score=0.71, top_drivers=[
+            MLAnomaly(period="2025-06-30", score=0.71, explainer="shap_permutation", top_drivers=[
                 SHAPDriver(feature="dso_delta", value=-0.42),
                 SHAPDriver(feature="gross_margin", value=0.05),
             ]),
@@ -215,8 +217,10 @@ def test_shap_layer_reports_the_stored_attributions_exactly() -> None:
     assert layer.caveats[:3] == [
         CAUSALITY_DISCLAIMER,
         ANOMALY_RISK_DISCLAIMER,
-        EXPLAINER_NOT_RECORDED_CAVEAT,
+        FEATURE_VALUES_CAVEAT,
     ]
+    assert NO_DRIVERS_CAVEAT in layer.caveats  # the second period has none
+    assert METHOD_NOT_RECORDED_CAVEAT not in layer.caveats
     assert "2 of 24 period(s) have EBITDA <= 0" in layer.caveats
 
 

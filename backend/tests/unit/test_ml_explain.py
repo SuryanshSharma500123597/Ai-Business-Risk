@@ -48,7 +48,7 @@ def test_attribution_is_finite_and_row_associated() -> None:
     attribution = attribute_row(fitted, frame, 0)
     assert len(attribution.values) == len(fitted.feature_names)
     assert all(v == v for v in attribution.values)  # no NaN
-    assert attribution.explainer in ("shap_exact", "permutation")
+    assert attribution.explainer in ("shap_permutation", "permutation_importance")
 
 
 def test_explanation_top_k_drivers() -> None:
@@ -132,7 +132,7 @@ def test_permutation_row_deterministic_and_non_negative() -> None:
     fitted = fit_isolation_forest(frame)
     first = _permutation_row(fitted, frame, 0)
     second = _permutation_row(fitted, frame, 0)
-    assert first.explainer == "permutation"
+    assert first.explainer == "permutation_importance"
     assert first.values == second.values
     assert len(first.values) == len(fitted.feature_names)
     assert all(v >= 0.0 and v == v for v in first.values)
@@ -146,9 +146,9 @@ def test_attribute_row_falls_back_when_shap_row_returns_none(
     _, company = _injected_company()
     frame = build_feature_frame(company.periods).dropna().reset_index(drop=True)
     fitted = fit_isolation_forest(frame)
-    monkeypatch.setattr(explain_module, "_shap_exact_row", lambda *args, **kwargs: None)
+    monkeypatch.setattr(explain_module, "_shap_row", lambda *args, **kwargs: None)
     attribution = attribute_row(fitted, frame, 0)
-    assert attribution.explainer == "permutation"
+    assert attribution.explainer == "permutation_importance"
 
 
 @pytest.mark.parametrize("mode", ["nan_values", "non_additive", "raises"])
@@ -179,7 +179,7 @@ def test_shap_failure_paths_fall_back(monkeypatch: pytest.MonkeyPatch, mode: str
     frame = build_feature_frame(company.periods).dropna().reset_index(drop=True)
     fitted = fit_isolation_forest(frame)
     attribution = attribute_row(fitted, frame, 0)
-    assert attribution.explainer == "permutation"
+    assert attribution.explainer == "permutation_importance"
 
 
 def test_missing_shap_module_uses_permutation_and_builtins_version(
@@ -192,7 +192,7 @@ def test_missing_shap_module_uses_permutation_and_builtins_version(
     fitted = fit_isolation_forest(frame)
     monkeypatch.setitem(sys.modules, "shap", None)
     explanation = explain_flagged_period(fitted, frame, 0, top_k=3)
-    assert explanation.explainer == "permutation"
+    assert explanation.explainer == "permutation_importance"
     assert explanation.explainer_version == "permutation-builtin"
     assert len(explanation.drivers) == 3
 

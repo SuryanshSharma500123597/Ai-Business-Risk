@@ -135,14 +135,51 @@ class MLAnomaly(BaseModel):
     period: str
     score: float
     top_drivers: list[SHAPDriver] = Field(default_factory=list)
+    # How the drivers were produced; None when not recorded or the explanation failed.
+    explainer: Literal["shap_permutation", "permutation_importance"] | None = None
+    explainer_version: str | None = None
+
+
+class MLUnscoredPeriod(BaseModel):
+    """A period the anomaly model did not score, and why."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    period: str
+    reason: Literal["insufficient_history", "missing_ratio"]
+    missing_features: list[str] = Field(default_factory=list)
+
+
+class MLRunMetadata(BaseModel):
+    """How one anomaly-model run produced its findings (added 2026-12-03, agents.md §1)."""
+
+    model_config = ConfigDict(extra="forbid", protected_namespaces=())
+
+    model: str
+    model_version: str
+    feature_schema_version: str
+    feature_count: int
+    library_version: str
+    n_estimators: int
+    max_samples: str
+    max_features: float
+    random_state: int
+    expected_anomaly_rate: float
+    threshold: float  # applied to the negated decision function
+    periods_total: int
+    periods_scored: int
+    unscored_periods: list[MLUnscoredPeriod] = Field(default_factory=list)
+    imputed_periods: list[str] = Field(default_factory=list)
+    input_fingerprint: str
 
 
 class MLFindings(BaseModel):
-    """``ml`` — anomaly findings; ``None`` when ML is disabled."""
+    """``ml`` — anomaly findings; ``None`` when ML is disabled, skipped or failed."""
 
     model_config = ConfigDict(extra="forbid")
 
     anomalies: list[MLAnomaly] = Field(default_factory=list)
+    run: MLRunMetadata | None = None  # None for analyses stored before 2026-12-03
 
 
 class DriverRef(BaseModel):

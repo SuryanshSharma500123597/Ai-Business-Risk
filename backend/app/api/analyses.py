@@ -305,14 +305,37 @@ def get_anomalies(
 ) -> AnomaliesOut:
     state = _require_state(service, service.owned_analysis(analysis_id, current_user.id))
     if state.ml is None:
-        return AnomaliesOut(enabled=False, items=[])
+        if not state.config.include_ml:
+            return AnomaliesOut(enabled=False, items=[], status="not_requested")
+        event = next(
+            (
+                e
+                for e in state.guardrail_events
+                if e.rule == "ml_anomaly" and e.action in ("skipped", "failed")
+            ),
+            None,
+        )
+        return AnomaliesOut(
+            enabled=False,
+            items=[],
+            status="failed" if event is not None and event.action == "failed" else "skipped",
+            reason=(
+                event.detail
+                if event is not None
+                else "the anomaly step produced no findings for this run"
+            ),
+        )
     return AnomaliesOut(
         enabled=True,
+        status="completed",
+        run=state.ml.run.model_dump(mode="json") if state.ml.run is not None else None,
         items=[
             AnomalyOut(
                 period=a.period,
                 score=a.score,
                 top_drivers=[d.model_dump() for d in a.top_drivers],
+                explainer=a.explainer,
+                explainer_version=a.explainer_version,
             )
             for a in state.ml.anomalies
         ],

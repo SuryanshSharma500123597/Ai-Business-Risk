@@ -3135,7 +3135,7 @@
                   "  pm.expect(b.enabled).to.be.true;",
                   "  pm.expect(b.items.length).to.be.above(0);",
                   "  for (const a of b.items) {",
-                  "    pm.expect(a).to.have.all.keys(\"period\", \"score\", \"top_drivers\");",
+                  "    pm.expect(a).to.have.all.keys(\"period\", \"score\", \"top_drivers\", \"explainer\", \"explainer_version\");",
                   "    pm.expect(a.top_drivers.length).to.be.above(0);",
                   "  }",
                   "});",
@@ -3176,7 +3176,7 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"disabled, no items\", () => pm.expect(pm.response.json()).to.eql({enabled: false, items: []}));"
+                  "pm.test(\"disabled, no items\", () => pm.expect(pm.response.json()).to.eql({enabled: false, items: [], status: 'not_requested', reason: null, run: null}));"
                 ]
               }
             }

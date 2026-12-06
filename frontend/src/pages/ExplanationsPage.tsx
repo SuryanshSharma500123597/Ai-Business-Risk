@@ -11,6 +11,11 @@ const LAYER_TITLES: Record<string, { title: string; nature: string }> = {
   narrative: { title: "L4 · Agent narrative", nature: "LLM-written text; its numbers are checked by the numeric verifier." },
 };
 
+const METHODS: Record<string, string> = {
+  shap_permutation: "SHAP (permutation estimate, approximate)",
+  permutation_importance: "Permutation importance (fallback, size of effect only)",
+};
+
 type Row = Record<string, unknown>;
 const asRows = (value: unknown): Row[] => (Array.isArray(value) ? (value as Row[]) : []);
 const num = (value: unknown): number | null => (typeof value === "number" ? value : null);
@@ -100,7 +105,9 @@ function Shap({ payload }: { payload: Row }) {
           <h3>
             {String(a["period"])} · score {fmtNumber(num(a["score"]), 3)}
           </h3>
-          <div className="table-wrap">
+          <p className="small muted">Method: {METHODS[String(a["method"])] ?? "Not recorded"}</p>
+          {asRows(a["drivers"]).length === 0 && <p className="small">Explanation unavailable for this period.</p>}
+          <div className="table-wrap" hidden={asRows(a["drivers"]).length === 0}>
             <table>
               <thead>
                 <tr>
@@ -116,7 +123,11 @@ function Shap({ payload }: { payload: Row }) {
                     <td className="num">{String(d["rank"])}</td>
                     <td>{String(d["feature"])}</td>
                     <td className="num">{fmtNumber(num(d["attribution"]), 4)}</td>
-                    <td>{titleCase(String(d["direction"] ?? ""))}</td>
+                    <td>
+                      {d["direction"] === "pushes_anomalous" || d["direction"] === "pushes_normal"
+                        ? titleCase(d["direction"])
+                        : "Not available"}
+                    </td>
                   </tr>
                 ))}
               </tbody>

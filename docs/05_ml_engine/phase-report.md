@@ -140,6 +140,21 @@ never treated as ground-truth anomaly labels anywhere in the codebase.
 The baseline is the falsifiability control required by decision **D4**. It is not a fallback for the
 model — it is the comparator the model must beat.
 
+**Verified 2026-12-03 (Stage 3 M3).** `backend/tests/unit/test_ml_rule_baseline.py` checks the rule against
+hand-calculated values, both IQR limits, the minimum history, the window length, missing values and the
+absence of future data (including the feature-building step). The rule and its thresholds did not change.
+It is used for evaluation only; the application shows no second signal from it.
+
+Known limitations:
+
+- A period is flagged when **any** column is unusual. In a check on 2000 rows of independent random numbers
+  with 27 columns, 83% of eligible periods were flagged. Company ratios are correlated, so this is not the
+  rate on company data, which has not been measured yet.
+- A jump after a perfectly constant history is **never** flagged, because the standard deviation and the IQR
+  are both zero.
+- The score is the largest `|z|` only. A period flagged by the IQR rule alone can therefore rank below an
+  unflagged one, which affects ranking measures such as PR-AUC.
+
 ---
 
 ## 7. Isolation Forest Implementation
@@ -330,6 +345,12 @@ The label is **not renamed in Phase 5**: renaming it would invalidate the commit
 and is a semantic change requiring separate approval (§23). It is recorded here as an open
 interpretation item, analogous to the Phase 4 items Q-M1 / Q-M2 / Q-C1.
 
+**Update 2026-12-03 (Stage 3 M2, approved).** The method is now called `shap_permutation` and the fallback
+`permutation_importance`; the golden fixture was edited on that one line only. Attributions, scores and flags
+did not change. The fallback measures only the size of an effect, so its `direction` is now `not_available`
+(it was previously always reported as pushing toward normal). The external experiment script keeps
+`shap_exact` as its historical label so stored results stay comparable.
+
 ---
 
 ## 12. Determinism — the SHAP RNG defect and its fix
@@ -494,9 +515,9 @@ crash or a fabricated number, and an empty training frame raises `ValueError`.
 | Field | Content |
 |---|---|
 | `company_id`, `period_end` | row identity (the identifier is *carried*, never a feature) |
-| `explainer` | which explainer produced the values (`shap_exact` / `permutation` — see §11.5) |
+| `explainer` | which explainer produced the values (`shap_permutation` / `permutation_importance` — see §11.5) |
 | `explainer_version` | `shap.__version__` (measured `0.52.0`), or `permutation-builtin` if shap is absent |
-| `drivers` | top-k `DriverContribution`, each with `feature`, `attribution`, `feature_value` (parsed, `None` when non-finite/non-numeric) and `direction` (`pushes_anomalous` / `pushes_normal`) |
+| `drivers` | top-k `DriverContribution`, each with `feature`, `attribution`, `feature_value` (parsed, `None` when non-finite/non-numeric) and `direction` (`pushes_anomalous` / `pushes_normal`, or `not_available` for the fallback) |
 | `background` | description of the background sample used |
 | `causality_note` | `CAUSALITY_DISCLAIMER` — attribution is not causation |
 | `anomaly_note` | `ANOMALY_RISK_DISCLAIMER` — an anomaly is not a financial-risk judgment |

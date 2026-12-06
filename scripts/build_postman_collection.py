@@ -516,7 +516,8 @@ def results() -> dict[str, Any]:
                     "  pm.expect(b.enabled).to.be.true;",
                     "  pm.expect(b.items.length).to.be.above(0);",
                     "  for (const a of b.items) {",
-                    '    pm.expect(a).to.have.all.keys("period", "score", "top_drivers");',
+                    '    pm.expect(a).to.have.all.keys("period", "score", "top_drivers",'
+                    ' "explainer", "explainer_version");',
                     "    pm.expect(a.top_drivers.length).to.be.above(0);",
                     "  }",
                     "});",
@@ -525,7 +526,8 @@ def results() -> dict[str, Any]:
         request("Anomalies (ML off)", "GET", "/api/v1/analyses/{{plain_analysis_id}}/anomalies",
                 tests="\n".join([status(200),
                                  'pm.test("disabled, no items", () => pm.expect(pm.response.json())'
-                                 ".to.eql({enabled: false, items: []}));"])),
+                                 ".to.eql({enabled: false, items: [], status: 'not_requested',"
+                                 " reason: null, run: null}));"])),
         request("Mitigations", "GET", "/api/v1/analyses/{{params_analysis_id}}/mitigations",
                 tests="\n".join([
                     status(200), has_keys("items"),

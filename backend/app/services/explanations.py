@@ -32,7 +32,13 @@ from sqlalchemy.orm import Session
 
 from backend.agents.state import GuardrailEvent, RiskState
 from backend.database.models import Analysis, Explanation, RiskAssessment
-from backend.ml_engine.contracts import ANOMALY_RISK_DISCLAIMER, CAUSALITY_DISCLAIMER
+from backend.ml_engine.contracts import (
+    ANOMALY_RISK_DISCLAIMER,
+    CAUSALITY_DISCLAIMER,
+    FALLBACK_METHOD,
+    SHAP_METHOD,
+    driver_direction,
+)
 from backend.risk_engine.contracts import get_severity_label
 
 logger = logging.getLogger(__name__)
@@ -52,11 +58,22 @@ DETAIL_MISSING_CAVEAT = (
     "detail was not stored (see /risks detail_available). Scores and contributions are "
     "complete."
 )
-EXPLAINER_NOT_RECORDED_CAVEAT = (
-    "The run does not record whether exact SHAP or the deterministic permutation fallback "
-    "produced each attribution, nor the feature values; no permutation-importance "
-    "cross-check was computed for this run."
+FEATURE_VALUES_CAVEAT = (
+    "Feature values are not stored with the attributions, and no second method was run to "
+    "cross-check them."
 )
+SHAP_APPROXIMATE_CAVEAT = (
+    "shap_permutation values are an approximate, seeded sampling estimate of Shapley values."
+)
+FALLBACK_CAVEAT = (
+    "permutation_importance is the fallback: it measures the size of a feature's effect, "
+    "so no direction is available."
+)
+METHOD_NOT_RECORDED_CAVEAT = (
+    "The attribution method was not recorded for some periods (analyses stored before "
+    "2026-12-03), so their direction is not available."
+)
+NO_DRIVERS_CAVEAT = "An explanation is unavailable for some flagged periods."
 DERIVED_ON_READ_CAVEAT = (
     "Derived on request from the stored run state: this analysis finished before "
     "explanations were stored."
@@ -190,7 +207,7 @@ def shap_layer(state: RiskState) -> ExplanationLayer:
             "shap", "anomaly detection was not requested for this analysis (include_ml=false)"
         )
     if state.ml is None:
-        skipped = next((e for e in events if e.action == "skipped"), None)
+        skipped = next((e for e in events if e.action in ("skipped", "failed")), None)
         reason = (
             str(skipped.detail)
             if skipped is not None
@@ -201,21 +218,31 @@ def shap_layer(state: RiskState) -> ExplanationLayer:
         {
             "period": anomaly.period,
             "score": anomaly.score,
+            "method": anomaly.explainer,
             "drivers": [
                 {
                     "rank": rank,
                     "feature": driver.feature,
                     "attribution": driver.value,
-                    # Same convention as ml_engine.explain: negative pushes toward anomalous.
-                    "direction": "pushes_anomalous" if driver.value < 0 else "pushes_normal",
+                    "direction": driver_direction(anomaly.explainer, driver.value),
                 }
                 for rank, driver in enumerate(anomaly.top_drivers, start=1)
             ],
         }
         for anomaly in sorted(state.ml.anomalies, key=lambda a: a.period)
     ]
-    caveats = [CAUSALITY_DISCLAIMER, ANOMALY_RISK_DISCLAIMER, EXPLAINER_NOT_RECORDED_CAVEAT]
-    caveats.extend(str(e.detail) for e in events if e.action in ("imputed", "partial"))
+    caveats = [CAUSALITY_DISCLAIMER, ANOMALY_RISK_DISCLAIMER, FEATURE_VALUES_CAVEAT]
+    flagged = state.ml.anomalies
+    if any(a.explainer == SHAP_METHOD for a in flagged):
+        caveats.append(SHAP_APPROXIMATE_CAVEAT)
+    if any(a.explainer == FALLBACK_METHOD for a in flagged):
+        caveats.append(FALLBACK_CAVEAT)
+    if any(a.explainer is None and a.top_drivers for a in flagged):
+        caveats.append(METHOD_NOT_RECORDED_CAVEAT)
+    if any(not a.top_drivers for a in flagged):
+        caveats.append(NO_DRIVERS_CAVEAT)
+    noted = ("imputed", "partial", "explanation_failed")
+    caveats.extend(str(e.detail) for e in events if e.action in noted)
     return ExplanationLayer(
         "shap",
         {

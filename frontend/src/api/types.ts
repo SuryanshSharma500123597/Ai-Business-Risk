@@ -199,7 +199,16 @@ export interface Risks {
 
 export interface Anomalies {
   enabled: boolean;
-  items: { period: string; score: number; top_drivers: Record<string, unknown>[] }[];
+  items: {
+    period: string;
+    score: number;
+    top_drivers: Record<string, unknown>[];
+    explainer?: "shap_permutation" | "permutation_importance" | null;
+    explainer_version?: string | null;
+  }[];
+  status?: "not_requested" | "completed" | "skipped" | "failed";
+  reason?: string | null;
+  run?: (Record<string, unknown> & { unscored_periods?: { period: string }[] }) | null;
 }
 
 export interface Mitigation {

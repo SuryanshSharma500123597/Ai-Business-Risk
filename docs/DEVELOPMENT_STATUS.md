@@ -138,7 +138,7 @@ and website work was committed locally and had **not been pushed**.
 |---|---|---|
 | Deterministic engine as the authoritative score | Completed and verified | |
 | Isolation Forest (27 features, 200 trees, fitted per run) | Experimental | Optional (`include_ml`, default off); flags a fixed share of periods by construction; did not beat a rule baseline on the synthetic fixture; an error inside this step fails the whole run |
-| SHAP drivers for flagged periods | Experimental | The internal label `shap_exact` is a misnomer (permutation explainer) |
+| SHAP drivers for flagged periods | Experimental | Approximate SHAP (`shap_permutation`); the fallback reports no direction |
 | HistGradientBoosting | Research only | Standalone inference code and a research model exist; never called by the app or workflow (the workflow imports only Isolation Forest functions from `ml_engine/models.py`, which also defines the HGB inference function) |
 | XGBoost | Not implemented | Not a dependency; mentioned in research text only |
 | HGB-Distress (V4FinBench) protocol | Experimental / research-only | Frozen; execution (PF-8) not authorised |

@@ -205,6 +205,8 @@ class AnomalyOut(BaseModel):
     period: str
     score: float
     top_drivers: list[dict[str, Any]]
+    explainer: str | None = None
+    explainer_version: str | None = None
 
 
 class AnomaliesOut(BaseModel):
@@ -212,6 +214,9 @@ class AnomaliesOut(BaseModel):
 
     enabled: bool
     items: list[AnomalyOut]
+    status: Literal["not_requested", "completed", "skipped", "failed"]
+    reason: str | None = None
+    run: dict[str, Any] | None = None
 
 
 class MitigationOut(BaseModel):
