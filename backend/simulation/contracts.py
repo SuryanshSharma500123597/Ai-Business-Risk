@@ -30,7 +30,11 @@ from backend.risk_engine.contracts import REGISTRY_VERSION
 # recursion in docs/01_architecture/simulation.md §2. testing.md §4 (frozen):
 # "A golden change without a registry/twin version bump is a defect" — so a
 # trajectory golden may only move when this value moves.
-TWIN_VERSION = "1.0.0"
+# 1.1.0: simulated runway averages the latest six months, the month itself included, instead of
+# all earlier months (risk-engine.md §1b). Trajectories are unchanged; runway and its breach move.
+TWIN_VERSION = "1.1.0"
+#: Months of simulated operating cash flow the monthly runway is averaged over.
+RUNWAY_WINDOW_MONTHS = 6
 
 # Frozen interpretation labels carried on every twin output. A simulation shows
 # what the documented equations imply under the stated assumptions; it is not

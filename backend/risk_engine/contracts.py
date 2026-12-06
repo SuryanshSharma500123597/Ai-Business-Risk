@@ -19,7 +19,13 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # 1.2.0: the sensitivity method changed (decision D1: contribution-based rank
 # stability). No formula or band changed; the bump follows the frozen golden
 # policy (testing.md §4: a golden change requires a registry/twin version bump).
-REGISTRY_VERSION = "1.2.0"
+# 2.0.0: flows of monthly and quarterly data are read over twelve months, and cash runway,
+# revenue volatility and the receivable trend follow the period length (period_basis.py).
+# Scores are not comparable with 1.x; stored analyses keep their own values and version.
+# 3.0.0: cash runway averages the latest six months (two quarters, one year) instead of all
+# history, and results that rest on an amount never entered are missing_input
+# (input_requirements.py). Scores are not comparable with 1.x or 2.x.
+REGISTRY_VERSION = "3.0.0"
 
 # Stage 5 frozen minimums (approved Stage 5 design; metric formulas unchanged).
 MIN_BETA_ALIGNED_OBS = 120  # risk-engine.md §4: beta min 120 obs, 252d window target

@@ -35,6 +35,7 @@ from backend.simulation.contracts import (
     IDENTITY_TOLERANCE,
     MAX_HORIZON_MONTHS,
     NOT_ADVICE_DISCLAIMER,
+    RUNWAY_WINDOW_MONTHS,
     TWIN_VERSION,
     MonthLedger,
     Provenance,
@@ -328,7 +329,10 @@ def _to_month(
     inputs = _calculator_inputs(state, ledger)
     dscr = calc_dscr(inputs)
     coverage = calc_interest_coverage(inputs)
-    runway = calc_cash_runway_months(inputs, history=history)
+    # the latest months including this one; the calculator reads one figure when given no history
+    recent = [*history[-(RUNWAY_WINDOW_MONTHS - 1) :], inputs]
+    average_ocf = sum(month["ocf"] for month in recent) / len(recent)
+    runway = calc_cash_runway_months({**inputs, "ocf": average_ocf})
     return SimulationMonth(
         period_index=state.period_index,
         period_end=state.period_end,

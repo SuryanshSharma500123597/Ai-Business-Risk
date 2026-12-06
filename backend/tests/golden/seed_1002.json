@@ -1,5 +1,5 @@
 {
-  "composite_score": 42.483224173554134,
+  "composite_score": 33.73878118469341,
   "composite_severity": "Moderate",
   "dimensions": {
     "concentration": {
@@ -10,16 +10,16 @@
       "weight": 0.14285714285714285
     },
     "credit": {
-      "contribution": 7.266303134755034,
+      "contribution": 4.255596859637097,
       "effective_weight": 0.14285714285714285,
-      "score": 50.86412194328524,
-      "severity": "High",
+      "score": 29.789178017459683,
+      "severity": "Moderate",
       "weight": 0.14285714285714285
     },
     "financial_strength": {
-      "contribution": 9.13024467281897,
+      "contribution": 7.197288786941845,
       "effective_weight": 0.14285714285714285,
-      "score": 63.9117127097328,
+      "score": 50.38102150859292,
       "severity": "High",
       "weight": 0.14285714285714285
     },
@@ -38,34 +38,34 @@
       "weight": 0.14285714285714285
     },
     "market": {
-      "contribution": 5.439235699519899,
+      "contribution": 3.4035602000950886,
       "effective_weight": 0.14285714285714285,
-      "score": 38.07464989663929,
-      "severity": "Moderate",
+      "score": 23.824921400665623,
+      "severity": "Low",
       "weight": 0.14285714285714285
     },
     "operational": {
-      "contribution": 6.812500380952381,
+      "contribution": 5.047395052511522,
       "effective_weight": 0.14285714285714285,
-      "score": 47.68750266666667,
+      "score": 35.33176536758066,
       "severity": "Moderate",
       "weight": 0.14285714285714285
     }
   },
   "missing_dimensions": [],
-  "registry_version": "1.2.0",
+  "registry_version": "3.0.0",
   "seed": 1002,
   "sensitivity": {
-    "baseline_score": 42.483224173554134,
-    "max_score": 43.31439180160967,
-    "min_score": 41.65205654549862,
-    "rank_spearman_mean": 0.9668367346938777,
+    "baseline_score": 33.73878118469341,
+    "max_score": 34.44748847853697,
+    "min_score": 33.030073890849856,
+    "rank_spearman_mean": 0.9744897959183673,
     "rank_spearman_min": 0.8928571428571429,
     "scenarios_evaluated": 14,
     "scenarios_excluded": 0,
-    "score_range": 1.6623352561110565,
+    "score_range": 1.4174145876871123,
     "severity_band_consistency": 1.0,
     "top_driver_consistency": 0.8571428571428571
   },
-  "total_contributions": 42.48322417355414
+  "total_contributions": 33.73878118469341
 }
