@@ -90,10 +90,11 @@ def specialist_system(agent: str) -> str:
     return _SPECIALIST_SYSTEM.format(agent=agent)
 
 
-def specialist_user(agent: str, ask: str) -> str:
-    """Specialist user turn: the supervisor's ask for this agent."""
+def specialist_user(agent: str, ask: str, evidence: str = "") -> str:
+    """Specialist user turn: the supervisor's ask, then the verified evidence block."""
     default = _DEFAULT_ASKS.get(agent, "Assess the assigned risk dimension.")
-    return f"Ask: {ask or default}"
+    turn = f"Ask: {ask or default}"
+    return f"{turn}\n{evidence}" if evidence else turn
 
 
 def default_ask(agent: str) -> str:

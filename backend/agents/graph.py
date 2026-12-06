@@ -139,9 +139,9 @@ def build_orchestration_graph(
     it the graph is exactly as before.
 
     ``agent_commentary`` (default ``True``, the previous behaviour): when ``False`` the supervisor
-    uses its deterministic default plan and the specialists record a ``degraded`` finding without
-    any LLM call. Only the scenario translator uses ``model`` then. The application turns it off
-    unless ``LLM_AGENT_COMMENTARY`` is set, because that commentary is displayed nowhere.
+    uses its deterministic default plan and the specialists record their engine evidence as a
+    ``degraded`` finding without any LLM call. Only the scenario translator uses ``model`` then.
+    The application turns it off unless ``LLM_AGENT_COMMENTARY`` is set (extra LLM calls).
     """
     resolved_engine = engine or QuantitativeRiskEngine()
     builder = StateGraph(GraphState)
@@ -164,7 +164,9 @@ def build_orchestration_graph(
         traced("supervisor", guarded_node("supervisor", FIELD_OWNERS, supervisor_node)),
     )
     for agent in SPECIALIST_AGENTS:
-        specialist_node = make_specialist_node(agent, model, commentary=agent_commentary)
+        specialist_node = make_specialist_node(
+            agent, model, commentary=agent_commentary, engine=resolved_engine
+        )
         builder.add_node(
             agent, traced(agent, guarded_node(agent, FIELD_OWNERS, specialist_node))
         )

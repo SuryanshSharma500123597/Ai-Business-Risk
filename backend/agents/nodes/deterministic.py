@@ -21,19 +21,31 @@ system-managed (nodes cannot write them).
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from backend.agents.graph_state import GraphState
-from backend.agents.state import CompositeResult, DimensionScore, ValidatedData
+from backend.agents.state import (
+    CompositeResult,
+    DimensionCoverage,
+    DimensionScore,
+    MissingIndicator,
+    ValidatedData,
+)
 from backend.core.errors import AppError, ErrorCode
 from backend.data_engine.contracts import CompanyDataset
 from backend.data_engine.validate.schema_checks import (
     enforce_coverage_gate,
     validate_dataset,
 )
-from backend.risk_engine.contracts import DimensionResult, SensitivityResult
+from backend.risk_engine.contracts import DimensionResult, MetricStatus, SensitivityResult
 from backend.risk_engine.engine import QuantitativeRiskEngine
+from backend.risk_engine.score_range import (
+    Part,
+    PossibleRange,
+    composite_range,
+    dimension_range,
+)
 
 #: Supplies the canonical ``CompanyDataset`` for one graph run.
 DatasetFactory = Callable[[], CompanyDataset]
@@ -69,6 +81,48 @@ def make_validate_data_node(
         return {"data": validated}
 
     return validate_data
+
+
+#: Read from market or economic series the application does not connect, not from company input,
+#: so their absence is not reported as missing company data.
+_SERIES_METRICS = frozenset({"inflation_passthrough", "rate_environment"})
+
+
+def _coverage(dimension: DimensionResult) -> DimensionCoverage:
+    def left_out(status: MetricStatus) -> list[MissingIndicator]:
+        return [
+            MissingIndicator(formula_id=m.metric_id, name=m.name, reason=m.message or "")
+            for m in dimension.metrics
+            if m.status is status and m.metric_id not in _SERIES_METRICS
+        ]
+
+    return DimensionCoverage(
+        scored=dimension.available_count,
+        total=dimension.total_count,
+        insufficient_history=left_out(MetricStatus.INSUFFICIENT_HISTORY),
+        missing_input=left_out(MetricStatus.MISSING_INPUT),
+    )
+
+
+def run_ranges(
+    composite: CompositeResult | None, dimension_scores: Mapping[str, DimensionScore]
+) -> tuple[PossibleRange | None, dict[str, PossibleRange]]:
+    """Possible ranges of a run's composite and dimensions (registry 3.0.0 runs and later).
+
+    ``(None, {})`` for a run whose coverage was not fully recorded: its completeness is unknown,
+    so nothing is claimed about it either way.
+    """
+    if composite is None or composite.coverage is None:
+        return None, {}
+    if any(c.missing_input is None for c in composite.coverage.values()):
+        return None, {}
+    parts: dict[str, Part] = {}
+    for name, cover in composite.coverage.items():
+        dimension = dimension_scores.get(name)
+        left_out = len(cover.insufficient_history) + len(cover.missing_input or [])
+        parts[name] = (None if dimension is None else dimension.score, cover.scored, left_out)
+    ranges = {name: found for name, part in parts.items() if (found := dimension_range(part))}
+    return composite_range(parts, composite.weights), ranges
 
 
 def _map_dimension_result(dimension: DimensionResult) -> DimensionScore:
@@ -167,6 +221,9 @@ def make_aggregator_node(
                 key: dim.contribution for key, dim in engine_composite.dimensions.items()
             },
             sensitivity_summary=_sensitivity_summary(report.sensitivity),
+            coverage={
+                key: _coverage(dimension) for key, dimension in engine_composite.dimensions.items()
+            },
         )
         return {"dimension_scores": dimension_scores, "composite": composite}
 

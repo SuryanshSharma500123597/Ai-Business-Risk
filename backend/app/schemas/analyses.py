@@ -56,6 +56,19 @@ class AnalysisAccepted(BaseModel):
     scenario_confirmation_required: bool
 
 
+class PossibleRangeOut(BaseModel):
+    """Where a score could lie given the indicators left out (risk-engine.md §1c)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    low: float
+    high: float
+    low_category: str
+    high_category: str
+    category_determined: bool
+    indicators_left_out: int
+
+
 class AnalysisStatus(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -71,6 +84,11 @@ class AnalysisStatus(BaseModel):
     finished_at: str | None
     error: dict[str, Any] | None
     pending_scenario_id: str | None = None
+    #: Indicators left out of the scores for lack of history; ``None`` when not recorded.
+    indicators_missing_history: int | None = None
+    indicators_missing_input: int | None = None  # None before registry 3.0.0
+    #: None before registry 3.0.0. ``severity`` is null when the category is not determined.
+    possible_range: PossibleRangeOut | None = None
 
 
 class AnalysisList(BaseModel):
@@ -166,8 +184,9 @@ class DimensionOut(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     score: float
-    severity: str
+    severity: str  # "" when the possible range spans more than one category
     metrics: list[MetricScore]
+    possible_range: PossibleRangeOut | None = None
 
 
 class CompositeOut(BaseModel):
@@ -179,6 +198,26 @@ class CompositeOut(BaseModel):
     weights_version: str
     contributions: dict[str, float]
     sensitivity: SensitivityOut
+    possible_range: PossibleRangeOut | None = None
+
+
+class MissingIndicatorOut(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    formula_id: str
+    name: str
+    reason: str
+
+
+class CoverageOut(BaseModel):
+    """What a dimension's score rests on: ``scored`` of ``total`` indicators."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scored: int
+    total: int
+    insufficient_history: list[MissingIndicatorOut]
+    missing_input: list[MissingIndicatorOut] | None = None
 
 
 class RisksOut(BaseModel):
@@ -197,6 +236,43 @@ class RisksOut(BaseModel):
     dimensions: dict[str, DimensionOut]
     composite: CompositeOut
     factors: list[RiskFactorOut]
+    #: Every dimension, including any left unscored; ``None`` for runs made before registry 2.0.0.
+    coverage: dict[str, CoverageOut] | None = None
+
+
+class BankruptcyModelOut(BaseModel):
+    """One supervised model's own output. ``model_score`` is not a dependable probability."""
+
+    model_config = ConfigDict(extra="forbid", protected_namespaces=())
+
+    name: str
+    chosen: bool
+    status: str  # scored | unavailable
+    flagged: bool | None
+    model_score: float | None
+    flag_threshold: float | None
+    recall: float
+    precision: float
+    error: str | None
+
+
+class BankruptcyModelsOut(BaseModel):
+    """Experimental supervised models: separate from the risk score and the anomaly detector."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: str
+    experimental: bool
+    task: str
+    horizon_days: int
+    status: str  # scored | insufficient_inputs | unavailable
+    reason: str
+    missing_inputs: list[str]
+    basis: str
+    period_end: str
+    warnings: list[str]
+    limitations: list[str]
+    models: list[BankruptcyModelOut]
 
 
 class AnomalyOut(BaseModel):

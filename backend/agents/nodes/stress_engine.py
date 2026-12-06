@@ -19,6 +19,8 @@ Failure policy (frozen, no new codes):
 - Engine failure (AppError from run_stress) → ``block`` event + RunError,
   no state writes except guardrail_events/errors.
 - Twin invariant failure → same as engine failure; never papered over.
+- Data too thin for the twin → ``block`` event naming what is missing; the risk
+  profile is kept and no simulation runs.
 - Missing inputs → ``block`` event, no simulation.
 """
 
@@ -36,6 +38,7 @@ from backend.agents.state import (
 from backend.core.errors import AppError, ErrorCode
 from backend.data_engine.contracts import CompanyDataset
 from backend.simulation import scenarios as sc
+from backend.simulation.assumptions import missing_twin_inputs
 from backend.simulation.scenarios import (
     ScenarioConfirmationStatus,
     ScenarioOrigin,
@@ -246,6 +249,19 @@ def make_stress_engine_node(
                     severity="block",
                     action="denied",
                     detail=f"cannot reconstruct dataset from committed data: {exc}",
+                    seq_offset=1,
+                )
+            )
+            return {"guardrail_events": events}
+        gap = missing_twin_inputs(dataset)
+        if gap is not None:
+            events.append(
+                _domain_event(
+                    state,
+                    rule="stress_engine",
+                    severity="block",
+                    action="denied",
+                    detail=f"stress skipped: {gap}",
                     seq_offset=1,
                 )
             )

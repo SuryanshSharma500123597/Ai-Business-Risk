@@ -8,9 +8,10 @@ explicitly deferred to later milestones.
 
 Determinism vs. interpretation: every financial number in this layer comes from
 the frozen engines (``ml_anomaly`` via ``backend.ml_engine``; ``aggregator`` via
-``backend.risk_engine``). LLM specialists only produce narrative findings — in
-M2 they carry **no** drivers, because no tool (M3) supplies a verified value to
-cite. Nothing here invents a financial figure.
+``backend.risk_engine``). Each specialist reports the risk engine's metric results for
+its own dimensions as evidence (``nodes.specialists``); the LLM only adds optional
+commentary, kept when its figures are all in that evidence. Nothing here invents a
+financial figure.
 
 Degraded policy (approved): the deterministic core is authoritative. A provider
 failure or malformed output degrades the affected specialist finding
@@ -33,6 +34,7 @@ from pydantic import ValidationError
 from backend.agents import prompts
 from backend.agents.graph_state import GraphState
 from backend.agents.llm import ChatModel, ProviderUnavailable
+from backend.agents.nodes.specialists import build_finding, collect_evidence
 from backend.agents.state import (
     AgentFinding,
     GuardrailEvent,
@@ -54,6 +56,7 @@ from backend.ml_engine.models import (
     fit_isolation_forest,
     threshold_from_expected_rate,
 )
+from backend.risk_engine.engine import QuantitativeRiskEngine
 
 logger = logging.getLogger(__name__)
 
@@ -198,11 +201,14 @@ def _degraded_finding(agent: str, reason: str) -> AgentFinding:
     )
 
 
-def _run_specialist(agent: str, model: ChatModel | None, ask: str) -> AgentFinding:
+def _run_specialist(
+    agent: str, model: ChatModel | None, ask: str, evidence: str = ""
+) -> AgentFinding:
+    """The optional LLM remark for one specialist (never the source of any value)."""
     if model is None:
         return _degraded_finding(agent, "no LLM configured")
     system = prompts.specialist_system(agent)
-    user = prompts.specialist_user(agent, ask)
+    user = prompts.specialist_user(agent, ask, evidence)
     attempts = 0
     while True:
         attempts += 1
@@ -218,23 +224,34 @@ def _run_specialist(agent: str, model: ChatModel | None, ask: str) -> AgentFindi
             continue
 
 
-def make_specialist_node(agent: str, model: ChatModel | None, *, commentary: bool = True) -> Any:
+def make_specialist_node(
+    agent: str,
+    model: ChatModel | None,
+    *,
+    commentary: bool = True,
+    engine: QuantitativeRiskEngine | None = None,
+) -> Any:
     """Build a specialist node (writes only its own ``findings[agent]`` key).
 
-    With ``commentary=False`` the node makes no LLM call and records a ``degraded`` finding that
-    says the commentary is off (the run's scores never depend on it).
+    The finding always carries the risk engine's evidence for the specialist's dimensions. With
+    ``commentary=False`` the node makes no LLM call and the finding is ``degraded``, saying the
+    commentary is off (the run's scores never depend on it).
     """
+    resolved_engine = engine or QuantitativeRiskEngine()
 
     def specialist(state: GraphState) -> dict[str, Any]:
         if state.get("status") == "failed":
             return {}
         if agent not in _planned_agents(state):
             return {}  # not in the plan -> skipped (no finding emitted)
-        if not commentary:
-            off = _degraded_finding(agent, "specialist commentary is turned off")
-            return {"findings": {agent: off}}
-        finding = _run_specialist(agent, model, _ask_for(state, agent))
-        return {"findings": {agent: finding}}
+        evidence = collect_evidence(agent, state, resolved_engine)
+        if commentary:
+            remark = _run_specialist(
+                agent, model, _ask_for(state, agent), evidence.prompt_block()
+            )
+        else:
+            remark = _degraded_finding(agent, "specialist commentary is turned off")
+        return {"findings": {agent: build_finding(evidence, remark)}}
 
     return specialist
 

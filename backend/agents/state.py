@@ -106,6 +106,28 @@ class DimensionScore(BaseModel):
     contributions: dict[str, float] = Field(default_factory=dict)
 
 
+class MissingIndicator(BaseModel):
+    """An indicator left out because there was not enough history."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    formula_id: str
+    name: str
+    reason: str
+
+
+class DimensionCoverage(BaseModel):
+    """How many of a dimension's indicators its score rests on."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    scored: int
+    total: int
+    insufficient_history: list[MissingIndicator] = Field(default_factory=list)
+    #: Left out because an amount was never entered. ``None`` for runs before registry 3.0.0.
+    missing_input: list[MissingIndicator] | None = None
+
+
 class CompositeResult(BaseModel):
     """``composite`` — score, weights used + version, contributions, sensitivity."""
 
@@ -116,6 +138,8 @@ class CompositeResult(BaseModel):
     weights_version: str = ""
     contributions: dict[str, float] = Field(default_factory=dict)
     sensitivity_summary: dict[str, float] = Field(default_factory=dict)
+    #: Every dimension, scored or not. ``None`` for runs made before registry 2.0.0.
+    coverage: dict[str, DimensionCoverage] | None = None
 
 
 class SHAPDriver(BaseModel):

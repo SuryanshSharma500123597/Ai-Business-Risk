@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from backend.data_engine.contracts import (
@@ -14,6 +17,7 @@ from backend.data_engine.ingest.synthetic import _anomaly_active, generate_compa
 from backend.ml_engine.baseline import rolling_rule_baseline
 from backend.ml_engine.evaluate import evaluate_methods
 from backend.ml_engine.explain import (
+    RowAttribution,
     attribute_row,
     explain_flagged_period,
     global_summary,
@@ -263,3 +267,35 @@ def test_global_summary_empty_input_returns_empty() -> None:
     from backend.ml_engine.features import FEATURE_NAMES
 
     assert global_summary([], list(FEATURE_NAMES)) == []
+
+def test_concurrent_attributions_match_the_serial_ones() -> None:
+    """Regression: analyses run on a thread pool, and the SHAP path seeds NumPy's global RNG.
+
+    Attributions computed at the same time must equal the one-at-a-time ones, and the
+    caller's RNG state must be left as it was.
+    """
+    import numpy as np
+
+    _, company = _injected_company()
+    frame = build_feature_frame(company.periods).dropna().reset_index(drop=True)
+    fitted = fit_isolation_forest(frame)
+    rows = list(range(4))
+    serial = {row: attribute_row(fitted, frame, row) for row in rows}
+    start = threading.Barrier(len(rows))
+
+    def repeat(row: int) -> list[tuple[int, RowAttribution]]:
+        start.wait(timeout=60)
+        return [(row, attribute_row(fitted, frame, row)) for _ in range(3)]
+
+    state_before = np.random.get_state(legacy=True)
+    with ThreadPoolExecutor(max_workers=len(rows)) as pool:
+        results = [item for batch in pool.map(repeat, rows) for item in batch]
+    state_after = np.random.get_state(legacy=True)
+
+    assert len(results) == 12
+    for row, got in results:
+        assert got.explainer == "shap_permutation"
+        assert got.values == serial[row].values
+        assert got.base_value == serial[row].base_value
+    np.testing.assert_array_equal(state_after[1], state_before[1])
+    assert state_after[2] == state_before[2]

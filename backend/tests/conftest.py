@@ -35,6 +35,7 @@ GOLDEN_UPDATE_OPTION = "--regen-golden"
 PROVIDER_ENV: dict[str, str] = {
     "LLM_PROVIDER": "gemini",
     "GEMINI_API_KEY": "",
+    "OPENROUTER_API_KEY": "",
     "GLM_API_KEY": "",
     "OPENAI_API_KEY": "",
     "ANTHROPIC_API_KEY": "",

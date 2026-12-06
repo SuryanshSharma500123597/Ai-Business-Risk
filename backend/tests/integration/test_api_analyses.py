@@ -80,7 +80,7 @@ def test_plain_analysis_completes_with_scores(
     assert status["company_id"] == company_id
     assert isinstance(status["composite_score"], float)
     assert status["severity"]
-    assert status["graph_version"] and status["registry_version"] == "1.2.0"
+    assert status["graph_version"] and status["registry_version"] == "3.0.0"
     assert status["started_at"] and status["finished_at"]
     assert status["error"] is None and status["pending_scenario_id"] is None
 

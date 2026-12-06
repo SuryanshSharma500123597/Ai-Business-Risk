@@ -124,7 +124,7 @@ def test_versions_and_hash_stamped() -> None:
     assert (r.stress_version, r.scenario_version, r.twin_version, r.registry_version) == (
         "1.0.0",
         "1.0.0",
-        "1.0.0",
+        "1.1.0",  # twin: six-month simulated runway
         REGISTRY_VERSION,  # 1.1.0: concentration wiring fix; 1.2.0: D1 sensitivity method
     )
     assert r.validated_params_hash == v.provenance.validated_params_hash
