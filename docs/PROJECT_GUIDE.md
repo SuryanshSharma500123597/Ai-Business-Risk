@@ -40,8 +40,12 @@ translate a sentence into scenario settings, but it never produces the risk scor
 suggests is checked by code.
 
 The website creates **synthetic companies**: fictional companies generated from a seed number, so results
-are reproducible and no real data is needed. Your own numbers can be added through the API (a *manual*
-company plus `POST /companies/{id}/financials`); the website has no form for that yet.
+are reproducible and no real data is needed. You can also enter your own numbers: **Companies**, then
+**Enter company data manually**, creates a *manual* company, and **Add financial data** takes monthly
+figures, shows them for review and saves them. A risk profile needs most of the required figures in the
+latest month; stress tests also need at least 12 months with revenue, cost of goods sold and operating
+expenses, and cash and total debt in the latest one. Nothing is filled in or converted for you, and
+saved months cannot be edited one by one.
 
 ## 2. How a user uses the website
 
@@ -108,7 +112,7 @@ The risk engine (`backend/risk_engine/`) is plain Python with no AI. Steps:
 1. **Validate the data.** The data must cover enough required items (revenue, costs, cash, assets,
    liabilities, and so on). If fewer than **70%** are present the analysis is blocked with
    `DATA_COVERAGE_LOW`: scoring incomplete data would be misleading.
-2. **Compute 40 metrics** in a registry (version 1.2.0), for example current ratio, debt to EBITDA, interest
+2. **Compute 40 metrics** in a registry (version 3.0.0), for example current ratio, debt to EBITDA, interest
    coverage, margins, customer concentration (HHI). They fall into **7 dimensions**:
 
    | Dimension | Metrics | Dimension | Metrics |
@@ -134,6 +138,11 @@ The risk engine (`backend/risk_engine/`) is plain Python with no AI. Steps:
 6. **Check sensitivity:** the engine nudges each weight by ±20% to show how much the composite moves and
    whether the ranking of dimensions is stable.
 
+**Period basis.** From registry 2.0.0 (2026-12-06), monthly and quarterly revenue, cost and earnings are
+summed over the latest twelve months before the ratios are calculated; annual amounts are used as they are. An
+indicator without enough history is shown as unavailable, and the score then rests on the others
+([rules](01_architecture/risk-engine.md)). Analyses made earlier keep their old scores and their notice.
+
 Because there is no randomness, the same input always gives the same score. Tests ("golden tests") pin
 exact results so any accidental change to a formula is caught. The bands are engineering thresholds, **not**
 statistically calibrated probabilities of failure.
@@ -152,8 +161,11 @@ Only one model is on the live path, and only when you ask for it.
 - If there are too few usable rows (fewer than 10), the step is skipped and the run records why.
 
 Be aware of what this does and does not mean: the detector is told to flag roughly 1 in 6 months by
-construction, so it always flags something; on the recorded synthetic test it did not beat a simple
-rule-based baseline. That is why it is optional and labelled experimental.
+construction, so it always flags something. It has been tested on synthetic data only: a simple
+rule-based baseline ranked better on one earlier test, and Isolation Forest did better on F1 and PR-AUC in a
+later one in which the rule had higher recall
+([evaluation report](05_ml_engine/stage3-ml-evaluation-report.md)). That is why it is optional and labelled
+experimental.
 
 **HistGradientBoosting (HGB)** and the UCI bankruptcy study are **research only**. The repository has
 standalone HGB inference code and a stored research model, but nothing in the web app or the workflow uses
@@ -162,7 +174,7 @@ been run.
 
 ## 7. How the specialist agents work
 
-An *agent* here is a workflow step that asks a language model a focused question. The steps are wired
+An *agent* here is a workflow step with one area of responsibility. The steps are wired
 together with **LangGraph**, a library that lets you define a workflow as a graph of nodes (steps) and edges
 (what runs next), with the ability to *pause* and *resume* a run.
 
@@ -170,8 +182,8 @@ The graph, in order (`backend/agents/graph.py`):
 
 1. **validate_data**: the coverage gate from section 5.
 2. **supervisor** (LLM): drafts a short plan.
-3. **financial, market, operational, macro** (LLM): four *specialists*, always in this fixed order. Each
-   receives the engine's numbers and returns a short structured finding with a severity label and commentary.
+3. **financial, market, operational, macro**: four *specialists*, always in this fixed order. Each reads
+   the engine's results for its area and records a structured finding; a language model may add commentary.
 4. **ml_anomaly**: optional Isolation Forest.
 5. **aggregator**: runs the deterministic risk engine and stores the scores.
 6. **supervisor_gate**: checks all four findings arrived; if not, it may re-plan **once**.
@@ -179,19 +191,46 @@ The graph, in order (`backend/agents/graph.py`):
    **mitigation**, **report**, **numeric_verifier**. Without a scenario the run skips all of these.
 8. **finalize**: applies the human-review triggers and sets the final status.
 
-Honest limits: the specialists have a *tool registry* (permissioned calculation helpers) in the code, but it
-is **not connected** to the workflow, so their findings contain commentary only and no verified drivers. The
-order is fixed, not decided by the supervisor. Mitigations and the report are built from deterministic
-templates, not written by a language model.
+What each specialist covers (`backend/agents/nodes/specialists.py`):
+
+| Specialist | Risk dimensions it reads | When data is missing |
+|---|---|---|
+| Financial | Financial strength (profitability, leverage), liquidity and cash flow, credit | Each metric that cannot be computed is listed with the reason |
+| Market | Market (rate, foreign-currency and commodity exposure) | No market prices or benchmark are connected; exposures that were not entered are gaps, not zero risk |
+| Operational | Operational (working capital, cost rigidity), concentration | No customer or supplier shares means concentration is unavailable |
+| Macro | Macro | No macroeconomic series is connected, so the finding says *unavailable*; a sector value is labelled an assumption |
+
+Their only "tool" is the deterministic risk engine: the same call the aggregator makes, so the values
+agree. A finding holds the evidence (metric name and value), the weaknesses (metrics in the High band or
+above), what is unavailable, a severity from the engine and a *data coverage* share (how many of its
+metrics could be computed from company data; not a probability). A specialist never calculates or changes
+a score. AI commentary is added only when `LLM_AGENT_COMMENTARY=true`, and is withheld if it states a
+figure that is not in the evidence. A failure inside one specialist is recorded in its finding; the run
+continues.
+
+Honest limits: the code also has a *tool registry* (permissioned calculation helpers) that is still **not
+connected** to the workflow. The order is fixed, not decided by the supervisor. Mitigations and the report
+are built from deterministic templates, not written by a language model.
 
 ## 8. How the language model is used
 
-A language model can be called in three places: **translating a plain-English scenario** into numbers, the
-**supervisor plan** and the **four specialist findings**. By default only the translation is called; the other two
-run only with `LLM_AGENT_COMMENTARY=true`, because their text is shown nowhere. It is never asked to compute a score.
+A language model can be called in four places: **translating a plain-English scenario** into numbers, **explaining
+results** when you press the button on the Explanations page, the **supervisor plan** and the **specialist
+commentary**. The last two run only with `LLM_AGENT_COMMENTARY=true`. It is never asked to compute a score.
+
+**The explanation.** The application first writes a list of *facts* from stored results: the composite score,
+dimension scores, the weakest indicators, anomalies (only if anomaly detection ran), scenario breaches and what
+is unavailable. No company name or user data is included. The model is asked to explain only those facts. Its
+answer is rejected, and application-written text is shown with the reason, if the call fails, the format is
+wrong or any figure in it is not in the facts. The page shows observed facts separately from interpretation.
+Limits: the check proves that a figure exists in the facts, not that the sentence attaches it to the right
+indicator, and numbers written as words are not checked. The text is not saved.
 
 - The provider is chosen by configuration (`LLM_PROVIDER`): Gemini (default; `GEMINI_API_KEY` and `GEMINI_MODEL`),
-  OpenAI, Ollama or legacy GLM. Requests use a 30-second HTTP timeout.
+  OpenAI, Ollama or legacy GLM. Each attempt has a 30-second HTTP timeout. A timeout, a dropped
+  connection or HTTP 408, 429, 500, 502, 503 or 504 is retried twice, after 2 s and then 8 s; a rejected
+  key or a bad request is not retried. All three numbers can be changed (`LLM_TIMEOUT_SECONDS`,
+  `LLM_MAX_RETRIES`, `LLM_RETRY_BACKOFF_SECONDS`).
 - If no provider is configured or a call fails, the step **degrades** instead of crashing: the finding is
   marked unavailable and a guardrail event records it. The deterministic results are unaffected.
 - Every call is recorded (provider, model, purpose, token counts when the provider reports them, latency).
@@ -250,6 +289,22 @@ waterfall showing which shock removed how much), changes in each risk dimension,
 policy you choose (minimum runway in months, debt-service coverage, interest coverage). Results carry a
 hash so an identical input provably gives an identical result. Stress tests run immediately inside the
 request (they are not background jobs) and are stored, so history survives page reloads.
+
+### What-if simulation and minimum change
+
+Under the stress tests, you can try **hypothetical** changes. Four are permitted, only in the helpful
+direction: monthly revenue growth (0 to 2%), cost of goods sold (0 to -10%), operating expenses (0 to -15%)
+and customer collection days (0 to -15). The digital twin runs once unchanged and once with the changes
+(6 to 36 months, default 12, phased in over 3 by default). You see both sets of indicators, the difference
+and which warning rules are breached. Nothing is saved, and no composite score is shown for the hypothetical
+case, because the twin does not rebuild a balance sheet.
+
+**Minimum change.** Choose a goal (clear the breached warning rules, or reach a value such as a minimum DSCR)
+and which changes are allowed. The search tries every combination of a few fixed steps (1,079 candidates when
+all four are allowed), preferring fewer changes, then a smaller total share of the allowed ranges, and stops
+at the first that meets the goal. If none does, it says so and lists what is still unmet at the limits. This
+is the smallest option *on that grid*, not a proven optimum, and it says nothing about whether a change is
+achievable in practice. Because changes phase in, a breach in the first months may be impossible to remove.
 
 ## 12. How results are stored
 

@@ -115,7 +115,8 @@ def get_chat_model(settings: ProviderSettings) -> BaseChatModel: ...   # factory
 - Agents never see provider details; they receive a LangChain `BaseChatModel`.
 - `FakeChatModel` (same interface, scripted responses) lives in `backend/tests/` — see [testing.md](testing.md).
 - Provider failures raise typed `LLMProviderError`; the agent node retries per policy (2 retries,
-  backoff 2s/8s), then the run degrades (narrative layers marked `unavailable`) or fails per severity.
+  backoff 2s/8s; as built 2026-12-03 the retries are made inside the provider client, for transient
+  failures only), then the run degrades (narrative layers marked `unavailable`) or fails per severity.
   Deterministic-only mode (no LLM key configured) runs the full numeric pipeline and marks narrative
   layers `unavailable` — the system remains useful (R4).
 
@@ -133,6 +134,9 @@ def get_chat_model(settings: ProviderSettings) -> BaseChatModel: ...   # factory
 | `DATA_CACHE_DIR` | `data/raw` | third-party download cache (git-ignored) |
 | `RUN_BUDGET_TOKENS` | `200000` | guardrail 13 (token budget) |
 | `RUN_TIMEOUT_SECONDS` | `600` | guardrail 8 (per-run timeout) |
+| `LLM_TIMEOUT_SECONDS` | `30` | timeout of one LLM request attempt, 1-120 (added 2026-12-03) |
+| `LLM_MAX_RETRIES` | `2` | retries of a transient LLM failure, 0-5 (added 2026-12-03) |
+| `LLM_RETRY_BACKOFF_SECONDS` | `2` | first wait, 0-8; each later wait is 4x, at most 8 s (added 2026-12-03) |
 | `LOG_LEVEL` | `INFO` | structlog level |
 | `RUN_LIVE_SMOKE` | `0` | enables live-LLM smoke tests ([testing.md](testing.md)) |
 

@@ -167,6 +167,22 @@ not appear in any output; the files and the preserved evidence stay local.
 | Checks | Invalid input is rejected and nothing is stored; suspicious input is stored as supplied and disclosed in coverage warnings; values are never changed or converted ([API](01_architecture/api.md)) |
 | Limitations | Source, accuracy and the right to use the data are **not verified**. Currency and unit are confirmed only if the request states them; the application does not store that confirmation. Stored periods created before these checks are not re-judged on write; their findings appear in the coverage report |
 
+## 8. UCI Polish Companies Bankruptcy (added 2026-12-04)
+
+Downloaded from UCI dataset 365 into `data/raw/uci-polish/` (Git-ignored). CC BY 4.0 as shown by UCI; collected from
+EMIS, whose terms are not established. Five horizon files, 43,405 rows in all, labelled. Research only; no model has
+been trained on it and the application does not use it. Details, hashes and limits:
+[UCI Polish audit](ml-engine/uci-polish-audit.md). The summary table above predates this entry.
+
+## 9. OpenFundex US public-company statements (added 2026-12-06)
+
+Main source of the supervised bankruptcy research and of the four experimental models in the
+application. Displayed licence CC BY 4.0, **not independently verified**; whether data or a model
+trained on it may be redistributed is not established. Source rows, prepared datasets, per-company
+CSV files and model files are kept local and are not in Git. Sources, labels and limits:
+[supervised research](ml-engine/supervised-research/README.md) and
+[feasibility review](ml-engine/integration-feasibility-review.md).
+
 ## Processing procedures
 
 Run from the repository root with the project virtual environment, **except dataset 4**, which uses the protocol's

@@ -10,6 +10,11 @@
 > `needs_review` instead of regenerating; (5) an analysis paused for a scenario confirmation keeps the analysis
 > status `running` (`awaiting_confirmation` is a run and scenario status). Guardrail status table:
 > [DEVELOPMENT_STATUS.md](../DEVELOPMENT_STATUS.md#guardrails).
+>
+> **Update 2026-12-03.** Item (1) changed in part: specialists now record `drivers` taken from the
+> deterministic risk engine, called directly (`backend/agents/nodes/specialists.py`). The tool registry,
+> its permission matrix and tool timeouts are still not connected. Model commentary is optional and is
+> withheld if it states a figure that is not in the evidence. The state contract is unchanged.
 
 **Status:** Frozen at Phase 1. Implements spec §16; finalized here to implementation-level contracts.
 
