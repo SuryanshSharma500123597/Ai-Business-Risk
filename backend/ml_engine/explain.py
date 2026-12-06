@@ -13,6 +13,7 @@ Attribution outputs are model explanations, never causal claims.
 from __future__ import annotations
 
 import math
+import threading
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -33,6 +34,10 @@ ADDITIVITY_TOL = 1e-6
 PERMUTATION_SEED = 42
 PERMUTATION_ROUNDS = 5
 EXPLAINER_SEED = 42
+
+# SHAP draws from NumPy's process-wide generator and analyses run on a thread pool, so only
+# one thread at a time may seed it, explain and restore it.
+_GLOBAL_RNG_LOCK = threading.Lock()
 
 
 @dataclass
@@ -81,15 +86,18 @@ def _shap_row(
         background = matrix[: min(len(matrix), 50)]
         # SHAP consumes the global NumPy RNG; pin and restore it so that
         # attributions are reproducible regardless of prior process state.
-        rng_state = np.random.get_state()
-        np.random.seed(EXPLAINER_SEED)
-        try:
-            masker = shap.maskers.Independent(background, max_samples=50)
-            explainer = shap.Explainer(fitted.model.decision_function, masker, seed=EXPLAINER_SEED)
-            vector = matrix[row_index : row_index + 1]
-            explanation = explainer(vector)
-        finally:
-            np.random.set_state(rng_state)
+        with _GLOBAL_RNG_LOCK:
+            rng_state = np.random.get_state()
+            np.random.seed(EXPLAINER_SEED)
+            try:
+                masker = shap.maskers.Independent(background, max_samples=50)
+                explainer = shap.Explainer(
+                    fitted.model.decision_function, masker, seed=EXPLAINER_SEED
+                )
+                vector = matrix[row_index : row_index + 1]
+                explanation = explainer(vector)
+            finally:
+                np.random.set_state(rng_state)
         values = [float(v) for v in np.asarray(explanation.values)[0].tolist()]
         base_raw = np.asarray(explanation.base_values).ravel()[0]
         base_value = float(base_raw)

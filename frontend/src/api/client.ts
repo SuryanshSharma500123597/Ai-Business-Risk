@@ -75,7 +75,8 @@ function buildUrl(path: string, query?: RequestOptions["query"]): string {
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
+  if (options.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   const token = options.anonymous ? null : getToken();
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
@@ -84,7 +85,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     response = await fetch(buildUrl(path, options.query), {
       method: options.method ?? "GET",
       headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+      body: options.body === undefined ? undefined : isForm ? (options.body as FormData) : JSON.stringify(options.body),
     });
   } catch {
     throw new ApiError(0, "NETWORK_ERROR", "Cannot reach the backend. Is the API running?");
@@ -121,14 +122,20 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 export function describeError(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === "VALIDATION_ERROR") {
-      const errors = (error.details as { errors?: { loc?: unknown[]; msg?: string }[] }).errors;
+      // Request-shape errors carry loc/msg; the financial data rules carry detail.
+      const errors = (error.details as { errors?: { loc?: unknown[]; msg?: string; detail?: string }[] }).errors;
       if (Array.isArray(errors) && errors.length > 0) {
         const parts = errors.slice(0, 3).map((e) => {
           const loc = (e.loc ?? []).filter((p) => p !== "body").join(".");
-          return loc ? `${loc}: ${e.msg ?? "invalid"}` : (e.msg ?? "invalid");
+          const msg = e.msg ?? e.detail ?? "invalid";
+          return loc ? `${loc}: ${msg}` : msg;
         });
         return `${error.message} (${parts.join("; ")})`;
       }
+    }
+    if (error.code === "DATA_COVERAGE_LOW") {
+      const missing = error.details["missing"];
+      if (Array.isArray(missing) && missing.length > 0) return `${error.message} (missing: ${missing.join(", ")})`;
     }
     if (error.code === "RATE_LIMITED") {
       const wait = error.details["retry_after_seconds"];

@@ -138,7 +138,7 @@ def test_no_scenario_request_preserves_m2_behaviour() -> None:
     assert state is not None
     assert state.scenario is None
     assert set(state.findings) == set(_ALL)
-    assert all(f.status == "ok" for f in state.findings.values())
+    assert {a for a, f in state.findings.items() if f.status != "ok"} == {"macro"}  # no data
     assert state.composite is not None and state.errors == []
     assert state.counters.replans == 0
     # M2 audit trail unchanged: exactly the ten node_execution records, no

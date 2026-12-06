@@ -1,0 +1,164 @@
+/*
+ * AI Business Risk identity: "financial statement".
+ *
+ * Reusable layer. A page adopts it by putting class "fi" on its root element; nothing here
+ * changes a page that has not. The application shell (.sidebar) is shared by all signed-in pages.
+ */
+
+:root {
+  --fi-font-display: "Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif;
+  --fi-font-text: "IBM Plex Sans", system-ui, "Segoe UI", sans-serif;
+  --fi-amber: #e0a02a;
+  --fi-petrol: #0c333c;
+
+  --fi-canvas: #f5f6f5;
+  --fi-surface: #ffffff;
+  --fi-tint: #eef1f0;
+  --fi-ink: #121d1d;
+  --fi-muted: #53615f;
+  --fi-rule: #d6dcda;
+  --fi-rule-strong: #1c2b2b;
+  --fi-brand: #0d4a52;
+  --fi-brand-ink: #ffffff;
+  --fi-link: #0e5a64;
+
+  --fi-low: #27664a;
+  --fi-moderate: #805a0c;
+  --fi-high: #a4461a;
+  --fi-critical: #8e1b2c;
+  --fi-none: #66716f;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fi-canvas: #0d1314;
+    --fi-surface: #131b1c;
+    --fi-tint: #192324;
+    --fi-ink: #e7edeb;
+    --fi-muted: #97a7a4;
+    --fi-rule: #263334;
+    --fi-rule-strong: #7f9390;
+    --fi-brand: #7cc2c4;
+    --fi-brand-ink: #06191b;
+    --fi-link: #86c8ca;
+
+    --fi-low: #6fbd94;
+    --fi-moderate: #d8aa45;
+    --fi-high: #e58d59;
+    --fi-critical: #ec7482;
+    --fi-none: #8c9b99;
+  }
+}
+
+/* ---------------------------------------------------------------- page surface and type */
+.content:has(.fi) { background: var(--fi-canvas); border-color: transparent; }
+.content .fi {
+  max-width: 1240px;
+  margin-inline: auto;
+  color: var(--fi-ink);
+  font-family: var(--fi-font-text);
+  font-size: 0.925rem;
+  line-height: 1.5;
+}
+.fi p { margin: 0; }
+.fi a { color: var(--fi-link); text-underline-offset: 3px; }
+.fi a:focus-visible, .fi button:focus-visible, .fi input:focus-visible, .fi select:focus-visible {
+  outline: 2px solid var(--fi-brand);
+  outline-offset: 2px;
+}
+
+.content .fi h1, .content .fi h2, .content .fi h3 {
+  font-family: var(--fi-font-display);
+  font-weight: 600;
+  letter-spacing: -0.008em;
+  line-height: 1.2;
+  margin: 0;
+}
+.content .fi h1 { font-size: 1.75rem; }
+.content .fi h2 { font-size: 1.18rem; }
+.content .fi h3 { font-size: 1rem; }
+
+/* labels: sentence case, small, medium weight; never letter-spaced capitals */
+.fi-label { font-size: 0.76rem; font-weight: 500; color: var(--fi-muted); }
+/* every figure lines up */
+.fi table, .fi dd, .fi .fi-figure { font-variant-numeric: tabular-nums lining-nums; }
+.fi .fi-figure { font-family: var(--fi-font-display); font-weight: 600; }
+
+/* ---------------------------------------------------------------- controls */
+.fi .btn {
+  border-radius: 3px;
+  border: 1px solid var(--fi-rule-strong);
+  background: transparent;
+  color: var(--fi-ink);
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 0.42rem 0.95rem;
+}
+.fi .btn:hover:not(:disabled) { background: var(--fi-tint); text-decoration: none; }
+.fi .btn.primary { background: var(--fi-brand); border-color: var(--fi-brand); color: var(--fi-brand-ink); }
+.fi .btn.primary:hover:not(:disabled) { background: var(--fi-brand); filter: brightness(1.12); }
+.fi input, .fi select {
+  border-radius: 3px;
+  border: 1px solid var(--fi-rule);
+  background: var(--fi-surface);
+  color: var(--fi-ink);
+}
+
+/* ---------------------------------------------------------------- statement sheet and heads */
+/* a sheet is a table surface: a strong ink rule on top, a hairline below, no box */
+.fi .panel {
+  min-width: 0;
+  background: var(--fi-surface);
+  border: 0;
+  border-top: 2px solid var(--fi-rule-strong);
+  border-bottom: 1px solid var(--fi-rule);
+  border-radius: 0;
+}
+.fi .section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.25rem 1rem; margin-bottom: 0.6rem; }
+.fi .section-head p { font-size: 0.8rem; color: var(--fi-muted); }
+.fi .section-head > a { font-size: 0.84rem; font-weight: 600; }
+
+/* ---------------------------------------------------------------- severity */
+.fi .low { --tone: var(--fi-low); }
+.fi .moderate { --tone: var(--fi-moderate); }
+.fi .high { --tone: var(--fi-high); }
+.fi .critical { --tone: var(--fi-critical); }
+.fi .none { --tone: var(--fi-none); }
+/* a short upright rule beside the word: colour is never the only signal */
+.fi .sev { display: inline-flex; align-items: center; gap: 0.45rem; font-size: 0.83rem; font-weight: 600; white-space: nowrap; }
+.fi .sev::before { content: ""; width: 3px; height: 0.95em; background: var(--tone, var(--fi-none)); }
+
+/* ---------------------------------------------------------------- loading, empty, error */
+.fi .state { color: var(--fi-muted); border-radius: 0; padding: 1.4rem 1rem; }
+.fi .state strong { font-family: var(--fi-font-display); font-size: 1.05rem; font-weight: 600; color: var(--fi-ink); }
+.fi .state.error { color: var(--fi-critical); background: transparent; border-left: 3px solid var(--fi-critical); text-align: left; padding-block: 0.6rem; }
+.fi .state.warn, .fi .state.info { background: var(--fi-tint); color: var(--fi-ink); border-left: 3px solid var(--fi-moderate); }
+.fi .skeleton i { border-radius: 0; background: var(--fi-tint); }
+
+/* ================================================================ application shell */
+.sidebar { background: var(--fi-petrol); color: #a8c1c3; gap: 1.5rem; padding-inline: 0; }
+.sidebar .brand { font-family: var(--fi-font-display); font-weight: 600; font-size: 1.12rem; letter-spacing: 0; color: #f4f8f7; padding-inline: 1.15rem; }
+.sidebar .brand svg { color: var(--fi-amber); }
+.sidebar .nav { gap: 0; }
+.sidebar .nav a { display: block; border-radius: 0; border-left: 3px solid transparent; padding: 0.5rem 1.15rem 0.5rem calc(1.15rem - 3px); color: #bcd0d1; font-size: 0.92rem; font-weight: 500; }
+.sidebar .nav a:hover { background: #12414c; color: #fff; }
+.sidebar .nav a.active { background: #123f49; border-left-color: var(--fi-amber); box-shadow: none; color: #fff; font-weight: 600; }
+.nav-group { padding: 1.1rem 1.15rem 0.35rem; font-family: var(--fi-font-display); font-size: 0.84rem; font-weight: 400; font-style: normal; color: #87a8ab; }
+.nav-group:first-child { padding-top: 0; }
+.sidebar .userbox { margin-inline: 1.15rem; padding: 0.9rem 0 0; border-top: 1px solid #24505a; color: #96b2b5; }
+.sidebar .userbox .btn { border-radius: 3px; background: transparent; border-color: #3a6872; color: #eaf2f2; }
+.sidebar .userbox .btn:hover { background: #12414c; }
+.sidebar :focus-visible { outline: 2px solid #f0c36a; outline-offset: -2px; }
+
+@media (max-width: 820px) {
+  .sidebar { gap: 0.5rem; padding: 0.75rem 0 0; }
+  .sidebar .nav a { border-left: 0; border-bottom: 3px solid transparent; padding: 0.55rem 0.9rem; }
+  .sidebar .nav a.active { border-bottom-color: var(--fi-amber); box-shadow: none; }
+  .sidebar .userbox { margin-inline: 0 1.15rem; margin-left: auto; border-top: 0; padding-top: 0; }
+  .nav-group { display: none; }
+}
+@media (max-width: 600px) {
+  .sidebar .nav { justify-content: space-between; }
+  .sidebar .nav a { padding-inline: 0.75rem; display: inline-flex; align-items: center; }
+}
+@media print { .sidebar { display: none; } }

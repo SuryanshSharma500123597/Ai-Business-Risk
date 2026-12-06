@@ -1,0 +1,238 @@
+{
+ "openfundex": {
+  "all_companies": 14886,
+  "all_rows": 357510,
+  "companies_with_any_bankruptcy_date": 884,
+  "audited_subset_rows": 50950,
+  "audited_subset_companies": 8581,
+  "audited_confirmed_positive_companies": 331
+ },
+ "us_bankruptcy_dataset": {
+  "rows_company_months": 191259,
+  "companies": 3873,
+  "positive_rows": 2352,
+  "positive_companies": 270,
+  "event_rows": 931,
+  "event_companies": 898,
+  "event_years": {
+   "1993.0": 1,
+   "2000.0": 2,
+   "2002.0": 2,
+   "2003.0": 9,
+   "2004.0": 10,
+   "2005.0": 11,
+   "2006.0": 6,
+   "2007.0": 7,
+   "2008.0": 10,
+   "2009.0": 49,
+   "2010.0": 36,
+   "2011.0": 53,
+   "2012.0": 53,
+   "2013.0": 46,
+   "2014.0": 37,
+   "2015.0": 53,
+   "2016.0": 70,
+   "2017.0": 50,
+   "2018.0": 35,
+   "2019.0": 48,
+   "2020.0": 85,
+   "2021.0": 18,
+   "2022.0": 27,
+   "2023.0": 72,
+   "2024.0": 73,
+   "2025.0": 36,
+   "2026.0": 26
+  },
+  "event_columns": [
+   "event_id",
+   "episode_id",
+   "cik",
+   "petitioner_name",
+   "event_date",
+   "event_date_earliest",
+   "event_date_latest",
+   "event_date_precision",
+   "chapter",
+   "court",
+   "jurisdiction",
+   "case_number",
+   "source_filing_date",
+   "source_url",
+   "source_accessions",
+   "used_in_labels",
+   "company_in_company_months"
+  ],
+  "duplicate_company_months": 0,
+  "distinct_annual_statements": 22080,
+  "columns": [
+   "cik",
+   "month_end",
+   "split",
+   "in_final_refit",
+   "bankrupt_within_12m",
+   "log_total_assets",
+   "liabilities_to_assets",
+   "cash_to_assets",
+   "working_capital_to_assets",
+   "current_ratio",
+   "equity_to_assets",
+   "negative_equity",
+   "net_income_to_assets",
+   "operating_margin",
+   "operating_cash_flow_to_assets",
+   "net_loss",
+   "capex_to_assets",
+   "revenue_usd",
+   "interest_expense_usd",
+   "balance_sheet_accession",
+   "balance_sheet_form",
+   "balance_sheet_period_end",
+   "balance_sheet_available_date",
+   "annual_accession",
+   "annual_period_end",
+   "annual_available_date",
+   "bankruptcy_event_id",
+   "first_seen_in_test"
+  ]
+ },
+ "overlap": {
+  "companies_in_both": 3873,
+  "companies_only_in_new": 0,
+  "companies_in_new_and_audited_openfundex_subset": 3767,
+  "companies_in_new_not_in_audited_subset": 106,
+  "new_positive_companies_also_confirmed_openfundex_positive": 168,
+  "new_positive_companies_not_openfundex_positive": 102,
+  "of_which_absent_from_all_openfundex": 0,
+  "of_which_in_openfundex_with_no_bankruptcy_date": 5,
+  "event_companies_in_openfundex_files": 806,
+  "event_companies_openfundex_has_no_date_for": 69,
+  "event_companies_absent_from_openfundex_files": 92,
+  "openfundex_dated_companies_without_any_event_in_new": 147
+ },
+ "cross_check_of_sec_review": {
+  "confirmed": {
+   "companies": 331,
+   "company_in_new_events": 324,
+   "event_within_60_days": 322
+  },
+  "not_registrant_bankruptcy": {
+   "companies": 28,
+   "company_in_new_events": 1,
+   "event_within_60_days": 1
+  },
+  "unresolved": {
+   "companies": 5,
+   "company_in_new_events": 3,
+   "event_within_60_days": 3
+  },
+  "wrong_date": {
+   "companies": 4,
+   "company_in_new_events": 3,
+   "event_within_60_days": 0
+  }
+ },
+ "openfundex_negative_rows_with_event_within_365_days": {
+  "rows": 6,
+  "companies": 6
+ },
+ "balance_sheet_agreement_same_company_and_date": {
+  "log_total_assets": {
+   "compared": 15623,
+   "within_1pct": 100.0
+  },
+  "liabilities_to_assets": {
+   "compared": 15623,
+   "within_1pct": 99.99
+  },
+  "cash_to_assets": {
+   "compared": 14126,
+   "within_1pct": 99.99
+  },
+  "current_ratio": {
+   "compared": 15113,
+   "within_1pct": 99.99
+  },
+  "equity_to_assets": {
+   "compared": 11056,
+   "within_1pct": 100.0
+  }
+ },
+ "sowide": {
+  "rows": 78682,
+  "companies": 8971,
+  "years": [
+   1999,
+   2018
+  ],
+  "failed_rows": 5220,
+  "companies_with_failed_rows": 609,
+  "max_failed_rows_per_company": 20,
+  "median_failed_rows_per_failed_company": 8.0,
+  "missing_cells": 0,
+  "exact_duplicate_rows": 0,
+  "duplicate_feature_vectors": 0,
+  "duplicate_company_year": 0,
+  "columns": [
+   "company_name",
+   "fyear",
+   "status_label",
+   "X1",
+   "X2",
+   "X3",
+   "X4",
+   "X5",
+   "X6",
+   "X7",
+   "X8",
+   "X9",
+   "X10",
+   "X11",
+   "X12",
+   "X13",
+   "X14",
+   "X15",
+   "X16",
+   "X17",
+   "X18",
+   "Division",
+   "MajorGroup"
+  ],
+  "negative_total_assets": 0,
+  "ebit_identity_X4_minus_X3_equals_X12_within_1pct": 0.14,
+  "X9_equals_X16": 0.01,
+  "companies_by_year_failed": {
+   "1999.0": 380,
+   "2000.0": 404,
+   "2001.0": 414,
+   "2002.0": 414,
+   "2003.0": 415,
+   "2004.0": 404,
+   "2005.0": 379,
+   "2006.0": 366,
+   "2007.0": 336,
+   "2008.0": 284,
+   "2009.0": 234,
+   "2010.0": 218,
+   "2011.0": 194,
+   "2012.0": 182,
+   "2013.0": 167,
+   "2014.0": 142,
+   "2015.0": 111,
+   "2016.0": 83,
+   "2017.0": 57,
+   "2018.0": 36
+  }
+ },
+ "sha256": {
+  "bankruptcy_events.parquet": "cbd6d6a090de260b3f6974a3c77f7c936051fe4ac9303bb9766a456fbb436ae2",
+  "companies.parquet": "75bbd13ad7e759a37a254ec0cd3ae94f51113bb893345c5b8d8e655bbba6729e",
+  "company_months.parquet": "2ccd92ebf3ce0084243916a1ba683b63980e1872ab4e3a07b05bc270022d94e9",
+  "american_bankruptcy_dataset.csv": "d64ed85ae786d75113455ae238feb24015d19716c10ec1de3a90a52eddc7b04a"
+ },
+ "openfundex_dated_companies_funnel": {
+  "with_a_bankruptcy_date": 884,
+  "with_any_annual_row": 787,
+  "positive_in_audited_subset_before_sec_review": 368,
+  "financial_sic_among_dated": 134
+ }
+}

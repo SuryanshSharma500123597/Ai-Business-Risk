@@ -27,6 +27,7 @@ from backend.agents.tools.registry import (
 from backend.core.errors import AppError, ErrorCode
 from backend.data_engine.contracts import CompanyDataset, Sector, SyntheticCompanyConfig
 from backend.data_engine.ingest.synthetic import generate_company
+from backend.risk_engine import period_basis
 from backend.risk_engine.contracts import MetricResult, MetricStatus
 from backend.risk_engine.engine import QuantitativeRiskEngine
 from backend.risk_engine.metrics import (
@@ -59,6 +60,10 @@ def _dataset(seed: int = 1001, periods: int = 24, sector: Sector | None = None) 
 
 def _payload(seed: int = 1001, periods: int = 24, sector: Sector | None = None) -> dict[str, Any]:
     return _dataset(seed, periods, sector).model_dump(mode="json")
+
+
+def _periods_of(dataset: CompanyDataset) -> list[dict[str, Any]]:
+    return [period.model_dump(mode="python") for period in dataset.periods]
 
 
 def _engine_metrics(dataset: CompanyDataset) -> dict[str, MetricResult]:
@@ -380,7 +385,9 @@ def test_compute_altman_z_public_variant_matches_direct_calc_with_market_equity(
         )
     )
     expected = _scored(
-        calc_altman_z(latest, dataset.profile.model_dump(mode="python"), market_equity),
+        period_basis.calculate_altman(
+            _periods_of(dataset), dataset.profile.model_dump(mode="python"), market_equity
+        ),
         "altman_z_distance",
     )
     assert out.value == expected.value
@@ -411,9 +418,11 @@ def test_compute_altman_z_emerging_variant_matches_non_manufacturer_calc() -> No
             financials=_payload(sector=Sector.RETAIL), variant="emerging"
         )
     )
-    latest = dataset.periods[-1].model_dump(mode="python")
     expected = _scored(
-        calc_altman_z(latest, dataset.profile.model_dump(mode="python")), "altman_z_distance"
+        period_basis.calculate_altman(
+            _periods_of(dataset), dataset.profile.model_dump(mode="python"), None
+        ),
+        "altman_z_distance",
     )
     assert out.value == expected.value
     assert out.score == expected.score
@@ -441,9 +450,9 @@ def test_compute_altman_z_missing_balance_sheet_passes_typed_status_through() ->
         "profile": {"name": "Thin Co", "sector": "manufacturing"},
         "periods": [
             {
-                "period_start": "2026-01-01",
-                "period_end": "2026-01-31",
-                "frequency": "monthly",
+                "period_start": "2025-01-01",
+                "period_end": "2025-12-31",
+                "frequency": "annual",
                 "source": "synthetic",
             }
         ],

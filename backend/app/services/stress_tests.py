@@ -55,6 +55,7 @@ from backend.database.models import (
     StressComparison,
 )
 from backend.simulation import scenarios as sc
+from backend.simulation.assumptions import missing_twin_inputs
 from backend.simulation.contracts import SimulationRunResult
 from backend.simulation.scenarios import ScenarioConfirmationStatus, ScenarioOrigin
 from backend.simulation.scenarios import confirm as confirm_scenario
@@ -201,6 +202,9 @@ class StressTestService:
                 "the company's financial data changed after this analysis; start a new "
                 "analysis to stress-test the current data",
             )
+        gap = missing_twin_inputs(dataset)
+        if gap is not None:
+            raise AppError(ErrorCode.VALIDATION_ERROR, gap)
         result = run_stress(
             dataset,
             _engine_scenario(scenario),

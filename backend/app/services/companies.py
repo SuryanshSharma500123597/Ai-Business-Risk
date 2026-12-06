@@ -61,6 +61,18 @@ def _manual_findings(periods: list[PeriodFinancials]) -> list[str]:
     ]
 
 
+def _check_profile(**fields: Any) -> None:
+    """Refuse company metadata that stored data could never be loaded with.
+
+    Analyses and period uploads load a ``CompanyProfile``; a company that cannot form one
+    would be created and then fail with a server error.
+    """
+    try:
+        CompanyProfile.model_validate(fields)
+    except ValidationError as exc:
+        raise _validation_error(exc, "company profile") from None
+
+
 def _validation_error(exc: ValidationError, what: str) -> AppError:
     errors = [
         {k: v for k, v in dict(e).items() if k not in ("input", "url", "ctx")}
@@ -99,6 +111,13 @@ class CompanyService:
             return self._create_synthetic(
                 name, sector, currency, description, generator_config, owner_id
             )
+        _check_profile(
+            name=name,
+            sector=sector,
+            currency=currency,
+            description=description,
+            data_origin=data_origin,
+        )
         company = Company(
             name=name,
             sector=sector,
@@ -217,6 +236,13 @@ class CompanyService:
                 "these fields describe stored financial data and cannot change once periods "
                 "exist; create a new company instead",
                 {"fields": sorted(data_fields)},
+            )
+        if data_fields:
+            _check_profile(
+                **{
+                    field: update_data.get(field, getattr(company, field))
+                    for field in CompanyProfile.model_fields
+                }
             )
         for key, value in update_data.items():
             setattr(company, key, value)

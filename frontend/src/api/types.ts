@@ -41,13 +41,31 @@ export interface GeneratorConfigInput {
   seed: number;
 }
 
-export interface CompanyCreateInput {
+export type CompanyCreateInput = {
   name: string;
   sector: string;
   currency: string;
   description?: string;
-  data_origin: "synthetic";
-  generator_config: GeneratorConfigInput;
+} & (
+  | { data_origin: "synthetic"; generator_config: GeneratorConfigInput }
+  | { data_origin: "manual"; generator_config?: never }
+);
+
+/** Body of POST /companies/{id}/financials. A field left out is "not recorded", not zero. */
+export interface FinancialsInput {
+  periods: ({ period_start: string; period_end: string; frequency: string; source: string } & Record<
+    string,
+    string | number
+  >)[];
+  currency: string;
+  unit: "units";
+}
+
+export interface FinancialsAdded {
+  company_id: string;
+  periods_added: number;
+  period_count: number;
+  coverage_report: CoverageReport;
 }
 
 export interface CompanySummary {
@@ -78,6 +96,15 @@ export interface PeriodSummary {
   quarter: number | null;
   frequency: string;
   source: string;
+}
+
+/** Body of PUT /companies/{id}: only the fields sent are changed. */
+export interface CompanyUpdateInput {
+  name?: string;
+  description?: string | null;
+  /** Sector and currency are refused by the server once periods exist. */
+  sector?: string;
+  currency?: string;
 }
 
 export interface CompanyDetail extends CompanySummary {
@@ -123,6 +150,16 @@ export interface ApiErrorBody {
   details: Record<string, unknown>;
 }
 
+/** Where a score could lie given the indicators left out. Registry 3.0.0 runs and later. */
+export interface PossibleRange {
+  low: number;
+  high: number;
+  low_category: string;
+  high_category: string;
+  category_determined: boolean;
+  indicators_left_out: number;
+}
+
 export interface AnalysisStatus {
   id: string;
   company_id: string;
@@ -136,6 +173,17 @@ export interface AnalysisStatus {
   finished_at: string | null;
   error: Record<string, unknown> | null;
   pending_scenario_id: string | null;
+  /** Indicators left out for lack of history; null or absent when the run did not record it. */
+  indicators_missing_history?: number | null;
+  indicators_missing_input?: number | null;
+  possible_range?: PossibleRange | null;
+}
+
+export interface DimensionCoverage {
+  scored: number;
+  total: number;
+  insufficient_history: { formula_id: string; name: string; reason: string }[];
+  missing_input?: { formula_id: string; name: string; reason: string }[] | null;
 }
 
 export interface MetricScore {
@@ -149,6 +197,7 @@ export interface MetricScore {
 export interface Dimension {
   score: number;
   severity: string;
+  possible_range?: PossibleRange | null;
   metrics: MetricScore[];
 }
 
@@ -173,10 +222,12 @@ export interface RankStability {
 
 export interface Risks {
   detail_available: boolean;
+  coverage?: Record<string, DimensionCoverage> | null;
   dimensions: Record<string, Dimension>;
   composite: {
     score: number;
     severity: string;
+    possible_range?: PossibleRange | null;
     weights_used: Record<string, number>;
     weights_version: string;
     contributions: Record<string, number>;
@@ -450,4 +501,157 @@ export interface AuditEntry {
   object_type: string | null;
   object_id: string | null;
   payload: Record<string, unknown> | null;
+}
+
+// --- specialist findings and grounded explanation ------------------------------------------
+
+export interface Evidence {
+  metric_id: string;
+  name: string;
+  dimension: string;
+  value: number;
+  unit: string;
+  score: number | null;
+  severity: string | null;
+  basis: "observed" | "partly_assumed" | "assumption" | "unknown";
+  basis_note?: string;
+}
+
+export interface SpecialistFinding {
+  agent: string;
+  dimensions: string[];
+  data_status: "analysed" | "unavailable" | "not_recorded";
+  severity: string | null;
+  data_coverage: number | null;
+  summary: string;
+  ai_commentary: string | null;
+  ai_commentary_note: string | null;
+  evidence: Evidence[];
+  unavailable: { metric_id: string; name: string; dimension: string; reason: string }[];
+}
+
+export interface Findings {
+  items: SpecialistFinding[];
+}
+
+export interface ExplanationItem {
+  id: string;
+  name: string;
+  dimension: string;
+  evidence: string;
+  basis: "observed" | "partly_assumed" | "assumption" | "unknown";
+  basis_note: string;
+  reading_note?: string;
+  written_by: "ai" | "application";
+  implication: string;
+  investigate: string;
+}
+
+export interface AiExplanation {
+  source: "ai" | "deterministic";
+  fallback_reason: string | null;
+  facts: string[];
+  sections: { key: string; title: string; body: string }[];
+  items: ExplanationItem[];
+  omitted_items: number;
+  unavailable: string[];
+  unavailable_omitted: number;
+  disclaimer: string;
+}
+
+// --- what-if (counterfactual) and minimum intervention -------------------------------------
+
+export interface Lever {
+  field: string;
+  label: string;
+  unit: string;
+  minimum: number;
+  maximum: number;
+  meaning: string;
+}
+
+export interface CounterfactualOptions {
+  levers: Lever[];
+  targets: { metric: string; label: string }[];
+  horizon_months: number;
+  min_horizon_months: number;
+  max_horizon_months: number;
+  default_ramp_months: number;
+  currency: string;
+  baseline_breaches: string[];
+  baseline_summary: Record<string, number | null>;
+}
+
+export interface Counterfactual {
+  label: string;
+  score_note: string;
+  horizon_months: number;
+  ramp_months: number;
+  currency: string;
+  changes: { field: string; label: string; unit: string; value: number }[];
+  indicators: {
+    metric: string;
+    scope: string;
+    unit: string;
+    baseline: number | null;
+    simulated: number | null;
+    difference: number | null;
+  }[];
+  warnings: {
+    rule: string;
+    threshold: number | null;
+    baseline_status: string;
+    simulated_status: string;
+    baseline_months: number;
+    simulated_months: number;
+  }[];
+}
+
+export interface CounterfactualInput {
+  changes: Record<string, number>;
+  horizon_months: number;
+  ramp_months: number;
+}
+
+export interface InterventionInput {
+  goal: { type: "clear_breaches" | "target"; metric?: string; value?: number };
+  levers: string[];
+  horizon_months: number;
+  ramp_months: number;
+}
+
+export interface Intervention {
+  status: "found" | "already_met" | "not_feasible";
+  goal: string;
+  explanation: string;
+  method_note: string;
+  label: string;
+  changes: Counterfactual["changes"];
+  tried: number;
+  unmet_at_maximum: string[];
+  comparison: Counterfactual | null;
+}
+
+/** Experimental supervised models: separate from the risk score and the anomaly detector. */
+export interface BankruptcyModels {
+  version: string;
+  task: string;
+  status: "scored" | "insufficient_inputs" | "unavailable";
+  reason: string;
+  missing_inputs: string[];
+  basis: string;
+  period_end: string;
+  warnings: string[];
+  limitations: string[];
+  models: {
+    name: string;
+    chosen: boolean;
+    status: "scored" | "unavailable";
+    flagged: boolean | null;
+    model_score: number | null;
+    flag_threshold: number | null;
+    recall: number;
+    precision: number;
+    error: string | null;
+  }[];
 }

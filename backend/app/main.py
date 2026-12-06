@@ -16,6 +16,7 @@ from backend.app.api import analyses as analyses_module
 from backend.app.api import auth as auth_module
 from backend.app.api import breach_policies as breach_policies_module
 from backend.app.api import companies as companies_module
+from backend.app.api import documents as documents_module
 from backend.app.api import explanations as explanations_module
 from backend.app.api import stress_tests as stress_tests_module
 from backend.app.api import weights_audit as weights_audit_module
@@ -54,6 +55,10 @@ def create_app() -> FastAPI:
 
     # --- Companies ---
     app.include_router(companies_module.router, prefix="/api/v1/companies", responses=common)
+    app.include_router(documents_module.router, prefix="/api/v1/companies", responses=common)
+    app.include_router(
+        documents_module.standalone_router, prefix="/api/v1/documents", responses=common
+    )
 
     # --- Analyses, results, scenarios (Phase E) ---
     app.state.analysis_runner = AnalysisRunner()

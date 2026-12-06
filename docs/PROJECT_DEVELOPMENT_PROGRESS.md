@@ -1485,3 +1485,214 @@ pushed. This supersedes "nothing staged or committed" and the statement that the
 Before the backend commit, a copy of the committed files plus that milestone passed 1722 backend tests with 21
 skipped for absent local data or tools. The documentation was then updated to match; no tests were run for the text
 changes.
+
+## Stage 3 (ML engine): milestones M1 to M7 step 3 (2026-12-03)
+
+This entry supersedes "Stage 3 has not started" in the entries above, which are kept as history. The Stage 3
+completion gate has **not passed**.
+
+- M1 (`9a177fa`): Isolation Forest run metadata; a failure inside the step no longer fails the analysis.
+- M2 (`b269203`): attribution methods named `shap_permutation` and `permutation_importance`; direction only for SHAP.
+- M3 (`76b74fb`): rolling Z-score and IQR rule checked against hand calculations; rule unchanged.
+- M4 (`ecfe625`, `bc3e9e7`, `3b3c98b`): protocol frozen, then run once on synthetic data. Protocol verdict: Isolation
+  Forest better. Not evidence about real companies.
+- M5 (`89c54fb`): HGB integration blocker, accepted by the owner. HGB stays research only.
+- M6 (`d5d4294`): XGBoost exclusion record; never installed or evaluated.
+- M7 step 1: backend 1833 passed, 2 skipped, 2 deselected; frontend 97 passed; TypeScript, ESLint, Ruff and mypy clean.
+  PostgreSQL not verified.
+- M7 step 2 (`d5f1057`): [Stage 3 evaluation report](05_ml_engine/stage3-ml-evaluation-report.md).
+- M7 step 3: status documents updated. Steps 4 (company page caveat) and 5 (gate audit) were pending at this point.
+
+The Stage 3 commits have not been pushed. Isolation Forest stays experimental and off by default. PF-8 stays
+unauthorised.
+
+## Stage 3 M7 steps 4 and 5: caveat and gate audit, NOT PASSED (2026-12-03)
+
+- Step 4: the company page caveat about Isolation Forest now reflects both synthetic results. Text only.
+- Step 5: [Stage 3 gate audit](audits/STAGE3_GATE_AUDIT.md), verdict **NOT PASSED**. SHAP attributions differ when
+  computed concurrently (found in the audit, not fixed); SHAP values have no independent check; "validated outputs"
+  is not verified for either production component.
+- Checks: 229 targeted ML tests and 38 related frontend tests passed; TypeScript and ESLint clean.
+
+Nothing from steps 3 to 5 was staged or committed at the time of this entry.
+
+## SHAP concurrency fix (2026-12-03)
+
+With the owner's approval, `backend/ml_engine/explain.py` now holds a lock while it seeds NumPy's global generator
+and explains, which fixes the defect found by the [Stage 3 gate audit](audits/STAGE3_GATE_AUDIT.md). One-at-a-time
+attributions are unchanged. A regression test was added; it failed before the fix. 1,059 affected backend tests,
+Ruff and mypy passed; the full suite was not rerun. The Stage 3 gate remains **NOT PASSED**. Not committed.
+
+## SHAP value check and the "validated outputs" decision (2026-12-03)
+
+- The owner decided that tested computation plus synthetic evaluation counts as "validated outputs", only while
+  Isolation Forest stays experimental and off by default. It claims nothing about real companies.
+- An independent check of the SHAP values was run once. All 50 compared months were within the approved limits
+  (largest difference 3.0% against a limit of 25%). Its verdict is **FAIL** because one of 18 series was skipped by
+  the application (9 complete rows, 10 needed) and the protocol, as written, counts that as an error. Not rerun.
+- The Stage 3 gate remains **NOT PASSED** pending the owner's decision on that outcome. Not committed.
+
+## Phase 1: core functionality and stability (2026-12-03)
+
+Not committed. This completes no roadmap stage; the Stage 3 gate remains **NOT PASSED**.
+
+- **Manual financial data entry.** The website can create a manual company and enter monthly periods (26 figures),
+  with checks mirroring the backend rules, a review step and a units confirmation. The synthetic workflow is
+  unchanged. No new API fields or endpoints.
+- **LLM reliability.** Transient failures are retried twice (waits 2 s and 8 s, the frozen policy), permanent ones
+  are not, and the timeout, retry count and first wait are configurable. A failed call still produces no scenario
+  parameters and no figures. The model identifier is unchanged.
+- **Integration defects fixed.** Unsupported sector or currency on a manual company (500); scenario or stress test
+  on data too thin for the digital twin (failed analysis, 500); data-rule errors shown as "invalid" in the website.
+- **Tests run.** Backend targeted files: 447 passed; agent tests: 339 passed; after the retry-wait change, LLM,
+  config and scenario files: 76 passed. These sets overlap. Frontend: all 115 tests, type check and lint passed.
+  Ruff and mypy passed. The full backend suite was not run. No live LLM call was made.
+- **Browser check.** Manual company, 12 months entered, saved, analysed and stress-tested against a temporary
+  SQLite database with no LLM configured.
+- **Not done.** Live Gemini check of the retries; PostgreSQL run; Postman collection; entry of customer, supplier,
+  exposure and debt-schedule details; editing or removing stored periods; the twin still treats non-monthly periods
+  entered through the API as months.
+
+## Phase 2: intelligent analysis and what-if simulation (2026-12-03)
+
+Not committed. This completes no roadmap stage and no gate audit was run; the Stage 3 gate remains **NOT PASSED**.
+
+- **Specialists.** Each records the risk engine's values for its dimensions, its weaknesses, what is
+  unavailable and any assumption. Market and macro state that no external series is connected. AI commentary
+  is optional and withheld if ungrounded. The supervisor, graph order, trace and state contract are unchanged.
+- **AI explanation.** On request, from verified facts only; an unusable answer or no provider gives
+  application-written text with the reason.
+- **What-if and minimum change.** Over the existing digital twin with four bounded levers; baseline preserved;
+  nothing stored. The search is exhaustive over a coarse grid and is not claimed to be optimal.
+- **Interface and API.** Explanations and stress pages extended; five operations added (44 in total); Postman
+  collection regenerated (146 requests, 361 assertions).
+- **Unchanged.** Formulas, weights, thresholds, scoring, models, datasets and the frozen M4 files.
+- **Found.** Several ratios use one period's flows without annualising, which distorts them on monthly data
+  ([known defects](DEVELOPMENT_STATUS.md#known-defects-and-risks)). Not changed; a warning is shown.
+- **Tests run.** Targeted backend files: 1127 passed; frontend: 122 passed; type check, lint, Ruff and mypy
+  passed. New: 17 specialist, 18 API, 18 what-if and 7 frontend tests. The LLM was mocked or absent.
+- **Browser check.** Explanations and what-if pages against a temporary SQLite database with no LLM. Final
+  label changes were verified by tests only.
+- **Not done.** Live Gemini; full backend suite; PostgreSQL; Newman; rebuilding the demo frontend.
+
+## Phase 3: final testing, integration and academic completion (2026-12-03)
+
+Last implementation phase of the three. Nothing was staged, committed or pushed. No dataset, model, formula,
+weight, threshold or frozen protocol was changed, no package installed and no live API called.
+
+**Fixed**
+
+- The period-length warning named eight metrics; it now names all eleven, and the risk and explanations pages
+  show a notice for monthly and quarterly data. Unbuilt explanation layers no longer show API paths.
+- The dimensions table says which dimensions had no data and why contributions exceed score times weight.
+- The stress table shows "No cash burn" instead of 999 months, with no change computed from that marker.
+
+**Decided**
+
+- The agent tool layer stays unconnected and is recorded as an open Stage 6 limitation.
+
+**Verified**
+
+- Backend 1943 passed, 2 skipped, 2 deselected; frontend 126 passed; TypeScript, ESLint, build, Ruff, mypy and
+  `pip check` clean; SQLite migration round trip.
+- Browser journey on an empty temporary SQLite database: registration, manual entry, analysis, findings,
+  fallback explanation, what-if, minimum change, stress test, history, trace, audit.
+- The Postman collection lists all 44 operations (146 requests, 361 assertions); it was not executed.
+
+**Open**
+
+- `alembic check` reports drift on `guardrail_events.detail`.
+- PostgreSQL, Newman, live Gemini and Docker were not verified.
+- Stage 3 gate NOT PASSED (SHAP check verdict FAIL); not rerun.
+- Stage assessment: see [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md#roadmap-gates).
+
+**Documents**
+
+- New: `docs/academic/` (report, presentation outline, viva notes). Updated: README, status register, project
+  guide, startup guide, documentation index.
+
+## 2026-12-06: supervised ML research closed; Stage 3 gate passed
+
+**Done**
+
+- Supervised bankruptcy research finished as research only; nothing integrated
+  ([record](ml-engine/final-ml-completion/README.md)). One independent test remains, from June 2027.
+- Second SHAP check on new synthetic companies, chosen by the owner, rules written first: 54 of 54
+  months within limits, PASS. The first check's FAIL stands.
+- Stage 3 re-audit: **PASS** ([audit](audits/STAGE3_GATE_AUDIT.md)).
+
+**Verified**
+
+- Backend 2,038 passed, 2 skipped; frontend 142 passed; TypeScript, ESLint, production build (temporary
+  folder), Ruff on `backend` and `scripts`, mypy.
+
+**Open**
+
+- Stage 3 completion commit awaits approval; all work since `d5f1057` is uncommitted.
+- Stage 4 not started. The period-length (annualisation) defect affects its ratio verification and needs
+  an owner decision.
+- PostgreSQL, Newman, live Gemini and Docker not verified.
+
+
+## 2026-12-06: Stage 4 period-aware risk calculations (D1 to D6)
+
+**Done**
+
+- New layer `backend/risk_engine/period_basis.py`; registry 2.0.0; calculators unchanged
+  ([rules](01_architecture/risk-engine.md)).
+- Digital twin and stress testing refuse anything but 12 consecutive months.
+- Missing-history coverage stored, returned by the API and shown on the website.
+- Reference files regenerated: five composite files changed; stress files changed only in version
+  string and result hash; twin and anomaly reference files unchanged
+  ([before and after](04_quantitative-risk/stage4-reference-comparison.md)).
+
+**Verified**
+
+- Backend 2,125 passed, 2 skipped; frontend 146 passed; TypeScript, ESLint, production build
+  (temporary folder), Ruff check on `backend` and `scripts`, mypy.
+
+**Open**
+
+- Stage 4 gate **not audited**; Stage 4 stays in progress. Not committed.
+- Inflation pass-through still counts periods rather than months (no macro series is connected).
+- Not checked in a real browser.
+
+## 2026-12-06: Stage 4 gate audit: not ready to pass
+
+- [Audit](audits/STAGE4_GATE_AUDIT.md) with baseline simulations on synthetic companies and a browser check.
+- Reproducibility gate met. Open: three High defects (cash runway, missing inputs scored as low risk), a
+  phone-width layout defect, and owner decisions M1 to M3. Nothing was fixed; Stage 4 stays in progress.
+- The earlier note about paused runs mixing engine versions was wrong: a restart fails them.
+
+## 2026-12-06: Stage 4 high-severity corrections (registry 3.0.0)
+
+- Cash runway uses the latest six months (two quarters, one year); results resting on amounts never entered
+  are left out and listed ([rules](01_architecture/risk-engine.md), section 1b).
+- Engine 2.0.0 preserved as a snapshot; stored analyses unchanged.
+- Re-audit: previously failed items pass with limits. Backend 2,157 passed, 2 skipped; frontend 147.
+- Supervised ML integration not started: awaiting the owner's review.
+
+## 2026-12-06: Stage 4 follow-up points and ML feasibility review
+
+- Twin 1.1.0: simulated runway over the latest six months. Omission effect on composites measured and
+  warned; owner decision open. Research baseline: engines 1.2.0 and 2.0.0 reproduce it, 3.0.0 does not.
+- [ML feasibility review](ml-engine/integration-feasibility-review.md): do not integrate.
+- Stage 4 not closed.
+
+## 2026-12-06: Option B, possible range for incomplete scores
+
+- Range derived from each run's coverage; no category when it spans several; partial scores not ranked or
+  compared. Scores and registry version unchanged. Backend 2,173 passed, 2 skipped; frontend 154.
+- Research data and models backed up outside Git. No model trained or integrated.
+- Stage 4 awaits the owner's acceptance decisions ([audit](audits/STAGE4_GATE_AUDIT.md)). Not committed.
+
+## 2026-12-06: Stage 4 closed by the owner
+
+- Closed with recorded limitations ([closure](audits/STAGE4_GATE_AUDIT.md), section "Closure"). Synthetic
+  data only; no independent review. Not committed. Stage 5 not started.
+
+## 2026-12-06: experimental bankruptcy models integrated at the owner's instruction
+
+- Four application-compatible models behind their own endpoint and screen card, against the research
+  recommendation; risk score and Isolation Forest unchanged ([record](ml-engine/supervised-integration.md)).
+- Not committed. Stage 3 not re-audited for this addition.

@@ -30,6 +30,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from backend.agents.nodes.deterministic import run_ranges
 from backend.agents.state import GuardrailEvent, RiskState
 from backend.database.models import Analysis, Explanation, RiskAssessment
 from backend.ml_engine.contracts import (
@@ -81,9 +82,13 @@ DERIVED_ON_READ_CAVEAT = (
 DEFERRED_REASONS: dict[str, str] = {
     "counterfactual": (
         "Scenario counterfactual (L3) explanations are deferred in M8 P1; stress-test "
-        "results are available from /stress-tests and the analysis report."
+        "results are available from /stress-tests and the analysis report, and what-if "
+        "comparisons from /counterfactuals."
     ),
-    "narrative": "Agent narrative (L4) explanations are deferred in M8 P1.",
+    "narrative": (
+        "Agent narrative (L4) explanations are deferred in M8 P1. A separate on-demand "
+        "explanation, not stored as a layer, is available from /ai-explanation."
+    ),
 }
 
 
@@ -165,7 +170,17 @@ def deterministic_layer(
         )
     if not detail_available:
         caveats.append(DETAIL_MISSING_CAVEAT)
-    severity = get_severity_label(composite.score)
+    found, _ = run_ranges(composite, state.dimension_scores)
+    severity = (
+        None
+        if found is not None and not found.category_determined
+        else get_severity_label(composite.score)
+    )
+    if found is not None and found.indicators_left_out:
+        caveats.append(
+            f"Incomplete data: {found.indicators_left_out} indicator(s) were left out. The "
+            f"composite could lie between {found.low:.1f} and {found.high:.1f}."
+        )
     return ExplanationLayer(
         "deterministic",
         {
@@ -178,6 +193,7 @@ def deterministic_layer(
             "composite": {
                 "score": composite.score,
                 "severity": str(severity) if severity is not None else None,
+                "possible_range": None if found is None else found.as_dict(),
             },
             "dimensions": dimensions,
             "missing_dimensions": missing,

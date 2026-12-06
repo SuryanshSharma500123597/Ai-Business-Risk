@@ -1,4 +1,9 @@
-"""Stage 3 M5: the application neither calls nor selects HGB.
+"""Stage 3 M5: the application's analysis neither calls nor selects the blocked UCI HGB.
+
+2026-12-06: the owner approved integrating the application-compatible bankruptcy models, one of
+which is a HistGradientBoosting model trained on different data. They live only in
+``ml_engine/supervised`` and run only from their own endpoint; the checks below still hold for
+everything else, including the analysis run.
 
 An import check is not enough: ``ml_engine/models.py`` defines both the Isolation Forest the
 application imports and the HGB helpers. Nothing here fits HGB or loads its artifact.
@@ -34,7 +39,12 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 HGB_NAME = re.compile(r"hgb|hist(?:oric)?_?gradient", re.IGNORECASE)
 
 #: Not application code: tests, offline research, and the HGB module itself.
-EXCLUDED = ("tests/", "external_data/", "ml_engine/hist_gradient_boosting.py")
+EXCLUDED = (
+    "tests/",
+    "external_data/",
+    "ml_engine/hist_gradient_boosting.py",
+    "ml_engine/supervised/",  # approved experimental models, separate endpoint
+)
 MODELS = "ml_engine/models.py"
 #: The only reference allowed elsewhere: a text field of the shared model-metadata contract.
 ALLOWED = {("ml_engine/contracts.py", "hist_gradient_boosting_model_type")}

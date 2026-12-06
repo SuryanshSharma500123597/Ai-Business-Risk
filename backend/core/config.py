@@ -12,7 +12,7 @@ from typing import Literal
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ProviderName = Literal["glm", "openai", "gemini", "anthropic", "ollama"]
+ProviderName = Literal["glm", "openai", "gemini", "anthropic", "ollama", "openrouter"]
 
 
 class Settings(BaseSettings):
@@ -46,6 +46,10 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr = SecretStr("")
     gemini_model: str = ""
     gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    # OpenRouter (selected with LLM_PROVIDER=openrouter): OpenAI-compatible, reasoning enabled.
+    openrouter_api_key: SecretStr = SecretStr("")
+    openrouter_model: str = "nvidia/nemotron-3-ultra-550b-a55b:free"
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
     # Legacy GLM settings, kept only so an existing .env with LLM_PROVIDER=glm still starts.
     glm_api_key: str = ""
     glm_model: str = "glm-5.3-flash"
@@ -57,6 +61,12 @@ class Settings(BaseSettings):
     # scenario translation calls the LLM. LLM_AGENT_COMMENTARY=true restores the 5 extra calls.
     llm_agent_commentary: bool = False
     ollama_base_url: str = ""
+    # One LLM request: its timeout, and how often a transient failure (timeout, dropped
+    # connection, HTTP 408/429/500/502/503/504) is retried. The wait quadruples after each
+    # attempt, starting at llm_retry_backoff_seconds and never above 8 s.
+    llm_timeout_seconds: float = Field(default=30.0, ge=1, le=120)
+    llm_max_retries: int = Field(default=2, ge=0, le=5)
+    llm_retry_backoff_seconds: float = Field(default=2.0, ge=0, le=8)
 
     fred_api_key: str = ""
 
@@ -80,6 +90,9 @@ class Settings(BaseSettings):
         if provider == "gemini":
             has_key = bool(self.gemini_api_key.get_secret_value())
             return has_key and bool(self.gemini_model) and bool(self.gemini_base_url)
+        if provider == "openrouter":
+            has_key = bool(self.openrouter_api_key.get_secret_value())
+            return has_key and bool(self.openrouter_model) and bool(self.openrouter_base_url)
         if provider == "glm":
             return bool(self.glm_api_key)
         if provider == "openai":

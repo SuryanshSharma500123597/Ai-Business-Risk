@@ -1,6 +1,6 @@
 # Quantitative Risk Engine — Formula Registry (Phase 1 freeze)
 
-> **Status note (2026-12-02).** The code's current `REGISTRY_VERSION` is **`1.2.0`** (40 metrics in 7 dimensions: financial strength 9, liquidity 5, market 8, credit 5, operational 6, concentration 3, macro 4); the text below was written for `1.0.0` and its version statements are historical. Dimension scores are the mean of the available metric scores, the default composite weights are equal (1/7 each), and severity bands are 25 / 50 / 75. Where this document and `backend/risk_engine/` differ, the code and its golden tests are authoritative. See [../PROJECT_GUIDE.md](../PROJECT_GUIDE.md#5-how-the-risk-engine-calculates-risk).
+> **Status note (2026-12-02).** The code's current `REGISTRY_VERSION` is **`1.2.0`** (40 metrics in 7 dimensions: financial strength 9, liquidity 5, market 8, credit 5, operational 6, concentration 3, macro 4); the text below was written for `1.0.0` and its version statements are historical. **Update 2026-12-06:** the code is now `3.0.0`; see §1a for the period basis and §1b for cash runway and absent inputs. Dimension scores are the mean of the available metric scores, the default composite weights are equal (1/7 each), and severity bands are 25 / 50 / 75. Where this document and `backend/risk_engine/` differ, the code and its golden tests are authoritative. See [../PROJECT_GUIDE.md](../PROJECT_GUIDE.md#5-how-the-risk-engine-calculates-risk).
 
 **Status:** Frozen at Phase 1. Pure functions in `backend/risk_engine/`. Definitions follow standard
 conventions (see [phase-0-research.md](../00_research/phase-0-research.md) §6). Every formula has a
@@ -25,6 +25,134 @@ and the recorded interpretation notes are documented in **§11–§13**.
 - **Rounding:** compute float64; store raw; round only at presentation (ratios 2 dp, percentages 1 dp,
   currency per locale). Scores stored as float, displayed as integers.
 - **Versioning:** `registry_version` bumps on any formula/band change; every output row stores it.
+
+## 1a. Period basis (registry 2.0.0, approved 2026-12-06)
+
+Implemented in `backend/risk_engine/period_basis.py`, a layer between a company's periods and the
+calculators. The calculators in `metrics/` are unchanged, so anomaly detection, SHAP and the digital
+twin read the same functions as before. The frequency used is that of the latest period.
+
+**Twelve-month flows.** For `dso`, `dio`, `dpo`, `ccc`, `debt_to_ebitda`, `roa`, `roe`,
+`rate_sensitivity`, `dscr` and `altman_z_distance`:
+
+| Data | Flow amounts (revenue, COGS, EBITDA, EBIT, net income, interest expense) | Balances |
+|---|---|---|
+| Monthly | sum of the latest 12 consecutive months | latest closing figure |
+| Quarterly | sum of the latest 4 consecutive quarters | latest closing figure |
+| Annual | the year's amount as it is, never multiplied | latest closing figure |
+
+So, for example, `dso = receivables_latest / Σ revenue (12 months) × 365`,
+`debt_to_ebitda = total_debt_latest / Σ EBITDA`, and
+`dscr = Σ EBITDA / (Σ interest_expense + st_debt_latest)`.
+
+- *Consecutive* means one period length each (monthly 24 to 37 days, quarterly 80 to 100, annual 330
+  to 400), no overlap and at most 5 days between periods; the window must cover 350 to 380 days.
+- Too little history, a gap in the window, or a flow blank in part of the window gives
+  `insufficient_history` with the reason. Nothing is scaled up from fewer periods, filled in or
+  counted as zero. A flow blank in the whole window follows the calculator's missing-input rule.
+- `ccc` is unavailable if any of its three parts is.
+- Zero and negative values follow each calculator's frozen edge rule, applied to the twelve-month
+  amounts (for example EBITDA ≤ 0 for the year scores 100 on `debt_to_ebitda`).
+- `inputs_used["period_basis"]` records the basis used.
+
+**Cash runway, revenue volatility, receivable trend.**
+
+| Indicator | Change in 2.0.0 |
+|---|---|
+| `cash_runway_months` | quarterly operating cash flow is divided by 3 before the monthly burn is read; monthly and annual are unchanged |
+| `revenue_volatility` | the calculator's `σ × √12` result is multiplied by `√(periods per year / 12)`: monthly unchanged, quarterly `σ × √4`, annual `σ` |
+| `receivable_trend` | each month's revenue is restated as a year's amount (× 12) before the DSO slope |
+
+**Separately documented changes: history requirements of §4 and §5, not previously enforced.**
+
+- `revenue_volatility` needs 24 consecutive periods with positive revenue (§4 "needs ≥24 periods").
+  Applied to every frequency, so quarterly data needs 6 years and annual data 24.
+- `receivable_trend` uses the latest 12 months only and needs 8 of them consecutive (§5 "12-mo slope",
+  "needs ≥8 periods"). Quarterly and annual data cannot reach 8 periods in 12 months, so it is always
+  unavailable for them.
+
+**Coverage.** An unavailable indicator is left out of its dimension mean, as before, so a composite
+can be *lower* because data is missing. The analysis stores which indicators were left out for lack
+of history; the API and website show them beside the score.
+
+**Versions.** `REGISTRY_VERSION = "2.0.0"`. Stored analyses are never recalculated; runs made by
+registry 1.x keep their scores, explanations, version and period-length warnings.
+Before-and-after figures: [stage4-reference-comparison.md](../04_quantitative-risk/stage4-reference-comparison.md).
+
+## 1b. Recent cash burn and absent inputs (registry 3.0.0, approved 2026-12-06)
+
+**Cash runway** = latest cash ÷ average monthly burn, where the average is taken over the **latest six
+months** of consecutive periods:
+
+| Data | Window | Monthly burn |
+|---|---|---|
+| Monthly | latest 6 months | −mean(operating cash flow) |
+| Quarterly | latest 2 quarters | −mean(operating cash flow) ÷ 3 |
+| Annual | latest year | −operating cash flow ÷ 12 |
+
+A mean of zero or more keeps the §3 rule (runway not constrained, score 5). No cash flow entered in the
+window gives `missing_input`; part of it blank, a gap or too little history gives
+`insufficient_history`. Assumptions: six months is a judgement, not a calibrated figure — long enough to
+even out one unusual month, short enough that recent deterioration is not hidden by older good months.
+It does not remove seasonality, and a deterioration shorter than six months is averaged with the months
+before it. Versions 1.x and 2.0.0 averaged all history. The digital twin's monthly runway uses the same six-month window over simulated months from twin 1.1.0 (simulation.md).
+
+**Absent inputs** (`input_requirements.py`). A result that rests on an amount never entered is
+`missing_input`: no value, no score, left out of its dimension, listed in coverage. An entered zero is
+data and is scored.
+
+| Indicator | Left out when | Kept anyway |
+|---|---|---|
+| `fx_exposure_score` | no FX exposure entered | |
+| `commodity_exposure_score` | no commodity exposure entered | |
+| `single_source_flags` | no supplier shares entered | |
+| `quick_ratio` | inventory not entered | zero current liabilities (surplus rule) |
+| `rate_sensitivity`, `debt_to_equity`, `debt_to_ebitda` | no total debt and not both parts | EBITDA or equity ≤ 0 (scored 100) |
+| `dscr` | interest expense or short-term debt not entered | earnings do not cover even the entered part |
+| `cash_runway_months` | recent operating cash flow not entered | |
+
+`rate_sensitivity` now takes the sum of short- and long-term debt when no total is entered.
+
+**Still assumption-based, unchanged and disclosed:** floating-rate share 50% when not entered,
+`opex_rigidity` 0.5, `gdp_sensitivity` sector elasticity, pass-through 0.3, Altman's zero substitutes
+for absent net income, revenue or equity (these raise risk), and `st_obligation_coverage` using current
+liabilities when short-term debt is absent (the more demanding figure).
+
+**Leaving an indicator out is not conservative.** The dimension averages what remains, so a score can
+move either way, and is often lower than with complete data. Such a score is partial: it must carry its
+coverage and is not evidence of lower risk (Stage 4 audit, follow-up point 2; owner decision open).
+
+## 1c. Possible range of an incomplete score (approved 2026-12-06, Option B)
+
+`score_range.py`. A derived reading of a run's own scores and coverage: **no score, band, weight or the
+registry version changes**.
+
+For a dimension with `n` scored indicators of mean `S`, and `k` left out for lack of data
+(`missing_input` or `insufficient_history`):
+
+```text
+low  = (n·S + 0·k)   / (n + k)
+high = (n·S + 100·k) / (n + k)
+```
+
+A dimension with nothing scored but something left out runs from 0 to 100. The composite bounds are the
+weighted means of the dimension bounds, using the run's own weights over every dimension that has
+`n + k > 0`.
+
+- The only assumption is the scale: a left-out indicator could have scored anything from 0 to 100. Nothing
+  is filled in or chosen within the range. The calculated score always lies inside it.
+- If the two bounds fall in different severity categories, **no category is assigned** (API: `severity`
+  `null` or `""`). If they fall in the same one, that category holds.
+- Only a run with nothing left out is **comparable**: only those are ranked on the dashboard, and a change
+  between two runs is shown only when both are.
+- Runs made before registry 3.0.0 did not record everything left out: they get no range, keep their stored
+  category, and are treated as of unknown completeness (not ranked, no change calculated).
+
+**What the range does not cover:** fixed assumptions and substitutes inside scored indicators (floating-rate
+share, opex rigidity, sector sensitivity, pass-through, Altman substitutes, current liabilities for absent
+short-term debt); market and economic series the application never connects; listed-company measures. It
+is not a confidence interval and says nothing about which value is likely. A complete company's score need
+not fall inside it if supplying the data would also change an indicator that was scored on a substitute.
 
 ## 2. Dimension: Financial Strength
 

@@ -1,0 +1,17 @@
+cik,company,dataset_bankruptcy_date,first_8k_item_1_03,petition_date_in_8k,days_dataset_after_petition,finding
+1134016,Midwest Generation LLC,2012-12-21,2012-12-21,2012-12-17,4,confirmed
+1394954,GT Advanced Technologies,2014-10-10,2014-10-10,2014-10-06,4,confirmed
+728249,Interphase,2015-10-01,2015-10-01,2015-09-30,1,confirmed (Chapter 7)
+77159,Penn Virginia,2016-05-12,2016-05-12,2016-05-12,0,confirmed (Chapter 11; dataset chapter blank)
+776008,Rock Creek Pharmaceuticals,2016-09-28,2016-09-28,2016-09-27,1,confirmed (Chapter 7)
+1171014,Cosi,2016-09-28,2016-09-28,2016-09-28,0,confirmed
+1657853,Hertz Global,2020-05-26,2020-05-26,2020-05-22,4,confirmed
+902274,Libbey,2020-06-01,2020-06-01,2020-06-01,0,confirmed
+1458891,Noble Corp,2020-07-31,2020-07-31,2020-07-31,0,confirmed
+866439,DarkPulse,2023-07-10,2023-07-10,,,"NOT the registrant: UK winding-up order against its subsidiary Optilan (28 June 2023)"
+874292,ADDvantage Technologies,2024-02-01,2024-02-01,2024-01-31,1,confirmed (Chapter 7)
+1172631,Sunworks,2024-02-06,2024-02-06,2024-02-05,1,confirmed (Chapter 7)
+1078207,Nautilus / Bowflex,2024-03-05,2024-03-05,2024-03-04,1,confirmed
+1277250,Charge Enterprises,2024-03-12,2024-03-12,2024-03-07,5,confirmed
+1431959,Meta Materials,2024-08-09,2024-08-09,2024-08-09,0,confirmed (Chapter 7)
+1098880,IntelGenx Technologies,2025-02-28,2025-02-28,2025-02-28,0,confirmed (Chapter 7)

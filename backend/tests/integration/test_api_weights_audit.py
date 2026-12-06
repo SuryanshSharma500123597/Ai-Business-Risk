@@ -97,7 +97,7 @@ def test_custom_weights_change_the_composite(api_client: TestClient, make_user: 
     default = composite()
     custom = composite(weights_id=weights_id)
     assert custom["weights_version"] == f"weights:{weights_id}"
-    assert default["weights_version"] == "1.2.0"
+    assert default["weights_version"] == "3.0.0"
     assert custom["weights_used"]["liquidity"] > default["weights_used"]["liquidity"]
     assert custom["score"] != default["score"]
 

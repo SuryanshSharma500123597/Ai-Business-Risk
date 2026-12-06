@@ -508,6 +508,12 @@ def results() -> dict[str, Any]:
                 auth=AUTH_INTRUDER, tests=fails(404, "NOT_FOUND")),
         request("Risks without token", "GET", "/api/v1/analyses/{{analysis_id}}/risks", auth=None,
                 tests=fails(401, "UNAUTHORIZED")),
+        request("Bankruptcy models (experimental)", "GET",
+                "/api/v1/analyses/{{analysis_id}}/bankruptcy-models", tests="\n".join([
+                    status(200), has_keys("experimental", "status", "models", "limitations"),
+                    'pm.test("marked experimental", () => '
+                    "pm.expect(pm.response.json().experimental).to.be.true);",
+                ])),
         request("Anomalies (ML on)", "GET", "/api/v1/analyses/{{analysis_id}}/anomalies",
                 tests="\n".join([
                     status(200), has_keys("enabled", "items"),
@@ -1053,7 +1059,44 @@ def explanations() -> dict[str, Any]:
                 tests=fails(401, "UNAUTHORIZED")),
         request("Explanations malformed id", "GET", "/api/v1/analyses/not-a-uuid/explanations",
                 tests=fails(404, "NOT_FOUND")),
+        *intelligence(),
     ])
+
+
+def intelligence() -> list[dict[str, Any]]:
+    """Specialist findings, the grounded explanation and the what-if endpoints."""
+    base = "/api/v1/analyses/{{analysis_id}}"
+    return [
+        request("Specialist findings", "GET", base + "/findings", tests="\n".join([
+            status(200), has_keys("items"),
+            'pm.test("one finding per specialist, in order", () => pm.expect('
+            'pm.response.json().items.map(i => i.agent))'
+            '.to.eql(["financial", "market", "operational", "macro"]));',
+        ])),
+        request("Grounded explanation", "POST", base + "/ai-explanation", tests="\n".join([
+            status(200), has_keys("source", "facts", "sections", "disclaimer"),
+            'pm.test("AI text or the labelled fallback", () => pm.expect(["ai", "deterministic"])'
+            ".to.include(pm.response.json().source));",
+        ])),
+        request("What-if options", "GET", base + "/counterfactuals",
+                tests="\n".join([status(200), has_keys("levers", "baseline_breaches")])),
+        request("What-if comparison", "POST", base + "/counterfactuals",
+                body={"changes": {"opex_change_pct": -6}}, tests="\n".join([
+                    status(200), has_keys("indicators", "warnings", "label"),
+                ])),
+        request("What-if outside the range", "POST", base + "/counterfactuals",
+                body={"changes": {"opex_change_pct": -50}},
+                tests=fails(422, "VALIDATION_ERROR")),
+        request("Minimum intervention", "POST", base + "/minimum-intervention",
+                body={"goal": {"type": "target", "metric": "final_cash", "value": 1e15}},
+                tests="\n".join([
+                    status(200), has_keys("status", "explanation", "method_note"),
+                    'pm.test("an unreachable goal is not feasible", () => pm.expect('
+                    'pm.response.json().status).to.eql("not_feasible"));',
+                ])),
+        request("Findings as intruder", "GET", base + "/findings", auth=AUTH_INTRUDER,
+                tests=fails(404, "NOT_FOUND")),
+    ]
 
 
 def audit() -> dict[str, Any]:

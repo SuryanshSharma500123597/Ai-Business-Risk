@@ -77,3 +77,11 @@ env/
 /data/processed/kaggle/*/anomaly_scores.csv
 /data/processed/kaggle/financial-statements/risk_reports.json
 /data/processed/v4finbench_runs/
+
+# research model binaries (regenerate: python -m backend.external_data.supervised.run uci_taiwanese)
+/data/models/supervised/**/*.joblib
+/data/models/application/**/*.joblib
+# supervised research outputs and model metadata: source licence (OpenFundex) unverified, keep local
+/data/models/application/
+/data/models/supervised/
+/data/processed/supervised/

@@ -1,0 +1,53 @@
+{
+ "annual_statements_rows": 55393,
+ "companies": 8894,
+ "companies_with_a_dated_label_but_no_confirmed_event": 143,
+ "new_event_list_only": {
+  "rows": 50775,
+  "companies": 8515,
+  "positive_companies": 334,
+  "train": {
+   "rows": 24169,
+   "positive_companies": 130
+  },
+  "validation": {
+   "rows": 6529,
+   "positive_companies": 69
+  },
+  "test": {
+   "rows": 13275,
+   "positive_companies": 115
+  },
+  "filed_after_used_test": {
+   "rows": 180,
+   "positives": 1,
+   "last_filing": "2025-06-30"
+  }
+ },
+ "union_with_sec_review": {
+  "rows": 50778,
+  "companies": 8516,
+  "positive_companies": 339,
+  "train": {
+   "rows": 24171,
+   "positive_companies": 132
+  },
+  "validation": {
+   "rows": 6530,
+   "positive_companies": 70
+  },
+  "test": {
+   "rows": 13275,
+   "positive_companies": 116
+  },
+  "filed_after_used_test": {
+   "rows": 180,
+   "positives": 1,
+   "last_filing": "2025-06-30"
+  }
+ },
+ "event_companies_with_no_statement_here": {
+  "companies": 92,
+  "events_2009_onwards": 80
+ }
+}

@@ -12,7 +12,9 @@ Three tools, one per approved backing in the frozen architecture
   operation it performs is mapping the engine's outputs into the
   tool-output models unchanged);
 - ``compute_altman_z`` (agent ``financial``) — delegates to the existing
-  ``calc_altman_z`` implementation verbatim.
+  ``calc_altman_z`` implementation.
+
+Period-sensitive indicators go through ``risk_engine.period_basis``, as in the engine.
 
 Rules carried over from the approved M3 plan:
 
@@ -67,6 +69,7 @@ from backend.data_engine.contracts import (
     CompanyProfile,
     PeriodFinancials,
 )
+from backend.risk_engine import input_requirements, period_basis
 from backend.risk_engine.contracts import (
     REGISTRY_VERSION,
     MetricResult,
@@ -74,15 +77,9 @@ from backend.risk_engine.contracts import (
     RiskEngineMarketInputs,
 )
 from backend.risk_engine.metrics import (
-    calc_altman_z,
     calc_beta,
-    calc_cash_runway_months,
-    calc_ccc,
     calc_cr1_buckets,
     calc_cr3_buckets,
-    calc_dio,
-    calc_dpo,
-    calc_dso,
     calc_equity_volatility,
     calc_es_95,
     calc_gdp_sensitivity,
@@ -91,8 +88,6 @@ from backend.risk_engine.metrics import (
     calc_macro_fx_volatility,
     calc_opex_rigidity,
     calc_rate_environment,
-    calc_receivable_trend,
-    calc_revenue_volatility,
     calc_var_95,
 )
 from backend.risk_engine.registry import FormulaRegistry, build_default_registry
@@ -317,23 +312,11 @@ def _calculate_metric(
     cannot carry share lists), and market/macro legs default to ``None`` so
     the calculators emit their own typed missing-data statuses.
     """
-    if metric_id == "dso":
-        return calc_dso(latest_period)
-    if metric_id == "dpo":
-        return calc_dpo(latest_period)
-    if metric_id == "ccc":
-        # Engine-exact: ccc consumes the three component values, never periods.
-        return calc_ccc(
-            calc_dso(latest_period).value,
-            calc_dio(latest_period).value,
-            calc_dpo(latest_period).value,
+    if metric_id in period_basis.PERIOD_SENSITIVE:
+        periods = input_requirements.with_derived_debt(metric_id, history)
+        return input_requirements.checked(
+            metric_id, periods, period_basis.calculate(metric_id, periods, profile)
         )
-    if metric_id == "receivable_trend":
-        return calc_receivable_trend(history)
-    if metric_id == "revenue_volatility":
-        return calc_revenue_volatility(history)
-    if metric_id == "cash_runway_months":
-        return calc_cash_runway_months(latest_period, history=history)
     if metric_id == "hhi":
         return calc_hhi_buckets(latest_period)
     if metric_id == "cr1":
@@ -546,11 +529,11 @@ def compute_altman_z(inp: ComputeAltmanZInput) -> AltmanResult:
         )
 
     dataset = _validated_dataset(inp.financials)
-    latest_period = dataset.periods[-1].model_dump(mode="python")
+    history = [period.model_dump(mode="python") for period in dataset.periods]
     profile = dataset.profile.model_dump(mode="python")
-    period_end = str(latest_period.get("period_end", ""))
+    period_end = str(history[-1].get("period_end", ""))
 
-    raw = calc_altman_z(latest_period, profile, inp.market_equity)
+    raw = period_basis.calculate_altman(history, profile, inp.market_equity)
     computed = raw.inputs_used.get("variant")
     if computed is not None and str(computed) != _ALTMAN_VARIANT_LABELS[inp.variant]:
         raise AppError(

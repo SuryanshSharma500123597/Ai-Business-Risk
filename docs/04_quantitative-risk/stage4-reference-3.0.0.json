@@ -1,0 +1,7116 @@
+{
+ "cases": {
+  "reference 1001 monthly 24": {
+   "registry_version": "3.0.0",
+   "composite": 33.102340268056764,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 22.96101333333333,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 26.625493101144713,
+     "available": 4,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 57.52615220216177,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.864803483155681,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 23.302836702724143,
+     "available": 4,
+     "total": 8
+    },
+    "operational": {
+     "score": 32.4360830538777,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 29.876895768819306,
+     "score": 45.24620846236139,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 4.279622852103496,
+     "score": 74.80251431931003,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 1.663146490591595,
+     "score": 73.91235672938937,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 1.994778938104325,
+     "score": 63.37684218246396,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 3.4582007536365387,
+     "score": 69.19312264488582,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.5097869032766736,
+     "score": 15.293607098300209,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.660474859636685,
+     "score": 31.604748596366854,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.0753769911640876,
+     "score": 68.11557522089781,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.0821440815177923,
+     "score": 76.19039456548052,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.71173217228144,
+     "score": 14.324017415778403,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.9878341548267529,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.1807675042653436,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 3.1699120515617016,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.5675697602886502,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 10.056948219953284,
+     "score": 20.07593095993771,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 19.85156188821914,
+     "score": 33.13541585095886,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": 4.180433493922553,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 47.872026159409465,
+     "score": 37.872026159409465,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.17262772,
+     "score": 19.525544000000004,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": -8.943894576001262e-16,
+     "score": 25.0,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": 2.267382775114605,
+     "score": 24.104402245169375,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 61.233440436135375,
+     "score": 40.82229362409025,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 51.304537422276645,
+     "score": 22.898487525907786,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 57.800929173268194,
+     "score": 57.800929173268194,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.19047393999999998,
+     "score": 23.094787999999998,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.1701277,
+     "score": 19.02554,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.24445,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.598575,
+     "score": 29.857499999999998,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "accepted"
+  },
+  "1001 monthly 36": {
+   "registry_version": "3.0.0",
+   "composite": 33.031359770020984,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 26.702751666666664,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 27.931989175474424,
+     "available": 4,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 55.0258066353959,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.0,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 21.15646181959301,
+     "available": 4,
+     "total": 8
+    },
+    "operational": {
+     "score": 32.4025090930169,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 29.876895768819296,
+     "score": 45.24620846236141,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 4.222097453543787,
+     "score": 75.18601697637476,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 1.7853677122097056,
+     "score": 73.09754858526863,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 2.0185858589693564,
+     "score": 63.17845117525536,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 3.467012336289849,
+     "score": 69.16558644909422,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.4986124884653694,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.641548296380028,
+     "score": 31.41548296380028,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.292615667962413,
+     "score": 62.68460830093967,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.2474164319453118,
+     "score": 60.25835680546882,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 3.0199482905965365,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 2.2473393055161166,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.3859652849393354,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 4.196495519911871,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.8187801665281338,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 10.011435323925767,
+     "score": 20.015247098567688,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 13.457950134853261,
+     "score": 24.610600179804347,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": 4.522757897922498,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 47.53146555307696,
+     "score": 37.53146555307696,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.20550688,
+     "score": 26.101376000000002,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": 1.7887789152002524e-15,
+     "score": 25.000000000000004,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": 2.296551172199081,
+     "score": 23.09511514882073,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 60.79782700433044,
+     "score": 40.53188466955363,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 50.93955800164469,
+     "score": 23.020147332785104,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 57.38973455576271,
+     "score": 57.38973455576271,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.19236644,
+     "score": 23.473288,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.191841275,
+     "score": 23.368255,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.28775,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.6674,
+     "score": 36.74,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "accepted"
+  },
+  "1001 quarterly from 36 months": {
+   "registry_version": "3.0.0",
+   "composite": 33.332041308383246,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 26.702751666666664,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 28.909318900632563,
+     "available": 3,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 55.76776040557593,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.0,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 21.541949092790677,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 32.4025090930169,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 29.876895768819296,
+     "score": 45.24620846236141,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 4.166823652569586,
+     "score": 75.55450898286944,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 1.6248600874100156,
+     "score": 74.16759941726656,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 2.0185858589693564,
+     "score": 63.17845117525536,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 3.467012336289849,
+     "score": 69.16558644909422,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.4986124884653694,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.641548296380028,
+     "score": 31.41548296380028,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.083054024237308,
+     "score": 67.9236493940673,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.2474164319453118,
+     "score": 60.25835680546882,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 3.0199482905965365,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 2.2473393055161166,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.3859652849393354,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 4.196495519911871,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.8187801665281338,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 10.011435323925767,
+     "score": 20.015247098567688,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 13.457950134853261,
+     "score": 24.610600179804347,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 47.53146555307696,
+     "score": 37.53146555307696,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.20550688,
+     "score": 26.101376000000002,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": 2.296551172199081,
+     "score": 23.09511514882073,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 60.79782700433044,
+     "score": 40.53188466955363,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 50.93955800164469,
+     "score": 23.020147332785104,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 57.38973455576271,
+     "score": 57.38973455576271,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.19236644,
+     "score": 23.473288,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.191841275,
+     "score": 23.368255,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.28775,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.6674,
+     "score": 36.74,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs monthly periods; the latest periods are quarterly"
+  },
+  "1001 annual from 36 months": {
+   "registry_version": "3.0.0",
+   "composite": 33.343517331227325,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 26.702751666666664,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 28.909318900632563,
+     "available": 3,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 55.84809256548447,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.0,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 21.541949092790677,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 32.4025090930169,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 29.876895768819296,
+     "score": 45.24620846236141,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 4.142973311042572,
+     "score": 75.71351125971619,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 1.6034038244137798,
+     "score": 74.3106411705748,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 2.0185858589693564,
+     "score": 63.17845117525536,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 3.467012336289849,
+     "score": 69.16558644909422,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.4986124884653694,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.641548296380028,
+     "score": 31.41548296380028,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.0662162078764323,
+     "score": 68.3445948030892,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.2474164319453118,
+     "score": 60.25835680546882,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 3.0199482905965365,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 2.2473393055161166,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.3859652849393354,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 4.196495519911871,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.8187801665281338,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 10.011435323925767,
+     "score": 20.015247098567688,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 13.457950134853261,
+     "score": 24.610600179804347,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 47.53146555307696,
+     "score": 37.53146555307696,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.20550688,
+     "score": 26.101376000000002,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": 2.296551172199081,
+     "score": 23.09511514882073,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 60.79782700433044,
+     "score": 40.53188466955363,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 50.93955800164469,
+     "score": 23.020147332785104,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 57.38973455576271,
+     "score": 57.38973455576271,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.19236644,
+     "score": 23.473288,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.191841275,
+     "score": 23.368255,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.28775,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.6674,
+     "score": 36.74,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs at least 12 monthly periods; this company has 3"
+  },
+  "reference 1002 monthly 24": {
+   "registry_version": "3.0.0",
+   "composite": 33.73878118469341,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 24.296386666666663,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 29.789178017459683,
+     "available": 4,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 50.38102150859292,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 17.548195331888326,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 23.824921400665623,
+     "available": 4,
+     "total": 8
+    },
+    "operational": {
+     "score": 35.33176536758066,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 35.47612317068192,
+     "score": 34.047753658636154,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 9.445709460304789,
+     "score": 47.771452698476054,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 3.540096346515294,
+     "score": 61.39935768989804,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 4.171977309683498,
+     "score": 47.18681793544335,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 8.458607646754585,
+     "score": 53.689692437844045,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.8709980462950477,
+     "score": 26.12994138885143,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.600729981594933,
+     "score": 31.00729981594933,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 1.998846165949544,
+     "score": 70.0288458512614,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 0.9924795184853523,
+     "score": 82.16803210097652,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.2310972774359015,
+     "score": 21.533540838461477,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.6683893275337593,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.00793994846531,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 1.6264188059673281,
+     "score": 26.207435820980155,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.0836148606433564,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 10.034741324257014,
+     "score": 20.04632176567602,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 21.44002287773986,
+     "score": 35.25336383698648,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": 4.891661493715628,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 50.76645276376823,
+     "score": 40.76645276376823,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.15514174,
+     "score": 16.028348,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": 2.9812981920004205e-16,
+     "score": 25.0,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": 1.8842407632545624,
+     "score": 37.3619113060705,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 67.03473238182097,
+     "score": 44.68982158788065,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 43.4150212876737,
+     "score": 26.584978712326297,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 74.3861638579155,
+     "score": 69.590775905277,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.18062508,
+     "score": 21.125016,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.17420829999999998,
+     "score": 19.841659999999997,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.27807499999999996,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.630475,
+     "score": 33.0475,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "accepted"
+  },
+  "1002 monthly 36": {
+   "registry_version": "3.0.0",
+   "composite": 33.0983131321197,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 27.069964333333335,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 34.201338420930796,
+     "available": 4,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 43.60736087598477,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 15.814595938494238,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 20.333316173823583,
+     "available": 4,
+     "total": 8
+    },
+    "operational": {
+     "score": 35.66161618227118,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 35.476123170681916,
+     "score": 34.04775365863617,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 10.477038696936,
+     "score": 43.091845212256,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 5.331656851290366,
+     "score": 49.45562099139756,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 5.066511582524212,
+     "score": 41.223256116505254,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 12.215195815226917,
+     "score": 42.956583385065954,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 1.1960798105179975,
+     "score": 34.90199526294994,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.6357741661335026,
+     "score": 31.357741661335027,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 3.1106092617487926,
+     "score": 43.61738422814009,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.1318593263242303,
+     "score": 71.81406736757698,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.4059076112350577,
+     "score": 18.911385831474135,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.7900052992830864,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.0671217865012934,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 1.8279468713000984,
+     "score": 20.16159386099705,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.5997968305636254,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 10.99994852147075,
+     "score": 21.333264695294336,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 7.309686752150727,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": 4.939029693489758,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 51.45051798838301,
+     "score": 41.45051798838301,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.26337518,
+     "score": 36.6718975,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": 0.0,
+     "score": 25.0,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": 1.990563086154669,
+     "score": 33.68293819534017,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 67.93800859607894,
+     "score": 45.292005730719296,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 44.0000278160401,
+     "score": 25.999972183959898,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 75.38849876842185,
+     "score": 70.2589991789479,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.1870936,
+     "score": 22.41872,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.19778696499999998,
+     "score": 24.557392999999998,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.3186,
+     "score": 22.325,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.643275,
+     "score": 34.32750000000001,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "accepted"
+  },
+  "1002 quarterly from 36 months": {
+   "registry_version": "3.0.0",
+   "composite": 33.83693447744111,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 27.069964333333335,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 37.268451227907725,
+     "available": 3,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 45.5994920949832,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 15.814595938494238,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 20.44442156509811,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 35.66161618227118,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 35.47612317068193,
+     "score": 34.04775365863614,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 9.862669360499618,
+     "score": 45.68665319750191,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 4.593736044307112,
+     "score": 54.37509303795259,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 5.066511582524212,
+     "score": 41.223256116505254,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 12.215195815226917,
+     "score": 42.956583385065954,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 1.1960798105179975,
+     "score": 34.90199526294994,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.6357741661335026,
+     "score": 31.357741661335027,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.638708593307,
+     "score": 54.03228516732501,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.1318593263242303,
+     "score": 71.81406736757698,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.4059076112350577,
+     "score": 18.911385831474135,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.7900052992830864,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.0671217865012934,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 1.8279468713000984,
+     "score": 20.16159386099705,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.5997968305636254,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 10.99994852147075,
+     "score": 21.333264695294336,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 7.309686752150727,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 51.45051798838301,
+     "score": 41.45051798838301,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.26337518,
+     "score": 36.6718975,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": 1.990563086154669,
+     "score": 33.68293819534017,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 67.93800859607894,
+     "score": 45.292005730719296,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 44.0000278160401,
+     "score": 25.999972183959898,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 75.38849876842185,
+     "score": 70.2589991789479,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.1870936,
+     "score": 22.41872,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.19778696499999998,
+     "score": 24.557392999999998,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.3186,
+     "score": 22.325,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.643275,
+     "score": 34.32750000000001,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs monthly periods; the latest periods are quarterly"
+  },
+  "1002 annual from 36 months": {
+   "registry_version": "3.0.0",
+   "composite": 33.83192759838357,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 27.069964333333335,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 37.268451227907725,
+     "available": 3,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 45.564443941580414,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 15.814595938494238,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 20.44442156509811,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 35.66161618227118,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 35.47612317068192,
+     "score": 34.047753658636154,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 9.910353036236149,
+     "score": 45.44823481881926,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 4.61358258555276,
+     "score": 54.2427827629816,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 5.066511582524212,
+     "score": 41.223256116505254,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 12.215195815226917,
+     "score": 42.956583385065954,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 1.1960798105179975,
+     "score": 34.90199526294994,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.6357741661335026,
+     "score": 31.357741661335027,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.6364967823858567,
+     "score": 54.087580440353584,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.1318593263242303,
+     "score": 71.81406736757698,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.4059076112350577,
+     "score": 18.911385831474135,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.7900052992830864,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.0671217865012934,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 1.8279468713000984,
+     "score": 20.16159386099705,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.5997968305636254,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 10.99994852147075,
+     "score": 21.333264695294336,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 7.309686752150727,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 51.45051798838301,
+     "score": 41.45051798838301,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.26337518,
+     "score": 36.6718975,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": 1.990563086154669,
+     "score": 33.68293819534017,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 67.93800859607894,
+     "score": 45.292005730719296,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 44.0000278160401,
+     "score": 25.999972183959898,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 75.38849876842185,
+     "score": 70.2589991789479,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.1870936,
+     "score": 22.41872,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.19778696499999998,
+     "score": 24.557392999999998,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.3186,
+     "score": 22.325,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.643275,
+     "score": 34.32750000000001,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs at least 12 monthly periods; this company has 3"
+  },
+  "reference 1003 monthly 24": {
+   "registry_version": "3.0.0",
+   "composite": 35.75592277531015,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 32.072023333333334,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 34.135899804148956,
+     "available": 4,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 52.70124647062452,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.15338881330048,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 26.725289708339545,
+     "available": 4,
+     "total": 8
+    },
+    "operational": {
+     "score": 36.5036112974242,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 32.94679327188852,
+     "score": 39.10641345622297,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 6.06296976627859,
+     "score": 64.68515116860705,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 2.6865949197068697,
+     "score": 67.0893672019542,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 2.437389720270945,
+     "score": 59.688418997742126,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 4.639469612282777,
+     "score": 65.50165746161632,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.7177227955526692,
+     "score": 21.531683866580074,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.703950507867333,
+     "score": 32.03950507867333,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.443914935848856,
+     "score": 58.9021266037786,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.1923310559955396,
+     "score": 65.76689440044605,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.9488703955665065,
+     "score": 10.766944066502402,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 2.1603921326491786,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.2076172315552325,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 2.5821943961224507,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.3933767135011317,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 13.008787651030739,
+     "score": 24.011716868040985,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 19.111063968291557,
+     "score": 32.14808529105541,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": 8.580452224753929,
+     "score": 30.741356674261787,
+     "status": "valid"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 59.34483220248674,
+     "score": 49.34483220248674,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.22123292,
+     "score": 29.246584,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": 2.3850385536003364e-15,
+     "score": 25.000000000000004,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": 2.0116819108922477,
+     "score": 32.952183014109075,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 73.24243443839038,
+     "score": 48.828289625593584,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 47.56148893496647,
+     "score": 24.146170355011176,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 85.02577770591066,
+     "score": 76.68385180394044,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.17181678,
+     "score": 19.363356000000003,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.223877225,
+     "score": 29.775445000000005,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.33015,
+     "score": 23.76875,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.721375,
+     "score": 42.671875,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "accepted"
+  },
+  "1003 monthly 36": {
+   "registry_version": "3.0.0",
+   "composite": 34.51741926047597,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 24.943086333333333,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 31.760747520746893,
+     "available": 4,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 56.26308257167267,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 15.06316819653956,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 23.25604414324884,
+     "available": 4,
+     "total": 8
+    },
+    "operational": {
+     "score": 35.335806057790485,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 32.94679327188852,
+     "score": 39.10641345622297,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 6.221880830196082,
+     "score": 63.89059584901959,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 2.3227325656783027,
+     "score": 69.51511622881131,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 2.474033060169214,
+     "score": 59.38305783192322,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 4.8114012055141995,
+     "score": 64.96437123276813,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.750533818860214,
+     "score": 22.51601456580642,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.624227539518823,
+     "score": 31.24227539518823,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 1.9910629827214639,
+     "score": 70.2234254319634,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 0.9421029026997384,
+     "score": 85.52647315335078,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.517153829637061,
+     "score": 17.242692555444087,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.8489584843734792,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.0415300694931369,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 1.897561719091543,
+     "score": 18.07314842725371,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.7148213874143492,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 7.970101086364901,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 11.849960709971542,
+     "score": 22.466614279962055,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": 8.5191874310111,
+     "score": 30.5575622930333,
+     "status": "valid"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 57.595115938982296,
+     "score": 47.595115938982296,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.18856098000000002,
+     "score": 22.712196000000006,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": -1.4906490960002102e-15,
+     "score": 25.0,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": 2.0468389016382478,
+     "score": 31.735678144005266,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 71.08296285578912,
+     "score": 47.388641903859416,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 46.15919142029745,
+     "score": 24.61360285990085,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 82.51888737447396,
+     "score": 75.01259158298264,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.1366209,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.19019629500000002,
+     "score": 23.039259000000005,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.28835,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.6179,
+     "score": 31.790000000000003,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "accepted"
+  },
+  "1003 quarterly from 36 months": {
+   "registry_version": "3.0.0",
+   "composite": 34.50325974305308,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 24.943086333333333,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 34.014330027662524,
+     "available": 3,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 56.344222826058314,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 15.06316819653956,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 20.82220475998735,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 35.335806057790485,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 32.94679327188853,
+     "score": 39.10641345622294,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 6.082170931044236,
+     "score": 64.58914534477881,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 2.28166448043289,
+     "score": 69.78890346378074,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 2.474033060169214,
+     "score": 59.38305783192322,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 4.8114012055141995,
+     "score": 64.96437123276813,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.750533818860214,
+     "score": 22.51601456580642,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.624227539518823,
+     "score": 31.24227539518823,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.000745960371776,
+     "score": 69.9813509907056,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 0.9421029026997384,
+     "score": 85.52647315335078,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.517153829637061,
+     "score": 17.242692555444087,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.8489584843734792,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.0415300694931369,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 1.897561719091543,
+     "score": 18.07314842725371,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.7148213874143492,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 7.970101086364901,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 11.849960709971542,
+     "score": 22.466614279962055,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 57.595115938982296,
+     "score": 47.595115938982296,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.18856098000000002,
+     "score": 22.712196000000006,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": 2.0468389016382478,
+     "score": 31.735678144005266,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 71.08296285578912,
+     "score": 47.388641903859416,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 46.15919142029745,
+     "score": 24.61360285990085,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 82.51888737447396,
+     "score": 75.01259158298264,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.1366209,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.19019629500000002,
+     "score": 23.039259000000005,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.28835,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.6179,
+     "score": 31.790000000000003,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs monthly periods; the latest periods are quarterly"
+  },
+  "1003 annual from 36 months": {
+   "registry_version": "3.0.0",
+   "composite": 34.541538667228416,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 24.943086333333333,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 34.014330027662524,
+     "available": 3,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 56.61217529528568,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 15.06316819653956,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 20.82220475998735,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 35.335806057790485,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 32.946793271888524,
+     "score": 39.10641345622295,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 5.965148611518744,
+     "score": 65.17425694240627,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 2.1839659828501627,
+     "score": 70.44022678099891,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 2.474033060169214,
+     "score": 59.38305783192322,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 4.8114012055141995,
+     "score": 64.96437123276813,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.750533818860214,
+     "score": 22.51601456580642,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.624227539518823,
+     "score": 31.24227539518823,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 1.9537404680437487,
+     "score": 71.15648829890628,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 0.9421029026997384,
+     "score": 85.52647315335078,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.517153829637061,
+     "score": 17.242692555444087,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.8489584843734792,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.0415300694931369,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 1.897561719091543,
+     "score": 18.07314842725371,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.7148213874143492,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 7.970101086364901,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 11.849960709971542,
+     "score": 22.466614279962055,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 57.595115938982296,
+     "score": 47.595115938982296,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.18856098000000002,
+     "score": 22.712196000000006,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": 2.0468389016382478,
+     "score": 31.735678144005266,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 71.08296285578912,
+     "score": 47.388641903859416,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 46.15919142029745,
+     "score": 24.61360285990085,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 82.51888737447396,
+     "score": 75.01259158298264,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.1366209,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.19019629500000002,
+     "score": 23.039259000000005,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.28835,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.6179,
+     "score": 31.790000000000003,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs at least 12 monthly periods; this company has 3"
+  },
+  "reference 1004 monthly 24": {
+   "registry_version": "3.0.0",
+   "composite": 34.53703866303409,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 23.454853666666665,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 30.38102420855102,
+     "available": 4,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 56.26560207012441,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.822840011329953,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 25.211510073263813,
+     "available": 4,
+     "total": 8
+    },
+    "operational": {
+     "score": 37.62344061130282,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 29.384773652985913,
+     "score": 46.23045269402817,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 5.757810786016817,
+     "score": 66.21094606991592,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 2.3747348242603104,
+     "score": 69.16843450493127,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 2.6084684904246203,
+     "score": 58.26276257979483,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 4.53003393671272,
+     "score": 65.84364394777275,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.5683302736618628,
+     "score": 17.049908209855886,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.7019853577768886,
+     "score": 32.019853577768885,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.2218081902575113,
+     "score": 64.45479524356222,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 0.9177556729476538,
+     "score": 87.14962180348975,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.725719996223349,
+     "score": 14.114200056649766,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.9318622045347258,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.0808174266284272,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 2.0875383237407923,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.3301118471477587,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 5.878331821463585,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 18.412679900730144,
+     "score": 31.216906534306858,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": 8.209711252916133,
+     "score": 29.6291337587484,
+     "status": "valid"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 57.224323336452024,
+     "score": 47.224323336452024,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.17626776,
+     "score": 20.253552,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": -2.9812981920004205e-16,
+     "score": 25.0,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": 2.1245641987149657,
+     "score": 29.046221497752047,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 75.59143866671309,
+     "score": 50.3942924444754,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 44.129744467261126,
+     "score": 25.870255532738874,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 88.68601753590397,
+     "score": 79.12401169060264,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.17676042,
+     "score": 20.352084,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.172022805,
+     "score": 19.404561,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.256925,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.6095999999999999,
+     "score": 30.959999999999994,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "accepted"
+  },
+  "1004 monthly 36": {
+   "registry_version": "3.0.0",
+   "composite": 34.575064581328206,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 27.886095666666666,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 29.534224225543483,
+     "available": 4,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 53.86546036499131,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.0,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 24.520759779789543,
+     "available": 4,
+     "total": 8
+    },
+    "operational": {
+     "score": 38.218912032306484,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 29.384773652985913,
+     "score": 46.23045269402817,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 5.790116221388679,
+     "score": 66.04941889305661,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 2.5011017035932297,
+     "score": 68.3259886427118,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 2.7334662904795133,
+     "score": 57.221114246004056,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 4.768481500858618,
+     "score": 65.09849530981683,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.5743612632422899,
+     "score": 17.230837897268696,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.6827868527451266,
+     "score": 31.827868527451265,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.35819790847981,
+     "score": 61.04505228800475,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.1324008521342042,
+     "score": 71.75991478657959,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 3.2605725701327537,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 2.360871089163645,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.3963579798010417,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 3.0794127894098846,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.4505804965464448,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 9.850097832210487,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 14.81846499067161,
+     "score": 26.424619987562146,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": 8.886139710532007,
+     "score": 31.65841913159602,
+     "status": "valid"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 56.81772547819496,
+     "score": 46.81772547819496,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.17068228000000002,
+     "score": 19.136456000000006,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": 6.260726203200882e-15,
+     "score": 25.00000000000001,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": 2.1784195242470084,
+     "score": 27.182715423978948,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 75.05433634251877,
+     "score": 50.036224228345844,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 43.816187948989636,
+     "score": 26.183812051010364,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 88.05587387172409,
+     "score": 78.70391591448272,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.19694759999999997,
+     "score": 24.389519999999997,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.19678205999999998,
+     "score": 24.356412,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.309775,
+     "score": 21.221875000000004,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.6808,
+     "score": 38.08,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "accepted"
+  },
+  "1004 quarterly from 36 months": {
+   "registry_version": "3.0.0",
+   "composite": 34.59680011713795,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 27.886095666666666,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 31.045632300724638,
+     "available": 3,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 54.885420824413856,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.0,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 22.141539995854046,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 38.218912032306484,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 29.384773652985913,
+     "score": 46.23045269402817,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 5.690944949701246,
+     "score": 66.54527525149378,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 2.221504431360687,
+     "score": 70.18997045759542,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 2.7334662904795133,
+     "score": 57.221114246004056,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 4.768481500858618,
+     "score": 65.09849530981683,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.5743612632422899,
+     "score": 17.230837897268696,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.6827868527451266,
+     "score": 31.827868527451265,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.0854056700205237,
+     "score": 67.86485824948691,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.1324008521342042,
+     "score": 71.75991478657959,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 3.2605725701327537,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 2.360871089163645,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.3963579798010417,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 3.0794127894098846,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.4505804965464448,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 9.850097832210487,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 14.81846499067161,
+     "score": 26.424619987562146,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 56.817725478194966,
+     "score": 46.817725478194966,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.17068228000000002,
+     "score": 19.136456000000006,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": 2.1784195242470084,
+     "score": 27.182715423978948,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 75.05433634251877,
+     "score": 50.036224228345844,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 43.816187948989636,
+     "score": 26.183812051010364,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 88.05587387172409,
+     "score": 78.70391591448272,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.19694759999999997,
+     "score": 24.389519999999997,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.19678205999999998,
+     "score": 24.356412,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.309775,
+     "score": 21.221875000000004,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.6808,
+     "score": 38.08,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs monthly periods; the latest periods are quarterly"
+  },
+  "1004 annual from 36 months": {
+   "registry_version": "3.0.0",
+   "composite": 34.46726247514964,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 27.886095666666666,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 31.045632300724638,
+     "available": 3,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 53.97865733049567,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.0,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 22.141539995854046,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 38.218912032306484,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 29.384773652985917,
+     "score": 46.230452694028166,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 5.781277852682727,
+     "score": 66.09361073658636,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 2.4725051263379147,
+     "score": 68.51663249108057,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 2.7334662904795133,
+     "score": 57.221114246004056,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 4.768481500858618,
+     "score": 65.09849530981683,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.5743612632422899,
+     "score": 17.230837897268696,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.6827868527451266,
+     "score": 31.827868527451265,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.3268404285741777,
+     "score": 61.828989285645555,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.1324008521342042,
+     "score": 71.75991478657959,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 3.2605725701327537,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 2.360871089163645,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.3963579798010417,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 3.0794127894098846,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.4505804965464448,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 9.850097832210487,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 14.81846499067161,
+     "score": 26.424619987562146,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 56.81772547819496,
+     "score": 46.81772547819496,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.17068228000000002,
+     "score": 19.136456000000006,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": 2.1784195242470084,
+     "score": 27.182715423978948,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 75.05433634251877,
+     "score": 50.036224228345844,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 43.816187948989636,
+     "score": 26.183812051010364,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 88.05587387172409,
+     "score": 78.70391591448272,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.19694759999999997,
+     "score": 24.389519999999997,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.19678205999999998,
+     "score": 24.356412,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.309775,
+     "score": 21.221875000000004,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.6808,
+     "score": 38.08,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs at least 12 monthly periods; this company has 3"
+  },
+  "reference 1005 monthly 24": {
+   "registry_version": "3.0.0",
+   "composite": 36.0103581378757,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 28.91375,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 35.3832399480609,
+     "available": 4,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 59.31874236144926,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.149196903433841,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 21.460232562534298,
+     "available": 4,
+     "total": 8
+    },
+    "operational": {
+     "score": 38.84734518965162,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 30.8728402836777,
+     "score": 43.2543194326446,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 4.7947341497366835,
+     "score": 71.36843900175545,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 1.5838417389438857,
+     "score": 74.44105507370743,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 1.7863149192530823,
+     "score": 65.11404233955764,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 3.1007202614230445,
+     "score": 70.31024918305299,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.5680080424472314,
+     "score": 17.04024127341694,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.6479308467235354,
+     "score": 31.479308467235356,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 1.787115969874567,
+     "score": 75.32210075313583,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 0.9419161140719425,
+     "score": 85.53892572853717,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.950267698855386,
+     "score": 10.745984517169207,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 2.1309036702712567,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.2161496194970591,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 2.364021064307574,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 0.9985454531366671,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 7.943183384912026,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 9.347091065259997,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": 6.94697675004573,
+     "score": 25.84093025013719,
+     "status": "valid"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 59.39594663991374,
+     "score": 49.39594663991374,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.28030446,
+     "score": 38.788057499999994,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": 2.3850385536003364e-15,
+     "score": 25.000000000000004,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": 2.144715181647667,
+     "score": 28.348955652329863,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 76.96276249548986,
+     "score": 51.30850833032657,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 43.81599917816353,
+     "score": 26.18400082183647,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 92.54270995724005,
+     "score": 80.84756998574669,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.19871996,
+     "score": 24.743992000000002,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.20605,
+     "score": 26.21,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.30815,
+     "score": 21.018749999999997,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.695125,
+     "score": 39.5125,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "accepted"
+  },
+  "1005 monthly 36": {
+   "registry_version": "3.0.0",
+   "composite": 35.13854385814074,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 26.73575166666667,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 30.7524501438307,
+     "available": 4,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 60.105514134465494,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.0,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 21.60751730271777,
+     "available": 4,
+     "total": 8
+    },
+    "operational": {
+     "score": 38.76857375930457,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 30.872840283677704,
+     "score": 43.25431943264459,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 4.480399072304097,
+     "score": 73.46400618463935,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 1.0485021089050757,
+     "score": 78.00998594063283,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 1.6376642457861468,
+     "score": 66.35279795178211,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 2.7458904604831145,
+     "score": 71.41909231099027,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.5223802470768916,
+     "score": 15.671407412306747,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.6424857768654806,
+     "score": 31.424857768654807,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 1.4535441564797738,
+     "score": 83.66139608800566,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.0596235381920032,
+     "score": 77.69176412053312,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 3.1417892029057004,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 2.2570375872684996,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.2692835535312883,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 2.6682879262613475,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.6609914103510641,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 9.425753762762174,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 10.949768345923673,
+     "score": 21.266357794564897,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": 6.7212371387687275,
+     "score": 25.16371141630618,
+     "status": "valid"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 59.27380784647061,
+     "score": 49.27380784647061,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.17332602000000003,
+     "score": 19.665204000000006,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": -1.4906490960002102e-15,
+     "score": 25.0,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": 2.123854205736172,
+     "score": 29.070788728852182,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 76.80450019843046,
+     "score": 51.203000132286974,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 43.72589819356991,
+     "score": 26.27410180643009,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 92.35240985133115,
+     "score": 80.78413661711038,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.19675102000000003,
+     "score": 24.350204000000005,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.19125502500000002,
+     "score": 23.251005000000006,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.30795,
+     "score": 20.993750000000002,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.659625,
+     "score": 35.962500000000006,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "accepted"
+  },
+  "1005 quarterly from 36 months": {
+   "registry_version": "3.0.0",
+   "composite": 35.029516850471,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 26.73575166666667,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 32.669933525107595,
+     "available": 3,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 58.610239737363194,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.0,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 20.422119264854963,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 38.76857375930457,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 30.872840283677693,
+     "score": 43.254319432644614,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 4.6971685945122,
+     "score": 72.01887603658534,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 1.5624415498286897,
+     "score": 74.58372300114206,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 1.6376642457861468,
+     "score": 66.35279795178211,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 2.7458904604831145,
+     "score": 71.41909231099027,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.5223802470768916,
+     "score": 15.671407412306747,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.6424857768654806,
+     "score": 31.424857768654807,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 1.7969872159348101,
+     "score": 75.07531960162974,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.0596235381920032,
+     "score": 77.69176412053312,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 3.1417892029057004,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 2.2570375872684996,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.2692835535312883,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 2.6682879262613475,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.6609914103510641,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 9.425753762762174,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 10.949768345923673,
+     "score": 21.266357794564897,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 59.273807846470596,
+     "score": 49.273807846470596,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.17332602000000003,
+     "score": 19.665204000000006,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": 2.123854205736172,
+     "score": 29.070788728852182,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 76.80450019843046,
+     "score": 51.203000132286974,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 43.72589819356991,
+     "score": 26.27410180643009,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 92.35240985133115,
+     "score": 80.78413661711038,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.19675102000000003,
+     "score": 24.350204000000005,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.19125502500000002,
+     "score": 23.251005000000006,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.30795,
+     "score": 20.993750000000002,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.659625,
+     "score": 35.962500000000006,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs monthly periods; the latest periods are quarterly"
+  },
+  "1005 annual from 36 months": {
+   "registry_version": "3.0.0",
+   "composite": 35.04224048892133,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 26.73575166666667,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 32.669933525107595,
+     "available": 3,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 58.699305206515554,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 13.0,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 20.422119264854963,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 38.76857375930457,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 30.8728402836777,
+     "score": 43.2543194326446,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 4.6443925587819574,
+     "score": 72.37071627478696,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 1.5336875144026034,
+     "score": 74.77541657064931,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 1.6376642457861468,
+     "score": 66.35279795178211,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 2.7458904604831145,
+     "score": 71.41909231099027,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.5223802470768916,
+     "score": 15.671407412306747,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.6424857768654806,
+     "score": 31.424857768654807,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 1.786664999348315,
+     "score": 75.33337501629212,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 1.0596235381920032,
+     "score": 77.69176412053312,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 3.1417892029057004,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 2.2570375872684996,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.2692835535312883,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 2.6682879262613475,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.6609914103510641,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 9.425753762762174,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 10.949768345923673,
+     "score": 21.266357794564897,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 59.27380784647061,
+     "score": 49.27380784647061,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.17332602000000003,
+     "score": 19.665204000000006,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": 2.123854205736172,
+     "score": 29.070788728852182,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 76.80450019843046,
+     "score": 51.203000132286974,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 43.72589819356991,
+     "score": 26.27410180643009,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 92.35240985133115,
+     "score": 80.78413661711038,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.19675102000000003,
+     "score": 24.350204000000005,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.19125502500000002,
+     "score": 23.251005000000006,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.30795,
+     "score": 20.993750000000002,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.659625,
+     "score": 35.962500000000006,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs at least 12 monthly periods; this company has 3"
+  },
+  "1002 only 8 months": {
+   "registry_version": "3.0.0",
+   "composite": 30.94177253199679,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 24.296386666666663,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 20.514174,
+     "available": 2,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 47.87547025742462,
+     "available": 5,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 17.548195331888326,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 27.64984280133125,
+     "available": 2,
+     "total": 8
+    },
+    "operational": {
+     "score": 23.708338666666663,
+     "available": 3,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 35.47612317068192,
+     "score": 34.047753658636154,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 9.445709460304789,
+     "score": 47.771452698476054,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 3.540096346515294,
+     "score": 61.39935768989804,
+     "status": "valid"
+    },
+    "roa": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "roe": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "debt_to_equity": {
+     "value": 0.8709980462950477,
+     "score": 26.12994138885143,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "interest_coverage": {
+     "value": 1.998846165949544,
+     "score": 70.0288458512614,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "current_ratio": {
+     "value": 2.2310972774359015,
+     "score": 21.533540838461477,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.6683893275337593,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.00793994846531,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 1.6264188059673281,
+     "score": 26.207435820980155,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "fx_exposure_score": {
+     "value": 10.034741324257014,
+     "score": 20.04632176567602,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 21.44002287773986,
+     "score": 35.25336383698648,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "receivables_concentration": {
+     "value": 0.15514174,
+     "score": 16.028348,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": -1.0150610510858574e-15,
+     "score": 25.0,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "dpo": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "ccc": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "supplier_concentration": {
+     "value": 0.18062508,
+     "score": 21.125016,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.17420829999999998,
+     "score": 19.841659999999997,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.27807499999999996,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.630475,
+     "score": 33.0475,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs at least 12 monthly periods; this company has 8"
+  },
+  "1002 only 11 months": {
+   "registry_version": "3.0.0",
+   "composite": 30.94177253199679,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 24.296386666666663,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 20.514174000000004,
+     "available": 2,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 47.87547025742462,
+     "available": 5,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 17.548195331888326,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 27.64984280133125,
+     "available": 2,
+     "total": 8
+    },
+    "operational": {
+     "score": 23.708338666666663,
+     "available": 3,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 35.47612317068192,
+     "score": 34.047753658636154,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 9.445709460304789,
+     "score": 47.771452698476054,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 3.540096346515294,
+     "score": 61.39935768989804,
+     "status": "valid"
+    },
+    "roa": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "roe": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "debt_to_equity": {
+     "value": 0.8709980462950477,
+     "score": 26.12994138885143,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "interest_coverage": {
+     "value": 1.998846165949544,
+     "score": 70.0288458512614,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "current_ratio": {
+     "value": 2.2310972774359015,
+     "score": 21.533540838461477,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.6683893275337593,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.00793994846531,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 1.6264188059673281,
+     "score": 26.207435820980155,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "fx_exposure_score": {
+     "value": 10.034741324257014,
+     "score": 20.04632176567602,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 21.44002287773986,
+     "score": 35.25336383698648,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "receivables_concentration": {
+     "value": 0.15514174,
+     "score": 16.028348,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": 2.325412589760328e-15,
+     "score": 25.000000000000004,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "dpo": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "ccc": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "supplier_concentration": {
+     "value": 0.18062508,
+     "score": 21.125016,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.17420829999999998,
+     "score": 19.841659999999997,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.27807499999999996,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.630475,
+     "score": 33.0475,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs at least 12 monthly periods; this company has 11"
+  },
+  "1002 exactly 12 months": {
+   "registry_version": "3.0.0",
+   "composite": 33.92092029901082,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 24.296386666666663,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 29.789178017459683,
+     "available": 4,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 50.38102150859292,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 17.548195331888326,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 25.0998952008875,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 35.33176536758066,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 35.47612317068192,
+     "score": 34.047753658636154,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 9.445709460304789,
+     "score": 47.771452698476054,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 3.540096346515294,
+     "score": 61.39935768989804,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 4.171977309683498,
+     "score": 47.18681793544335,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 8.458607646754585,
+     "score": 53.689692437844045,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.8709980462950477,
+     "score": 26.12994138885143,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.600729981594933,
+     "score": 31.00729981594933,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 1.998846165949544,
+     "score": 70.0288458512614,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 0.9924795184853523,
+     "score": 82.16803210097652,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.2310972774359015,
+     "score": 21.533540838461477,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.6683893275337593,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.00793994846531,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 1.6264188059673281,
+     "score": 26.207435820980155,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.0836148606433564,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 10.034741324257014,
+     "score": 20.04632176567602,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 21.44002287773986,
+     "score": 35.25336383698648,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 50.76645276376823,
+     "score": 40.76645276376823,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.15514174,
+     "score": 16.028348,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": 2.9812981920004205e-16,
+     "score": 25.0,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": 1.8842407632545624,
+     "score": 37.3619113060705,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 67.03473238182097,
+     "score": 44.68982158788065,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 43.4150212876737,
+     "score": 26.584978712326297,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 74.3861638579155,
+     "score": 69.590775905277,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.18062508,
+     "score": 21.125016,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.17420829999999998,
+     "score": 19.841659999999997,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.27807499999999996,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.630475,
+     "score": 33.0475,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "accepted"
+  },
+  "1002 month missing inside last 12": {
+   "registry_version": "3.0.0",
+   "composite": 30.74909007956423,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 24.296386666666663,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 16.028348,
+     "available": 1,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 47.87547025742462,
+     "available": 5,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 20.685244164860407,
+     "available": 4,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 27.64984280133125,
+     "available": 2,
+     "total": 8
+    },
+    "operational": {
+     "score": 23.708338666666663,
+     "available": 3,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 35.47612317068192,
+     "score": 34.047753658636154,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 9.445709460304789,
+     "score": 47.771452698476054,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 3.540096346515294,
+     "score": 61.39935768989804,
+     "status": "valid"
+    },
+    "roa": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "roe": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "debt_to_equity": {
+     "value": 0.8709980462950477,
+     "score": 26.12994138885143,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "interest_coverage": {
+     "value": 1.998846165949544,
+     "score": 70.0288458512614,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "current_ratio": {
+     "value": 2.2310972774359015,
+     "score": 21.533540838461477,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.6683893275337593,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.00793994846531,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "st_obligation_coverage": {
+     "value": 1.6264188059673281,
+     "score": 26.207435820980155,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "fx_exposure_score": {
+     "value": 10.034741324257014,
+     "score": 20.04632176567602,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 21.44002287773986,
+     "score": 35.25336383698648,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "receivables_concentration": {
+     "value": 0.15514174,
+     "score": 16.028348,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "dpo": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "ccc": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "supplier_concentration": {
+     "value": 0.18062508,
+     "score": 21.125016,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.17420829999999998,
+     "score": 19.841659999999997,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.27807499999999996,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.630475,
+     "score": 33.0475,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs 12 consecutive months; there is a gap, overlap or part month among the latest periods"
+  },
+  "1002 revenue blank in one of last 12": {
+   "registry_version": "3.0.0",
+   "composite": 30.976258566868115,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 24.296386666666663,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 16.028348,
+     "available": 1,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 50.38102150859292,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 17.548195331888326,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 25.0998952008875,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 28.479963260041387,
+     "available": 5,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 35.47612317068192,
+     "score": 34.047753658636154,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 9.445709460304789,
+     "score": 47.771452698476054,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 3.540096346515294,
+     "score": 61.39935768989804,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 4.171977309683498,
+     "score": 47.18681793544335,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 8.458607646754585,
+     "score": 53.689692437844045,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 0.8709980462950477,
+     "score": 26.12994138885143,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.600729981594933,
+     "score": 31.00729981594933,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 1.998846165949544,
+     "score": 70.0288458512614,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 0.9924795184853523,
+     "score": 82.16803210097652,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.2310972774359015,
+     "score": 21.533540838461477,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.6683893275337593,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 1.00793994846531,
+     "score": 15.0,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 1.6264188059673281,
+     "score": 26.207435820980155,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.0836148606433564,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 10.034741324257014,
+     "score": 20.04632176567602,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 21.44002287773986,
+     "score": 35.25336383698648,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "receivables_concentration": {
+     "value": 0.15514174,
+     "score": 16.028348,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 67.03473238182097,
+     "score": 44.68982158788065,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 43.4150212876737,
+     "score": 26.584978712326297,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "supplier_concentration": {
+     "value": 0.18062508,
+     "score": 21.125016,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.17420829999999998,
+     "score": 19.841659999999997,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.27807499999999996,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.630475,
+     "score": 33.0475,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing also needs revenue in each of the last 12 periods"
+  },
+  "1002 annual 10 years generated": {
+   "registry_version": "3.0.0",
+   "composite": 33.65747943495763,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": 25.145561666666666,
+     "available": 3,
+     "total": 3
+    },
+    "credit": {
+     "score": 32.2080773091956,
+     "available": 3,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": 46.99601382789739,
+     "available": 9,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 18.377405415102682,
+     "available": 5,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": 22.951334548597913,
+     "available": 3,
+     "total": 8
+    },
+    "operational": {
+     "score": 34.923963277243146,
+     "available": 6,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": 35.476123170681916,
+     "score": 34.04775365863617,
+     "status": "valid"
+    },
+    "operating_margin": {
+     "value": 10.139678118926481,
+     "score": 44.441287524294076,
+     "status": "valid"
+    },
+    "net_margin": {
+     "value": 4.7166908526737235,
+     "score": 53.55539431550851,
+     "status": "valid"
+    },
+    "roa": {
+     "value": 4.789501491925421,
+     "score": 43.06999005383052,
+     "status": "valid"
+    },
+    "roe": {
+     "value": 10.688851362309796,
+     "score": 47.31756753625773,
+     "status": "valid"
+    },
+    "debt_to_equity": {
+     "value": 1.0441356543897637,
+     "score": 31.103391359744094,
+     "status": "valid"
+    },
+    "debt_to_ebitda": {
+     "value": 2.6882736288725613,
+     "score": 31.882736288725614,
+     "status": "valid"
+    },
+    "interest_coverage": {
+     "value": 2.633164898810608,
+     "score": 54.170877529734796,
+     "status": "valid"
+    },
+    "dscr": {
+     "value": 0.9743731072348245,
+     "score": 83.37512618434504,
+     "status": "valid"
+    },
+    "current_ratio": {
+     "value": 2.184132211659288,
+     "score": 22.238016825110684,
+     "status": "valid"
+    },
+    "quick_ratio": {
+     "value": 1.6277827640425284,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cash_ratio": {
+     "value": 0.9747963484650282,
+     "score": 16.51221909209831,
+     "status": "valid"
+    },
+    "cash_runway_months": {
+     "value": 999.0,
+     "score": 5.0,
+     "status": "flagged"
+    },
+    "st_obligation_coverage": {
+     "value": 1.5621069613898528,
+     "score": 28.136791158304415,
+     "status": "valid"
+    },
+    "rate_sensitivity": {
+     "value": 1.2738305440005717,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "fx_exposure_score": {
+     "value": 9.697225660095485,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "commodity_exposure_score": {
+     "value": 16.640502734345304,
+     "score": 28.85400364579374,
+     "status": "valid"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 52.47531160945362,
+     "score": 42.47531160945362,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": 0.16247056,
+     "score": 17.494112000000005,
+     "status": "valid"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": 1.9046760396059508,
+     "score": 36.65480831813319,
+     "status": "valid"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": 69.29120076128167,
+     "score": 46.19413384085445,
+     "status": "valid"
+    },
+    "dpo": {
+     "value": 44.876422254731445,
+     "score": 25.123577745268555,
+     "status": "valid"
+    },
+    "ccc": {
+     "value": 76.89009011600385,
+     "score": 71.2600600773359,
+     "status": "valid"
+    },
+    "supplier_concentration": {
+     "value": 0.15983004,
+     "score": 16.966008000000002,
+     "status": "valid"
+    },
+    "opex_rigidity": {
+     "value": 0.5,
+     "score": 40.0,
+     "status": "valid"
+    },
+    "single_source_flags": {
+     "value": 0.0,
+     "score": 10.0,
+     "status": "valid"
+    },
+    "hhi": {
+     "value": 0.186833425,
+     "score": 22.366685,
+     "status": "valid"
+    },
+    "cr1": {
+     "value": 0.290775,
+     "score": 20.0,
+     "status": "valid"
+    },
+    "cr3": {
+     "value": 0.6307,
+     "score": 33.07000000000001,
+     "status": "valid"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs at least 12 monthly periods; this company has 10"
+  },
+  "burning cash monthly": {
+   "registry_version": "3.0.0",
+   "composite": 44.95833333333333,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": null,
+     "available": 0,
+     "total": 3
+    },
+    "credit": {
+     "score": 34.875,
+     "available": 2,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": null,
+     "available": 0,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 45.0,
+     "available": 1,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": null,
+     "available": 0,
+     "total": 8
+    },
+    "operational": {
+     "score": null,
+     "available": 0,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "operating_margin": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "net_margin": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "roa": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "roe": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "debt_to_equity": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "debt_to_ebitda": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "interest_coverage": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "dscr": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "current_ratio": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "quick_ratio": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "cash_ratio": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "cash_runway_months": {
+     "value": 12.0,
+     "score": 45.0,
+     "status": "valid"
+    },
+    "st_obligation_coverage": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_sensitivity": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_exposure_score": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "commodity_exposure_score": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 54.75,
+     "score": 44.75,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "receivable_trend": {
+     "value": 0.0,
+     "score": 25.0,
+     "status": "valid"
+    },
+    "altman_z_distance": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "dpo": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "ccc": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "supplier_concentration": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "opex_rigidity": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "single_source_flags": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "hhi": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "cr1": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "cr3": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing also needs cogs in each of the last 12 periods, opex in each of the last 12 periods, total_debt in the latest period"
+  },
+  "burning cash quarterly": {
+   "registry_version": "3.0.0",
+   "composite": 48.25,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": null,
+     "available": 0,
+     "total": 3
+    },
+    "credit": {
+     "score": 44.75,
+     "available": 1,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": null,
+     "available": 0,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 45.0,
+     "available": 1,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": null,
+     "available": 0,
+     "total": 8
+    },
+    "operational": {
+     "score": null,
+     "available": 0,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "operating_margin": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "net_margin": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "roa": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "roe": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "debt_to_equity": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "debt_to_ebitda": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "interest_coverage": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "dscr": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "current_ratio": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "quick_ratio": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "cash_ratio": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "cash_runway_months": {
+     "value": 12.0,
+     "score": 45.0,
+     "status": "valid"
+    },
+    "st_obligation_coverage": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_sensitivity": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_exposure_score": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "commodity_exposure_score": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 54.75,
+     "score": 44.75,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "dpo": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "ccc": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "supplier_concentration": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "opex_rigidity": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "single_source_flags": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "hhi": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "cr1": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "cr3": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs at least 12 monthly periods; this company has 4"
+  },
+  "burning cash annual": {
+   "registry_version": "3.0.0",
+   "composite": 48.25,
+   "category": "Moderate",
+   "dimensions": {
+    "concentration": {
+     "score": null,
+     "available": 0,
+     "total": 3
+    },
+    "credit": {
+     "score": 44.75,
+     "available": 1,
+     "total": 5
+    },
+    "financial_strength": {
+     "score": null,
+     "available": 0,
+     "total": 9
+    },
+    "liquidity": {
+     "score": 45.0,
+     "available": 1,
+     "total": 5
+    },
+    "macro": {
+     "score": 55.0,
+     "available": 1,
+     "total": 4
+    },
+    "market": {
+     "score": null,
+     "available": 0,
+     "total": 8
+    },
+    "operational": {
+     "score": null,
+     "available": 0,
+     "total": 6
+    }
+   },
+   "metrics": {
+    "gross_margin": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "operating_margin": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "net_margin": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "roa": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "roe": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "debt_to_equity": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "debt_to_ebitda": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "interest_coverage": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "dscr": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "current_ratio": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "quick_ratio": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "cash_ratio": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "cash_runway_months": {
+     "value": 12.0,
+     "score": 45.0,
+     "status": "valid"
+    },
+    "st_obligation_coverage": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_sensitivity": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_exposure_score": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "commodity_exposure_score": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "revenue_volatility": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "equity_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "beta": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "var_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "es_95": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dso": {
+     "value": 54.75,
+     "score": 44.75,
+     "status": "valid"
+    },
+    "receivables_concentration": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "receivable_trend": {
+     "value": null,
+     "score": null,
+     "status": "insufficient_history"
+    },
+    "altman_z_distance": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "merton_dd": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "dio": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "dpo": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "ccc": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "supplier_concentration": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "opex_rigidity": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "single_source_flags": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "hhi": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "cr1": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "cr3": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "inflation_passthrough": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "rate_environment": {
+     "value": null,
+     "score": null,
+     "status": "missing_input"
+    },
+    "fx_volatility": {
+     "value": null,
+     "score": null,
+     "status": "unavailable"
+    },
+    "gdp_sensitivity": {
+     "value": 1.2,
+     "score": 55.0,
+     "status": "valid"
+    }
+   },
+   "twin": "stress testing needs at least 12 monthly periods; this company has 3"
+  }
+ },
+ "anomaly_feature_fingerprints": {
+  "1001": "95934c17607db34a0c68a2f13802aa9cb57f4382b1e785f68f564504dcece77e",
+  "1002": "ffbbdb89cb63eac34973ba7c6df0adb8d7acb5d53ba96e54621c4cf652fd102d",
+  "1003": "de515f78baecb87fcdc615c0cb4019f83725a48d8de761b98c0d7b116c26e365",
+  "1004": "cdd67762d3d5b07f2fda194c8cb4a26cc59ecfc5d9e31b476aa2f9b231235a4e",
+  "1005": "cce21f764bc221672289e44881bc37ab3f833a4a46a3475d3cbd18cf4381f36c"
+ }
+}

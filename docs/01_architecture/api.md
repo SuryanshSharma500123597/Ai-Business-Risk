@@ -2,7 +2,7 @@
 
 **Status:** Frozen at Phase 1. REST under `/api/v1`, FastAPI (OpenAPI auto-docs at `/docs`).
 
-> **Implementation status (verified 2026-12-02).** The running API has **39 operations**, counted from its
+> **Implementation status (verified 2026-12-02; counts updated 2026-12-03).** The running API has **44 operations**, counted from its
 > OpenAPI document; every one is in this document. Described here but **not implemented** (deferred by
 > decision): `POST /companies/{id}/edgar-import`, `POST /scenarios/{id}/simulate`,
 > `GET /simulations/{id}` and `GET /metrics`. Corrections to the original text: `POST /analyses/{id}/stress-tests`
@@ -44,13 +44,15 @@ Auth arrives in Phase 12; every endpoint below already reserves the header contr
 
 ### Companies
 
-`POST /api/v1/companies`
+`POST /api/v1/companies` (request corrected 2026-12-03 to match the running API; the original text showed
+`origin`, `generator` and `financials`)
 ```json
 // request — one of:
-{ "origin": "synthetic", "generator": { "sector": "manufacturing", "size": "medium", "health": "stable",
-  "currency": "INR", "periods": 24, "frequency": "monthly", "concentration": "moderate",
-  "inject_anomalies": [], "seed": 1001 } }
-{ "origin": "manual", "financials": [ { "period_end": "2026-06-30", "revenue": 0, "...": 0 } ] }
+{ "name": "string", "sector": "manufacturing", "currency": "INR", "data_origin": "synthetic",
+  "generator_config": { "size": "medium", "health": "stable", "periods": 24, "frequency": "monthly",
+    "concentration": "moderate", "seed": 1001 } }
+{ "name": "string", "sector": "retail", "currency": "INR", "data_origin": "manual" }
+// sector: manufacturing | retail | services_saas; currency: INR | USD | EUR (otherwise 422)
 // response 201
 { "id": "uuid", "name": "string", "sector": "manufacturing", "currency": "INR",
   "data_origin": "synthetic", "coverage_report": { "required_pct": 100.0, "optional_pct": 92.0,
@@ -63,7 +65,9 @@ Auth arrives in Phase 12; every endpoint below already reserves the header contr
 
 #### Manual financial periods
 
-`POST /api/v1/companies/{id}/financials` `{ "financials": [ ... ], "currency": "INR|USD|EUR", "unit": "units" }`.
+`POST /api/v1/companies/{id}/financials` `{ "periods": [ ... ], "currency": "INR|USD|EUR", "unit": "units" }`
+→ `201 { company_id, periods_added, period_count, coverage_report }`. Each period has `period_start`,
+`period_end`, `frequency`, `source` (for example `"manual"`) and the financial figures; at most 120 per request.
 `currency` and `unit` are optional confirmations (added 2026-12-03). Nothing is converted or rescaled.
 
 - **Invalid** (`VALIDATION_ERROR`, nothing stored): a currency other than the company's; a source named `synthetic`
@@ -90,12 +94,31 @@ Auth arrives in Phase 12; every endpoint below already reserves the header contr
 `scenario_confirmation_required = true` iff mode `text` (AI-translated). Params/preset run directly (FD-3).
 
 `GET /api/v1/analyses/{id}` → `{ "id", "company_id", "status": "pending|running|completed|failed|needs_review|cancelled", "composite_score": float|null, "severity": str|null, "engine_version", "registry_version", "graph_version", "started_at", "finished_at", "error": {...}|null }`
+Also `"indicators_missing_history": int|null` *(added 2026-12-06)*: indicators left out for lack of history; `null` for runs made before registry 2.0.0. And `"indicators_missing_input": int|null`: left out because an amount was not entered; `null` before registry 3.0.0.
+And *(2026-12-06)* `"possible_range": { "low", "high", "low_category", "high_category", "category_determined", "indicators_left_out" }|null` (`null` before registry 3.0.0); `severity` is `null` when the category is not determined. `/risks` carries the same object on `composite` and on each dimension, with `severity` `""` when not determined. See risk-engine.md §1c.
 
 `GET /api/v1/analyses/{id}/risks`
 → `{ "dimensions": { "<name>": { "score", "severity", "metrics": [{ "formula_id", "value", "score", "band_source" }] } }, "composite": { "score", "weights_used", "weights_version", "contributions", "sensitivity": { "per_weight": [{ "dimension", "minus20", "plus20" }] } }, "factors": [RiskFactor] }`
+Also `"coverage": { "<dimension>": { "scored", "total", "insufficient_history": [ { "formula_id", "name", "reason" } ] } }|null` *(added 2026-12-06; `null` for runs made before registry 2.0.0)*. From registry 3.0.0 each entry also has `"missing_input": [ { "formula_id", "name", "reason" } ]` (`null` for earlier runs).
 
 `GET /api/v1/analyses/{id}/explanations`
 → `{ "layers": [ { "layer": "deterministic|shap|counterfactual|narrative", "payload": {...}, "caveats": [str] } ] }`
+
+`GET /api/v1/analyses/{id}/findings`  *(added 2026-12-03)*
+→ `{ "items": [ { "agent", "dimensions": [str], "data_status": "analysed|unavailable|not_recorded", "severity", "data_coverage", "summary", "ai_commentary", "ai_commentary_note", "evidence": [ { "metric_id", "name", "dimension", "value", "unit", "score", "severity", "basis": "observed|partly_assumed|assumption|unknown", "basis_note" } ], "unavailable": [ { "metric_id", "name", "dimension", "reason" } ] } ] }`
+
+`POST /api/v1/analyses/{id}/ai-explanation`  *(added 2026-12-03; no body; nothing is stored; audited)*
+→ `{ "source": "ai|deterministic", "fallback_reason", "facts": [str], "sections": [ { "key", "title", "body" } ], "items": [ { "id", "name", "dimension", "evidence", "basis", "basis_note", "reading_note", "written_by": "ai|application", "implication", "investigate" } ], "omitted_items", "unavailable": [str], "unavailable_omitted", "disclaimer" }`
+The model writes only a possible implication and an area to investigate for each High or Critical indicator; all other text is the application's. Each item is checked by word rules (no number, threshold wording, dimension or other indicator) and replaced by text marked "application text" when it fails. A provider failure, an unreadable reply or no accepted item returns `200` with `source: "deterministic"`.
+
+**What-if (added 2026-12-03; simulated, nothing is stored).** All three need a finished analysis whose data is
+unchanged (`409` otherwise) and enough data for the digital twin (`422` otherwise).
+`GET /api/v1/analyses/{id}/counterfactuals` → permitted `levers` (with ranges), `targets`, horizon limits and the
+unchanged simulation's `baseline_breaches` and `baseline_summary`.
+`POST /api/v1/analyses/{id}/counterfactuals` `{ "changes": { "<field>": number }, "horizon_months": 12, "ramp_months": 3 }`
+→ `{ "label", "score_note", "horizon_months", "ramp_months", "currency", "changes", "indicators": [ { "metric", "scope", "unit", "baseline", "simulated", "difference" } ], "warnings": [ { "rule", "threshold", "baseline_status", "simulated_status", "baseline_months", "simulated_months" } ] }`
+`POST /api/v1/analyses/{id}/minimum-intervention` `{ "goal": { "type": "clear_breaches|target", "rules": [], "metric", "value" }, "levers": [str]|null, "horizon_months": 12, "ramp_months": 3 }`
+→ `{ "status": "found|already_met|not_feasible", "goal", "explanation", "method_note", "label", "changes", "tried", "unmet_at_maximum", "comparison" }`
 
 `GET /api/v1/analyses/{id}/mitigations`
 → `{ "items": [ { "id", "risk_addressed", "library_id", "action", "expected_effect", "assumptions": [], "trade_offs": [], "confidence", "verified_numbers": true } ] }`
@@ -135,6 +158,9 @@ use case.**
 
 `POST /api/v1/analyses/{id}/stress-tests` `{ "scenario_id": "uuid" }` → **`200` with the full stress-test result
 (it runs synchronously; the original text said `202 { "stress_test_id" }`)**
+Added 2026-12-03: `422 VALIDATION_ERROR` when the company's data cannot drive the twin (fewer than 12 periods,
+or revenue, COGS, opex, cash or total debt missing where needed). An analysis run with a scenario on such data
+completes without the stress step and records a `stress skipped` guardrail event.
 `GET /api/v1/stress-tests/{id}` → baseline/stressed trajectories, KPI comparison, breaches, waterfall,
 dimension deltas.
 
@@ -265,6 +291,14 @@ recovery can never overwrite a finished analysis. `failed` and `cancelled` do no
 `completed` and `needs_review` are decided by it (guardrail-checked). Startup recovery fails analyses left
 `pending`/`running` by a previous process (`RUN_STATE_INVALID`) and cancels their awaiting run scenarios.
 
+### Bankruptcy models (experimental, added 2026-12-06)
+
+`GET /api/v1/analyses/{id}/bankruptcy-models` → `{ "version", "experimental": true, "task", "horizon_days",
+"status": "scored|insufficient_inputs|unavailable", "reason", "missing_inputs": [str], "basis", "period_end",
+"warnings": [str], "limitations": [str], "models": [ { "name", "chosen", "status", "flagged", "model_score",
+"flag_threshold", "recall", "precision", "error" } ] }`. Computed on request, nothing stored; `409` if the
+company data changed after the analysis. See [supervised integration](../ml-engine/supervised-integration.md).
+
 ### Anomalies response (addition approved 2026-12-03, Stage 3 M1)
 
 `GET /api/v1/analyses/{id}/anomalies` keeps `enabled` and `items` and adds:
@@ -277,9 +311,9 @@ recovery can never overwrite a finished analysis. `failed` and `cancelled` do no
   (approximate SHAP), `permutation_importance` (fallback, no direction) or `null` (not recorded, or the
   explanation failed). The explanations endpoint reports `direction: "not_available"` for the last two.
 
-## 5. Complete operation index (verified 2026-12-02)
+## 5. Complete operation index (verified 2026-12-02; five added 2026-12-03)
 
-All 39 operations of the running API, checked against its generated OpenAPI document. "Auth" means a
+All 45 operations of the running API, checked against its generated OpenAPI document. "Auth" means a
 `Authorization: Bearer <JWT>` header is required; every id belongs to the caller or the response is `404`.
 List endpoints take `?limit=` (default 50, max 200) and `?offset=`. Several of these were added after the Phase 1
 text above and are described only here.
@@ -301,9 +335,15 @@ text above and are described only here.
 | `GET /api/v1/analyses/{id}` | yes | Status, composite score, error, `pending_scenario_id` |
 | `GET /api/v1/analyses/{id}/risks` | yes | Dimension and composite scores, metrics, sensitivity |
 | `GET /api/v1/analyses/{id}/anomalies` | yes | Isolation Forest findings (only when `include_ml` was set) |
+| `GET /api/v1/analyses/{id}/bankruptcy-models` | yes | Experimental supervised bankruptcy-filing flags (section 4) |
 | `GET /api/v1/analyses/{id}/mitigations` | yes | Library-grounded mitigation candidates |
 | `GET /api/v1/analyses/{id}/report` | yes | Report, numeric verification and stress summary |
 | `GET /api/v1/analyses/{id}/explanations` | yes | Explanation layers (deterministic, SHAP; counterfactual and narrative are deferred) |
+| `GET /api/v1/analyses/{id}/findings` | yes | Specialist findings with evidence and missing data |
+| `POST /api/v1/analyses/{id}/ai-explanation` | yes | Grounded explanation of the results, with deterministic fallback |
+| `GET /api/v1/analyses/{id}/counterfactuals` | yes | Permitted what-if changes and the unchanged simulation |
+| `POST /api/v1/analyses/{id}/counterfactuals` | yes | Compare hypothetical changes with the baseline |
+| `POST /api/v1/analyses/{id}/minimum-intervention` | yes | Smallest permitted change that meets a goal |
 | `GET /api/v1/analyses/{id}/trace` | yes | Agent steps, LLM calls, guardrail events, usage |
 | `GET /api/v1/analyses/{id}/progress` | yes | Progress journal after a `seq` cursor (section 3) |
 | `GET /api/v1/analyses/{id}/events` | yes | The same journal as a Server-Sent Events stream (section 3) |

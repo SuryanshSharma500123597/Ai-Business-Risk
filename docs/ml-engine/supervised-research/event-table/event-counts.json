@@ -1,0 +1,48 @@
+{
+ "rows": 1107,
+ "companies": 1045,
+ "by_status": {
+  "petition_two_sources": 377,
+  "petition_earlier_review": 321,
+  "single_source_unverified": 143,
+  "not_own_petition": 119,
+  "petition_read": 83,
+  "not_a_petition_date": 30,
+  "foreign_proceeding": 23,
+  "unresolved": 11
+ },
+ "companies_with_an_accepted_petition": 762,
+ "openfundex_dates_by_status": {
+  "petition_two_sources": 377,
+  "petition_earlier_review": 321,
+  "not_own_petition": 119,
+  "not_a_petition_date": 30,
+  "foreign_proceeding": 21,
+  "unresolved": 11,
+  "petition_read": 5
+ },
+ "annual_statement_labels": {
+  "rows": 50743,
+  "companies": 8508,
+  "positive_rows": 333,
+  "positive_companies": 333,
+  "companies_excluded_as_doubtful": 107,
+  "rows_dropped_as_unknown": 179,
+  "train": {
+   "rows": 24148,
+   "positive_companies": 130
+  },
+  "validation": {
+   "rows": 6526,
+   "positive_companies": 69
+  },
+  "test": {
+   "rows": 13270,
+   "positive_companies": 114
+  },
+  "filed_after_used_test": {
+   "rows": 180,
+   "positive_rows": 1
+  }
+ }
+}

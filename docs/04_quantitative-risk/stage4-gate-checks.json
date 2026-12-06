@@ -1,0 +1,253 @@
+{
+ "anchors": {
+  "compared": 34,
+  "different": {},
+  "no_anchor_row_in_spec": [
+   "interest_coverage",
+   "dscr",
+   "commodity_exposure_score",
+   "receivables_concentration",
+   "altman_z_distance",
+   "supplier_concentration"
+  ]
+ },
+ "engine": {
+  "datasets": 45,
+  "checked": {
+   "values": 1380,
+   "scores": 1290,
+   "dimensions": 315,
+   "composites": 45,
+   "severities": 8
+  },
+  "mismatches": [],
+  "metrics_with_a_value_but_no_audit_formula": []
+ },
+ "edge_cases": {
+  "unchanged": {
+   "composite": 33.74,
+   "metrics": {
+    "cash_runway_months": [
+     999.0,
+     5.0,
+     "flagged"
+    ]
+   }
+  },
+  "operating cash flow never entered": {
+   "composite": 33.74,
+   "metrics": {
+    "cash_runway_months": [
+     999.0,
+     5.0,
+     "flagged"
+    ]
+   }
+  },
+  "heavy cash burn": {
+   "composite": 36.45,
+   "metrics": {
+    "cash_runway_months": [
+     0.0,
+     100.0,
+     "valid"
+    ]
+   }
+  },
+  "no FX, commodity or supplier data": {
+   "composite": 33.51,
+   "metrics": {
+    "fx_exposure_score": [
+     0.0,
+     20.0,
+     "valid"
+    ],
+    "commodity_exposure_score": [
+     0.0,
+     20.0,
+     "valid"
+    ],
+    "single_source_flags": [
+     0.0,
+     10.0,
+     "valid"
+    ]
+   }
+  },
+  "total debt not entered": {
+   "composite": 33.83,
+   "metrics": {
+    "rate_sensitivity": [
+     0.0,
+     20.0,
+     "valid"
+    ],
+    "debt_to_equity": [
+     null,
+     null,
+     "missing_input"
+    ],
+    "dscr": [
+     4.063,
+     10.0,
+     "valid"
+    ]
+   }
+  },
+  "interest and short-term debt not entered": {
+   "composite": 32.77,
+   "metrics": {
+    "dscr": [
+     999.0,
+     10.0,
+     "valid"
+    ],
+    "interest_coverage": [
+     null,
+     null,
+     "missing_input"
+    ]
+   }
+  },
+  "inventory not entered": {
+   "composite": 32.18,
+   "metrics": {
+    "quick_ratio": [
+     2.231,
+     20.0,
+     "valid"
+    ],
+    "dio": [
+     null,
+     null,
+     "missing_input"
+    ]
+   }
+  },
+  "operating loss with zero interest": {
+   "composite": 33.9,
+   "metrics": {
+    "interest_coverage": [
+     999.0,
+     10.0,
+     "valid"
+    ]
+   }
+  },
+  "zero revenue": {
+   "composite": 40.78,
+   "metrics": {
+    "gross_margin": [
+     0.0,
+     100.0,
+     "flagged"
+    ],
+    "dso": [
+     365.0,
+     85.0,
+     "flagged"
+    ],
+    "revenue_volatility": [
+     null,
+     null,
+     "insufficient_history"
+    ]
+   }
+  },
+  "zero COGS": {
+   "composite": 33.37,
+   "metrics": {
+    "dio": [
+     null,
+     null,
+     "unavailable"
+    ],
+    "dpo": [
+     0.0,
+     60.0,
+     "flagged"
+    ],
+    "ccc": [
+     null,
+     null,
+     "missing_input"
+    ]
+   }
+  },
+  "negative equity": {
+   "composite": 36.15,
+   "metrics": {
+    "roe": [
+     0.0,
+     100.0,
+     "flagged"
+    ],
+    "debt_to_equity": [
+     null,
+     100.0,
+     "flagged"
+    ],
+    "altman_z_distance": [
+     1.475,
+     51.5,
+     "valid"
+    ]
+   }
+  },
+  "no liabilities at all": {
+   "composite": 32.89,
+   "metrics": {
+    "altman_z_distance": [
+     -5.0,
+     100.0,
+     "flagged"
+    ],
+    "current_ratio": [
+     99.0,
+     5.0,
+     "flagged"
+    ],
+    "st_obligation_coverage": [
+     99.0,
+     15.0,
+     "flagged"
+    ]
+   }
+  },
+  "zero EBITDA": {
+   "composite": 37.89,
+   "metrics": {
+    "debt_to_ebitda": [
+     null,
+     100.0,
+     "flagged"
+    ],
+    "rate_sensitivity": [
+     100.0,
+     100.0,
+     "flagged"
+    ],
+    "dscr": [
+     0.0,
+     95.0,
+     "valid"
+    ]
+   }
+  },
+  "extreme amounts": {
+   "composite": 32.59,
+   "metrics": {
+    "dso": [
+     0.0,
+     20.0,
+     "valid"
+    ],
+    "cash_ratio": [
+     57147149.482,
+     15.0,
+     "valid"
+    ]
+   }
+  }
+ }
+}

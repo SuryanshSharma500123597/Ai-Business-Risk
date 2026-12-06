@@ -7,6 +7,8 @@
 Tagged **[R]** real (from statements), **[A]** assumption (documented default), **[S]** scenario.
 Horizon `H ≤ 36` months; monthly step `t = 1..H`.
 
+**Input periods (2026-12-06):** the latest 12 periods must all be monthly and consecutive. Quarterly, annual, mixed or gapped data is refused (`InsufficientHistoryError`); no conversion to months is made.
+
 | Parameter | Symbol | Tag | Default / derivation | Constraint |
 |---|---|---|---|---|
 | Base growth | g | [R/A] | trailing 12-mo revenue CAGR, clamped to [−5%, +15%] annual | — |
@@ -56,6 +58,13 @@ Frozen interpretations:
 - **Supplier disruption** binds through the supply ceiling `Capacity₀` (explicit assumption).
 - **Tax** on positive EBT only; no loss carryforward (simplification, disclosed).
 - All scenario deltas are annual % / pp unless stated monthly.
+
+**Runway (twin 1.1.0, 2026-12-06).** `runway_t` = Cash_t ÷ average burn over the latest six simulated
+months **including month t** (all months so far while fewer than six exist). A mean of zero or more
+reports the unconstrained marker. Twin 1.0.0 averaged every earlier month and left out month t, which
+hid or delayed breaches of the six-month rule ([comparison](../04_quantitative-risk/stage4-twin-runway-comparison.json)).
+The window matches the engine's (risk-engine.md §1b); it uses simulated months only, never the
+company's history, so the first five months rest on fewer observations. Trajectories are unchanged.
 
 ## 3. Scenario schema (frozen — guardrail 5)
 

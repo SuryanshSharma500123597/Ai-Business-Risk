@@ -102,7 +102,7 @@ def test_risk_results_are_persisted_and_consistent(
         assert {r.dimension for r in rows} == set(risks["dimensions"])
         for row in rows:
             assert row.score == risks["dimensions"][row.dimension]["score"]
-            assert row.method_version == "1.2.0"
+            assert row.method_version == "3.0.0"
         assert session.scalar(select(func.count()).select_from(RiskFactor)) == len(risks["factors"])
 
 

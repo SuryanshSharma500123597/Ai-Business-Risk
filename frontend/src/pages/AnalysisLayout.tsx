@@ -127,6 +127,7 @@ export function AnalysisLayout() {
         {tab("scenarios", "Scenario lab")}
         {tab("stress", "Stress testing")}
         {tab("trace", "Trace")}
+        {tab("report", "Report")}
       </nav>
 
       <Outlet context={{ analysis: a, analysisId: a.id } satisfies AnalysisContext} />

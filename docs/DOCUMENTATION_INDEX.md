@@ -1,5 +1,8 @@
 # Documentation index and inventory
 
+> Some documents listed here (older audit and summary reports, an empty Postman guide and the frozen
+> V4FinBench records) are kept local and are not in the public repository, so those links do not open.
+
 *Every project Markdown file, classified on 2026-12-02 and updated on 2026-12-03. The documentation overhaul updated only the
 documents marked "updated"; historical records, research reports and frozen protocols were preserved
 unchanged.*
@@ -19,6 +22,7 @@ unchanged.*
 |---|---|
 | Understand what the project is and run it | [../README.md](../README.md) |
 | Start the demo on Windows (verified commands) | [STARTUP_GUIDE_WINDOWS.md](STARTUP_GUIDE_WINDOWS.md) |
+| Build, install and connect the Android app | [../mobile/README.md](../mobile/README.md) |
 | Understand how everything works, step by step | [PROJECT_GUIDE.md](PROJECT_GUIDE.md) |
 | See diagrams and flows | [ARCHITECTURE_WALKTHROUGH.md](ARCHITECTURE_WALKTHROUGH.md) |
 | Know what is finished and what is not | [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) |
@@ -68,17 +72,26 @@ unchanged.*
 | [STARTUP_GUIDE_WINDOWS.md](STARTUP_GUIDE_WINDOWS.md) | 1 | Windows start-up guide, demo checklist, working-today table (2026-12-03) |
 | [V4FINBENCH_PROCESSING_PLAN.md](V4FINBENCH_PROCESSING_PLAN.md) | 4 | Dated plan for the V4FinBench preparation script; later implemented (see the progress log) |
 
+### Academic material and research (added 2026-12-03)
+
+| File | Class | Purpose |
+|---|---|---|
+| [academic/FINAL_PROJECT_REPORT.md](academic/FINAL_PROJECT_REPORT.md) | 1 | Final project report and 13-stage completion status |
+| [academic/PRESENTATION_OUTLINE.md](academic/PRESENTATION_OUTLINE.md) | 1 | Slide outline and demonstration sequence |
+| [academic/VIVA_PREPARATION.md](academic/VIVA_PREPARATION.md) | 1 | Likely questions with answers |
+| [research/period-length-impact-study.md](research/period-length-impact-study.md), [research/period_length_study.py](research/period_length_study.py) | 4 | Diagnostic study of the period-length defect and its script; authorises no change |
+
 ### Architecture and contracts (`docs/01_architecture/`)
 
 | File | Class | Notes |
 |---|---|---|
-| [api.md](01_architecture/api.md) | 1 (updated) | Frozen text plus corrections: 39 operations, deferred endpoints, stress-test status code, progress and SSE sections |
+| [api.md](01_architecture/api.md) | 1 (updated) | Frozen text plus corrections: 44 operations, deferred endpoints, stress-test status code, progress and SSE sections |
 | [database.md](01_architecture/database.md) | 1 (updated) | Implementation notes added: 22 tables, migrations to 0006, status semantics |
 | [architecture.md](01_architecture/architecture.md) | 5 (updated) | Status note: DB-backed SSE, frontend stack, single process, never-run Docker files |
 | [agents.md](01_architecture/agents.md) | 5 (updated) | Status note: tools unconnected, fixed order, guardrails 11 and 13 |
 | [testing.md](01_architecture/testing.md) | 5 (updated) | Verified test status added; "does not exist yet" items corrected |
 | [requirements.md](01_architecture/requirements.md) | 5 (updated) | Verified status table appended |
-| [risk-engine.md](01_architecture/risk-engine.md) | 5 (updated) | Status note: registry version is 1.2.0 |
+| [risk-engine.md](01_architecture/risk-engine.md) | 5 (updated) | Status note: registry version is 3.0.0; §1a period basis, §1b cash runway and absent inputs |
 | [simulation.md](01_architecture/simulation.md) | 5 (updated 2026-12-03) | Verified against `backend/simulation/`; partially outdated on two points (fixed 6% base rate, unused 200 bp funding premium), now noted at its end |
 | [data.md](01_architecture/data.md) | 5 (updated 2026-12-03) | Verified against `backend/data_engine/`; partially outdated: source adapters are never called by the app, EDGAR import deferred, generator default 24 periods, ML minimum is 10 rows; noted at its end |
 | [project-overview.md](01_architecture/project-overview.md) | 5 | Phase 1 overview; superseded by the README for current status |
@@ -91,6 +104,18 @@ unchanged.*
 | [postman/README.md](postman/README.md) | 1 (updated) | Counts and execution status corrected |
 | [postman/POSTMAN_TESTING_GUIDE.md](postman/POSTMAN_TESTING_GUIDE.md) | 6 | **Held-back file, empty (0 bytes), left untouched** |
 | [development/project-artifact-protocol.md](development/project-artifact-protocol.md) | 4 | Accurate but historical working rules; commands, paths, ignore rules and referenced files checked 2026-12-03. The SHA-256 table of the raw datasets was **not** re-checked (datasets were deliberately not accessed) |
+
+### Stage 3 machine-learning records (added 2026-12-03)
+
+| Document | Class | Notes |
+|---|---|---|
+| [05_ml_engine/stage3-ml-evaluation-report.md](05_ml_engine/stage3-ml-evaluation-report.md) | 4 | Consolidated Stage 3 evidence, written before the gate audit |
+| [05_ml_engine/m4-anomaly-evaluation-protocol.md](05_ml_engine/m4-anomaly-evaluation-protocol.md), [m4-protocol-freeze-record.md](05_ml_engine/m4-protocol-freeze-record.md) | 5 | Frozen evaluation protocol and its record |
+| [05_ml_engine/m4-evaluation-report.md](05_ml_engine/m4-evaluation-report.md), [m4-post-hoc-notes.md](05_ml_engine/m4-post-hoc-notes.md) | 4 | Results of the single run, and notes written afterwards |
+| [ml-engine/hgb-integration-blocker.md](ml-engine/hgb-integration-blocker.md), [ml-engine/xgboost-exclusion.md](ml-engine/xgboost-exclusion.md) | 1 | Accepted HGB blocker and XGBoost exclusion |
+| [05_ml_engine/shap-check-protocol.md](05_ml_engine/shap-check-protocol.md), [shap-check-results.json](05_ml_engine/shap-check-results.json) | 5 | Check of the SHAP values: protocol fixed before the run, and its results |
+| [05_ml_engine/shap-check-2-protocol.md](05_ml_engine/shap-check-2-protocol.md), [shap-check-2-results.json](05_ml_engine/shap-check-2-results.json) | 5 | Second SHAP check on new data, 2026-12-06: passed |
+| [audits/STAGE3_GATE_AUDIT.md](audits/STAGE3_GATE_AUDIT.md) | 4 | Stage 3 gate audit: not passed 2026-12-03, passed on re-audit 2026-12-06 |
 
 ### Progress, audits and reports
 

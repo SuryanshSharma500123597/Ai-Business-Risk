@@ -25,6 +25,7 @@ import json
 from typing import Any
 
 from backend.agents.graph_state import GraphState
+from backend.agents.nodes.deterministic import run_ranges
 from backend.agents.state import (
     GuardrailEvent,
     ReportPack,
@@ -89,6 +90,9 @@ def _build_result_pack(state: GraphState) -> dict[str, Any]:
         pack["composite_score"] = composite.score
         pack["weights_version"] = composite.weights_version
         pack["contributions"] = dict(composite.contributions)
+        found, _ = run_ranges(composite, state.get("dimension_scores") or {})
+        if found is not None and found.indicators_left_out:
+            pack["composite_possible_range"] = [found.low, found.high]
     comparison = state.get("stress_comparison")
     if comparison is not None:
         pack["stress_deltas"] = dict(comparison.deltas)
@@ -117,6 +121,17 @@ def _result_pack_ref(pack: dict[str, Any]) -> str:
     return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
+def _incomplete_text(pack: dict[str, Any], composite: Any) -> str:
+    if "composite_possible_range" not in pack:
+        return ""
+    low, high = pack["composite_possible_range"]
+    return (
+        f" Incomplete data: with every possible value of the indicators left out, the composite "
+        f"would lie between {low:.2f} and {high:.2f}. It is not comparable with a score from "
+        "complete data."
+    )
+
+
 def _build_sections(
     state: GraphState, pack: dict[str, Any]
 ) -> list[ReportSection]:
@@ -136,6 +151,7 @@ def _build_sections(
                         f"{k}={v:.2f}" for k, v in sorted(composite.contributions.items())
                     )
                     + "."
+                    + _incomplete_text(pack, composite)
                 ),
                 figures_ref=[],
             )
@@ -255,6 +271,9 @@ def make_report_node() -> Any:
         composite = state.get("composite")
         if composite is not None:
             summary_parts.append(f"composite score {composite.score:.2f}")
+            if "composite_possible_range" in pack:
+                low, high = pack["composite_possible_range"]
+                summary_parts.append(f"incomplete data, possible range {low:.2f} to {high:.2f}")
         comparison = state.get("stress_comparison")
         if comparison is not None:
             summary_parts.append(f"{len(comparison.breaches)} breach(es)")

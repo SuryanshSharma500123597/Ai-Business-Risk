@@ -3099,6 +3099,44 @@
           ]
         },
         {
+          "name": "Bankruptcy models (experimental)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/bankruptcy-models",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "bankruptcy-models"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has experimental, status, models, limitations\", () => pm.expect(pm.response.json()).to.include.all.keys(\"experimental\", \"status\", \"models\", \"limitations\"));",
+                  "pm.test(\"marked experimental\", () => pm.expect(pm.response.json().experimental).to.be.true);"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Anomalies (ML on)",
           "request": {
             "method": "GET",
@@ -6177,6 +6215,315 @@
                 "analyses",
                 "not-a-uuid",
                 "explanations"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"error envelope with code NOT_FOUND\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"NOT_FOUND\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Specialist findings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/findings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "findings"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has items\", () => pm.expect(pm.response.json()).to.include.all.keys(\"items\"));",
+                  "pm.test(\"one finding per specialist, in order\", () => pm.expect(pm.response.json().items.map(i => i.agent)).to.eql([\"financial\", \"market\", \"operational\", \"macro\"]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Grounded explanation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/ai-explanation",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "ai-explanation"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has source, facts, sections, disclaimer\", () => pm.expect(pm.response.json()).to.include.all.keys(\"source\", \"facts\", \"sections\", \"disclaimer\"));",
+                  "pm.test(\"AI text or the labelled fallback\", () => pm.expect([\"ai\", \"deterministic\"]).to.include(pm.response.json().source));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "What-if options",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/counterfactuals",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "counterfactuals"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has levers, baseline_breaches\", () => pm.expect(pm.response.json()).to.include.all.keys(\"levers\", \"baseline_breaches\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "What-if comparison",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/counterfactuals",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "counterfactuals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"changes\": {\n    \"opex_change_pct\": -6\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has indicators, warnings, label\", () => pm.expect(pm.response.json()).to.include.all.keys(\"indicators\", \"warnings\", \"label\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "What-if outside the range",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/counterfactuals",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "counterfactuals"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"changes\": {\n    \"opex_change_pct\": -50\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"error envelope with code VALIDATION_ERROR\", () => {",
+                  "  const e = pm.response.json().error;",
+                  "  pm.expect(e.code).to.eql(\"VALIDATION_ERROR\");",
+                  "  pm.expect(e).to.have.all.keys(\"code\", \"message\", \"details\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Minimum intervention",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{access_token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/minimum-intervention",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "minimum-intervention"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"goal\": {\n    \"type\": \"target\",\n    \"metric\": \"final_cash\",\n    \"value\": 1000000000000000.0\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"body has status, explanation, method_note\", () => pm.expect(pm.response.json()).to.include.all.keys(\"status\", \"explanation\", \"method_note\"));",
+                  "pm.test(\"an unreachable goal is not feasible\", () => pm.expect(pm.response.json().status).to.eql(\"not_feasible\"));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Findings as intruder",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{intruder_token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/v1/analyses/{{analysis_id}}/findings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "analyses",
+                "{{analysis_id}}",
+                "findings"
               ]
             }
           },

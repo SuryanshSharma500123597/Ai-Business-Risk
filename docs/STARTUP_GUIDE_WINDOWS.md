@@ -111,7 +111,10 @@ chats or commits):
 | `JWT_ACCESS_TOKEN_EXPIRE_MINUTES` | Login lifetime, default 60 |
 | `LLM_PROVIDER`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `GEMINI_BASE_URL` | Optional LLM, see section 7 |
 | `RUN_BUDGET_TOKENS`, `RUN_TIMEOUT_SECONDS` | Per-analysis limits (200000 tokens, 600 s) |
+| `LLM_TIMEOUT_SECONDS`, `LLM_MAX_RETRIES`, `LLM_RETRY_BACKOFF_SECONDS` | Optional LLM request limits (30 s, 2 retries, 2 s) |
+| `LLM_AGENT_COMMENTARY` | `true` to also ask the model for supervisor and specialist commentary; default off |
 | `LOG_LEVEL` | Logging level |
+| `ABR_BACKEND_URL` | Frontend only: where `/api` is proxied, default `http://127.0.0.1:8000` |
 
 ## 6. Database
 
@@ -165,9 +168,14 @@ often busy, though: many requests returned HTTP 503 ("high demand") or took long
 30-second limit (in one sample of six, one succeeded). The app then says translation is unavailable and invents
 nothing. **For the demo, treat the plain-English box as optional** and be ready to use the form or a preset.
 
-With Gemini configured, the only LLM call is **scenario translation** (plain English to bounded parameters, which
-you confirm before anything runs). Supervisor and specialist commentary is displayed nowhere, so those calls are
-off unless `LLM_AGENT_COMMENTARY=true`. Gemini never computes or changes a score.
+Retries were added after that test: a busy or timed-out request is now tried again after 2 s and 8 s before
+the app reports it as unavailable, so a failing request can take about 100 s with the default settings. This
+has been tested with mocked responses only, not against Google.
+
+With Gemini configured, the LLM is called for **scenario translation** (plain English to bounded parameters, which
+you confirm before anything runs) and for the **plain-language explanation** when you press *Explain these
+results*. The explanation has been tested with mocks only, not against Google. Supervisor and specialist
+commentary is off unless `LLM_AGENT_COMMENTARY=true`. Gemini never computes or changes a score.
 
 ## 8. Health checks
 
@@ -207,6 +215,8 @@ More: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
 ## 11. Faculty demo checklist
 
 **Before (5 minutes).**
+- [ ] After any code change: rebuild (`npm --prefix frontend run build`), then stop and start the demo. A backend
+      that is already running keeps the old code.
 - [ ] `powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\start_demo.ps1` ends with `Running.`
 - [ ] http://localhost:4173 shows the sign-in page.
 - [ ] Sign in. A verification account exists in the demo database; its email and generated password are in
@@ -225,15 +235,24 @@ More: [TROUBLESHOOTING.md](TROUBLESHOOTING.md).
    "Numbers verified", and the report with its numeric-verification result ("Verified").
 5. **Anomalies (Isolation Forest, experimental).** Observed for this company: 3 flagged months (2023-11-30,
    2024-03-31, 2024-07-31) with their top drivers. Say clearly that it is experimental and never changes the score.
-6. **Explanations tab.** Layer 1 is exact (contributions sum to the composite). Layers 3 and 4 are labelled deferred.
+6. **Explanations tab.** Specialist findings with evidence and missing data; press **Explain these results** (without an LLM
+   it is labelled as written by the application). Layer 1 is exact; two further layers say they are not built.
 7. **Stress testing tab > Run stress test.** Baseline vs stressed, KPI table, EBITDA bridge, threshold breaches
-   (observed: 3 breaches for combined_stress).
+   (observed: 3 breaches for combined_stress). Below it, run one **what-if** (for example operating
+   expenses -6) and one **smallest change**; say both are simulations.
+   Optional extra: **Companies > Enter company data manually** to show hand entry and review.
 8. **Scenario Lab.** Build a custom scenario with the form. Optionally try *Describe in words* (Gemini); if it says
    translation is unavailable, Google is busy: use the form and move on.
 9. **Trace tab** (16 steps, 0 LLM calls today), **company page** (analysis history) and **Audit** (who did what).
 
 **Known limitations to say out loud.**
-- Gemini is used only to translate plain-English scenarios, and it may be busy. It writes no explanations of results.
+- Gemini only translates plain-English scenarios and explains computed figures, and it may be busy.
+- A new analysis of monthly or quarterly data uses the latest twelve months; with less history those indicators
+  are left out and marked as limited data. Analyses made earlier keep their old figures and notice.
+- The risk page can show a critical DSCR while the stress test shows no baseline breach: the two use
+  different definitions.
+- Anomaly detection is experimental, off by default and tested on synthetic data only.
+- The application is not deployed; PostgreSQL and the Postman collection were not verified for this version.
 - HGB is research only (section 12). Isolation Forest is the only ML model in the live path.
 - At least 8 of 40 metrics are unevaluable in live runs because the app fetches no market or macro data, so the
   Market, Credit and Macro scores are partial.
@@ -255,6 +274,7 @@ Core rows were first checked with no LLM configured; Gemini rows were added late
 | Backend, frontend, proxy, health | WORKING | health ok; page 200; proxy ok; stop and restart tested |
 | Authentication (register, login, token, 401, wrong password) | WORKING | API script and the real sign-in form |
 | Company creation (synthetic) | WORKING | through the real form and the API |
+| Manual company and monthly data entry | WORKING | added later on 2026-12-03: 12 months entered in the browser, then analysis and stress test (temporary SQLite database, no LLM) |
 | Risk analysis, composite, 7 dimensions, factors, sensitivity | WORKING | UI and API, same numbers |
 | Isolation Forest (the live ML model) | WORKING | 3 flagged months with drivers; composite unchanged |
 | Scenario preset run, mitigations, report, numeric verifier | WORKING | report "Verified" |
@@ -263,7 +283,9 @@ Core rows were first checked with no LLM configured; Gemini rows were added late
 | Persistence and history across a restart | WORKING | data, analyses, stress test, anomalies read back |
 | Plain-English scenarios (Gemini) | PARTIALLY WORKING | succeeded through the API; failed twice in the browser while Google answered "busy"; the app reports it and carries on |
 | Supervisor and specialist commentary | OFF BY DESIGN | shown nowhere, so no LLM calls are made for it (`LLM_AGENT_COMMENTARY`) |
-| Gemini explanations of real results | NOT BUILT | separate feature, not part of this demo |
+| Specialist findings with evidence | WORKING | final browser pass, no LLM |
+| Plain-language explanation | FALLBACK ONLY VERIFIED | application text without an LLM; the Gemini path is tested with mocks only |
+| What-if and minimum change | WORKING | final browser pass |
 | HGB bankruptcy model in the analysis | NOT INTEGRATED | see below |
 | PostgreSQL `abr` | NOT USABLE until migrated | revision 0002 of 0006 |
 

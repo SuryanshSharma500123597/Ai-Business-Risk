@@ -1,0 +1,56 @@
+{
+ "cached_rows": 50991,
+ "versions": {
+  "1.2.0": {
+   "development": {
+    "rows": 50991,
+    "unscored": 0,
+    "rows_differing_from_1.2.0": 0,
+    "largest_difference": 0.0,
+    "rank_correlation": 1.0
+   },
+   "future_cohort": {
+    "rows": 3317,
+    "unscored": 0,
+    "rows_differing_from_1.2.0": 0,
+    "largest_difference": 0.0,
+    "rank_correlation": 1.0
+   },
+   "rows_differing_from_the_saved_research_baseline": 0
+  },
+  "2.0.0": {
+   "development": {
+    "rows": 50991,
+    "unscored": 0,
+    "rows_differing_from_1.2.0": 0,
+    "largest_difference": 0.0,
+    "rank_correlation": 1.0
+   },
+   "future_cohort": {
+    "rows": 3317,
+    "unscored": 0,
+    "rows_differing_from_1.2.0": 0,
+    "largest_difference": 0.0,
+    "rank_correlation": 1.0
+   },
+   "rows_differing_from_the_saved_research_baseline": 0
+  },
+  "3.0.0": {
+   "development": {
+    "rows": 50991,
+    "unscored": 0,
+    "rows_differing_from_1.2.0": 50991,
+    "largest_difference": 39.7260946505362,
+    "rank_correlation": 0.9001217589504348
+   },
+   "future_cohort": {
+    "rows": 3317,
+    "unscored": 0,
+    "rows_differing_from_1.2.0": 3317,
+    "largest_difference": 39.6,
+    "rank_correlation": 0.9124402030196784
+   },
+   "rows_differing_from_the_saved_research_baseline": 50991
+  }
+ }
+}

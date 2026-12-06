@@ -1,0 +1,166 @@
+{
+ "synthetic": true,
+ "omissions": {
+  "inventory": {
+   "companies": 90,
+   "composite_lower": 61,
+   "composite_higher": 29,
+   "category_lower": 0,
+   "category_higher": 0,
+   "largest_fall": -2.288935155981399,
+   "largest_rise": 0.666203636831419,
+   "complete_score_inside_range": 90,
+   "mean_range_width": 7.619047619047619,
+   "category_not_determined_by_range": 2
+  },
+  "receivables": {
+   "companies": 90,
+   "composite_lower": 89,
+   "composite_higher": 1,
+   "category_lower": 0,
+   "category_higher": 0,
+   "largest_fall": -2.004464525076415,
+   "largest_rise": 0.11947166819750521,
+   "complete_score_inside_range": 90,
+   "mean_range_width": 9.523809523809524,
+   "category_not_determined_by_range": 8
+  },
+  "payables": {
+   "companies": 90,
+   "composite_lower": 76,
+   "composite_higher": 14,
+   "category_lower": 0,
+   "category_higher": 0,
+   "largest_fall": -1.0993243984545416,
+   "largest_rise": 0.2180008392029933,
+   "complete_score_inside_range": 90,
+   "mean_range_width": 4.761904761904762,
+   "category_not_determined_by_range": 1
+  },
+  "short-term debt": {
+   "companies": 90,
+   "composite_lower": 49,
+   "composite_higher": 41,
+   "category_lower": 0,
+   "category_higher": 0,
+   "largest_fall": -0.8849760347723432,
+   "largest_rise": 0.60449323254376,
+   "complete_score_inside_range": 90,
+   "mean_range_width": 1.5873015873015879,
+   "category_not_determined_by_range": 0
+  },
+  "all debt figures": {
+   "companies": 90,
+   "composite_lower": 24,
+   "composite_higher": 66,
+   "category_lower": 0,
+   "category_higher": 0,
+   "largest_fall": -1.7248532393406109,
+   "largest_rise": 2.634450888494861,
+   "complete_score_inside_range": 90,
+   "mean_range_width": 8.333333333333332,
+   "category_not_determined_by_range": 11
+  },
+  "interest expense": {
+   "companies": 90,
+   "composite_lower": 90,
+   "composite_higher": 0,
+   "category_lower": 1,
+   "category_higher": 0,
+   "largest_fall": -1.3291275063009031,
+   "largest_rise": -0.1596394320979364,
+   "complete_score_inside_range": 90,
+   "mean_range_width": 3.174603174603175,
+   "category_not_determined_by_range": 4
+  },
+  "operating cash flow": {
+   "companies": 90,
+   "composite_lower": 1,
+   "composite_higher": 89,
+   "category_lower": 0,
+   "category_higher": 0,
+   "largest_fall": -0.1428571428571459,
+   "largest_rise": 1.0988443143351603,
+   "complete_score_inside_range": 90,
+   "mean_range_width": 2.8571428571428568,
+   "category_not_determined_by_range": 0
+  },
+  "FX, commodity, suppliers": {
+   "companies": 90,
+   "composite_lower": 12,
+   "composite_higher": 78,
+   "category_lower": 0,
+   "category_higher": 0,
+   "largest_fall": -1.1987281649301593,
+   "largest_rise": 4.141444736686857,
+   "complete_score_inside_range": 90,
+   "mean_range_width": 11.904761904761903,
+   "category_not_determined_by_range": 11
+  },
+  "EBITDA": {
+   "companies": 90,
+   "composite_lower": 41,
+   "composite_higher": 49,
+   "category_lower": 0,
+   "category_higher": 0,
+   "largest_fall": -1.4432940339505222,
+   "largest_rise": 1.0431145932825387,
+   "complete_score_inside_range": 90,
+   "mean_range_width": 6.746031746031747,
+   "category_not_determined_by_range": 7
+  },
+  "net income": {
+   "companies": 90,
+   "composite_lower": 60,
+   "composite_higher": 30,
+   "category_lower": 0,
+   "category_higher": 0,
+   "largest_fall": -1.1386448489326142,
+   "largest_rise": 1.7104903309487476,
+   "complete_score_inside_range": 90,
+   "mean_range_width": 4.761904761904762,
+   "category_not_determined_by_range": 2
+  }
+ },
+ "inventory_example": {
+  "composite": [
+   33.73878118469341,
+   32.093464348046695
+  ],
+  "dimensions": {
+   "financial_strength": [
+    50.38102150859292,
+    50.38102150859292
+   ],
+   "liquidity": [
+    17.548195331888326,
+    16.935244164860407
+   ],
+   "market": [
+    23.824921400665623,
+    23.824921400665623
+   ],
+   "credit": [
+    29.789178017459683,
+    29.789178017459683
+   ],
+   "operational": [
+    35.33176536758066,
+    24.427498678081573
+   ],
+   "concentration": [
+    24.296386666666663,
+    24.296386666666663
+   ],
+   "macro": [
+    55.0,
+    55.0
+   ]
+  },
+  "indicators_no_longer_scored": {
+   "quick_ratio": 20.0,
+   "dio": 44.68982158788065,
+   "ccc": 69.590775905277
+  }
+ }
+}

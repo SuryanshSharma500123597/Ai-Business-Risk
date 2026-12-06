@@ -1,11 +1,15 @@
 import { useMemo } from "react";
-import { useAnomalies, useExplanations, useMitigations, useReport, useRisks, hasResults } from "../api/queries";
-import { ApiError } from "../api/client";
+import { useAnomalies, useExplanations, useMitigations, useRisks, hasResults } from "../api/queries";
 import type { Risks } from "../api/types";
 import { Chart, chartTheme } from "../components/Chart";
-import { EmptyState, ErrorState, Loading, Notice, ScoreBar, SeverityBadge, StatusBadge } from "../components/ui";
+import { BankruptcyModels } from "../components/BankruptcyModels";
+import { CoverageNotice, Category, rangeText } from "../components/Coverage";
+import { PeriodLengthNotice } from "../components/PeriodLengthNotice";
+import { ReportSection } from "../components/ReportSection";
+import { ScoreGauge } from "../components/ScoreGauge";
+import { EmptyState, ErrorState, Loading, Notice, ScoreBar, SeverityBadge } from "../components/ui";
 import { buildMetricMeta } from "../lib/metricMeta";
-import { fmtNumber, fmtScore, fmtFraction, fmtWithUnit, scoreTone, titleCase, EM_DASH } from "../lib/format";
+import { fmtNumber, fmtScore, fmtFraction, fmtWithUnit, titleCase, EM_DASH } from "../lib/format";
 import { useAnalysisContext } from "./AnalysisLayout";
 
 export function riskRadarOption(risks: Risks) {
@@ -51,10 +55,12 @@ function RiskResults() {
   const r = risks.data;
   const dims = Object.entries(r.dimensions).sort((a, b) => b[1].score - a[1].score);
   const sens = r.composite.sensitivity;
+  const notScored = Object.keys(r.composite.weights_used).filter((k) => !(k in r.dimensions));
   const rank = sens.rank_stability;
 
   return (
     <>
+      <CoverageNotice coverage={r.coverage} range={r.composite.possible_range} />
       {!r.detail_available && (
         <Notice tone="warn">
           Per-metric detail was not stored for this run, so metric values and risk factors are unknown (not
@@ -65,12 +71,13 @@ function RiskResults() {
       <div className="grid cols-2">
         <section className="card" aria-labelledby="composite">
           <h2 id="composite">Composite risk score</h2>
-          <div className="row" style={{ alignItems: "flex-end", gap: "1.25rem" }}>
-            <div className={`score-hero ${scoreTone(r.composite.score)}`}>{fmtScore(r.composite.score)}</div>
-            <div>
-              <SeverityBadge severity={r.composite.severity} />
-              <div className="small muted">0 = low risk, 100 = critical</div>
-            </div>
+          <ScoreGauge score={r.composite.score} />
+          <div className="gauge-caption">
+            <Category severity={r.composite.severity} range={r.composite.possible_range} />
+            {r.composite.possible_range && r.composite.possible_range.indicators_left_out > 0 && (
+              <div className="small">{rangeText(r.composite.possible_range)}</div>
+            )}
+            <div className="small muted">0 = low risk, 100 = critical</div>
           </div>
           <p className="small muted" style={{ marginTop: "0.75rem" }}>
             Weights version <code>{r.composite.weights_version}</code>. Bands are engineering thresholds, not
@@ -94,6 +101,7 @@ function RiskResults() {
                 <th className="num">Score</th>
                 <th>Severity</th>
                 <th>Level</th>
+                {r.coverage && <th className="num">Indicators scored</th>}
                 <th className="num">Weight</th>
                 <th className="num">Contribution</th>
               </tr>
@@ -102,13 +110,23 @@ function RiskResults() {
               {dims.map(([name, d]) => (
                 <tr key={name}>
                   <td>{titleCase(name)}</td>
-                  <td className="num">{fmtScore(d.score)}</td>
+                  <td className="num">
+                    {fmtScore(d.score)}
+                    {d.possible_range && d.possible_range.indicators_left_out > 0 && (
+                      <small className="limited-data">{rangeText(d.possible_range)}</small>
+                    )}
+                  </td>
                   <td>
-                    <SeverityBadge severity={d.severity} />
+                    <Category severity={d.severity} range={d.possible_range} />
                   </td>
                   <td>
                     <ScoreBar score={d.score} />
                   </td>
+                  {r.coverage && (
+                    <td className="num">
+                      {r.coverage[name]?.scored ?? EM_DASH} of {r.coverage[name]?.total ?? EM_DASH}
+                    </td>
+                  )}
                   <td className="num">{fmtFraction(r.composite.weights_used[name])}</td>
                   <td className="num">{fmtNumber(r.composite.contributions[name], 2)}</td>
                 </tr>
@@ -116,6 +134,13 @@ function RiskResults() {
             </tbody>
           </table>
         </div>
+        {notScored.length > 0 && (
+          <p className="small muted" style={{ marginTop: "0.5rem" }}>
+            Not scored for lack of data: {notScored.map(titleCase).join(", ")}. The composite uses the other
+            dimensions with their weights re-scaled, so each contribution is larger than its score times the
+            listed weight.
+          </p>
+        )}
         <details style={{ marginTop: "0.75rem" }}>
           <summary>Metric scores by dimension</summary>
           {dims.map(([name, d]) => (
@@ -238,7 +263,6 @@ function RiskResults() {
 function MitigationsAndReport() {
   const { analysisId } = useAnalysisContext();
   const mitigations = useMitigations(analysisId, true);
-  const report = useReport(analysisId, true);
   const anomalies = useAnomalies(analysisId, true);
 
   return (
@@ -297,48 +321,7 @@ function MitigationsAndReport() {
         )}
       </section>
 
-      <section className="card" aria-labelledby="report">
-        <h2 id="report">Report</h2>
-        {report.isPending ? (
-          <Loading />
-        ) : report.isError ? (
-          report.error instanceof ApiError && report.error.status === 404 ? (
-            <EmptyState title="No report for this run">
-              Reports are produced for scenario runs. Add a scenario in the Scenario Lab, or start an analysis
-              with a preset scenario.
-            </EmptyState>
-          ) : (
-            <ErrorState error={report.error} onRetry={() => void report.refetch()} />
-          )
-        ) : (
-          <>
-            <div className="row" style={{ marginBottom: "0.5rem" }}>
-              <StatusBadge status={report.data.status} />
-              {report.data.verification && (
-                <span className="small muted">
-                  Numeric verification {report.data.verification.passed ? "passed" : "failed"} after{" "}
-                  {report.data.verification.attempts} attempt(s)
-                </span>
-              )}
-            </div>
-            <p>{report.data.summary}</p>
-            {report.data.sections.map((s) => (
-              <details key={s.title} open>
-                <summary>{s.title}</summary>
-                <p style={{ whiteSpace: "pre-wrap" }}>{s.body_md}</p>
-              </details>
-            ))}
-            {report.data.verification && report.data.verification.mismatches.length > 0 && (
-              <Notice tone="warn">Mismatches: {report.data.verification.mismatches.join("; ")}</Notice>
-            )}
-            {report.data.disclaimers.map((d) => (
-              <p key={d} className="small muted">
-                {d}
-              </p>
-            ))}
-          </>
-        )}
-      </section>
+      <ReportSection analysisId={analysisId} />
 
       {anomalies.data && (anomalies.data.enabled || (anomalies.data.status ?? "not_requested") !== "not_requested") && (
         <section className="card" aria-labelledby="anomalies">
@@ -399,7 +382,9 @@ export function AnalysisOverviewPage() {
   }
   return (
     <>
+      <PeriodLengthNotice />
       <RiskResults />
+      <BankruptcyModels analysisId={analysis.id} />
       <MitigationsAndReport />
     </>
   );

@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from backend.data_engine.contracts import CompanyDataset, PeriodFinancials
+from backend.risk_engine import period_basis
 from backend.simulation.contracts import (
     DEBT_BUCKETS,
     MIN_TRAILING_MONTHS,
@@ -55,6 +56,56 @@ class InsufficientHistoryError(ValueError):
     status = SimulationStatus.INSUFFICIENT_HISTORY
 
 
+def twin_period_problem(periods: Sequence[PeriodFinancials]) -> str | None:
+    """Why the trailing periods cannot be simulated as months, or ``None``.
+
+    The recursion is monthly. Quarterly or annual figures are never read as monthly and are not
+    converted: dividing them into months would invent the pattern inside the quarter or year.
+    """
+    window = [period.model_dump(mode="python") for period in periods[-TRAILING_WINDOW:]]
+    frequencies = sorted({period_basis.frequency_of(period) for period in window})
+    if frequencies != ["monthly"]:
+        return (
+            f"stress testing needs monthly periods; the latest periods are "
+            f"{', '.join(frequencies)}"
+        )
+    if len(period_basis.consecutive_run(window)) < len(window):
+        return (
+            f"stress testing needs {TRAILING_WINDOW} consecutive months; there is a gap, overlap "
+            "or part month among the latest periods"
+        )
+    return None
+
+
+def missing_twin_inputs(dataset: CompanyDataset) -> str | None:
+    """Why the twin cannot be built from ``dataset``, or ``None`` when it can.
+
+    States, before a run, the requirements that ``derive_assumptions`` and
+    ``build_initial_state_from_period`` enforce by raising, so callers can explain them.
+    It computes and fills in nothing. Messages name fields, never values.
+    """
+    periods = dataset.periods
+    if len(periods) < MIN_TRAILING_MONTHS:
+        return (
+            f"stress testing needs at least {MIN_TRAILING_MONTHS} monthly periods; "
+            f"this company has {len(periods)}"
+        )
+    if (problem := twin_period_problem(periods)) is not None:
+        return problem
+    window = periods[-TRAILING_WINDOW:]
+    missing = [
+        f"{name} in each of the last {TRAILING_WINDOW} periods"
+        for name in ("revenue", "cogs", "opex")
+        if any(getattr(period, name) is None for period in window)
+    ]
+    missing += [
+        f"{name} in the latest period"
+        for name in ("cash", "total_debt")
+        if getattr(periods[-1], name) is None
+    ]
+    return f"stress testing also needs {', '.join(missing)}" if missing else None
+
+
 def derive_assumptions(
     dataset: CompanyDataset,
 ) -> tuple[SimulationAssumptions, list[AssumptionRecord], list[str]]:
@@ -70,6 +121,8 @@ def derive_assumptions(
             f"(simulation.md §1 trailing-window rules); got {len(periods)}. "
             "Annual and quarterly sources are not monthlyized by Phase 6."
         )
+    if (problem := twin_period_problem(periods)) is not None:
+        raise InsufficientHistoryError(problem)
 
     window: list[PeriodFinancials] = list(periods[-TRAILING_WINDOW:])
     latest = periods[-1]

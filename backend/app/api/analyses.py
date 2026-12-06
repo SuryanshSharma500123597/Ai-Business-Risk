@@ -5,6 +5,11 @@
 - GET  /api/v1/analyses/{id}                        status (+ pending_scenario_id)
 - GET  /api/v1/analyses/{id}/risks                  dimension + composite scores
 - GET  /api/v1/analyses/{id}/anomalies              Isolation Forest findings (include_ml)
+- GET  /api/v1/analyses/{id}/findings               specialist agents' evidence
+- POST /api/v1/analyses/{id}/ai-explanation         grounded explanation, deterministic fallback
+- GET  /api/v1/analyses/{id}/counterfactuals        permitted what-if changes and the baseline
+- POST /api/v1/analyses/{id}/counterfactuals        baseline vs simulated (nothing is stored)
+- POST /api/v1/analyses/{id}/minimum-intervention   smallest searched change meeting a goal
 - GET  /api/v1/analyses/{id}/mitigations            library-grounded mitigation candidates
 - GET  /api/v1/analyses/{id}/report                 report + numeric verification + stress summary
 - GET  /api/v1/analyses/{id}/trace                  agent steps, LLM calls, usage, guardrail events
@@ -32,6 +37,8 @@ from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from starlette.background import BackgroundTask
 
+from backend.agents.llm import get_chat_model
+from backend.agents.nodes.deterministic import run_ranges
 from backend.agents.state import RiskState
 from backend.app import progress_stream
 from backend.app.api.deps import get_current_user, oauth2_scheme, user_from_token
@@ -43,11 +50,14 @@ from backend.app.schemas.analyses import (
     AnalysisStatus,
     AnomaliesOut,
     AnomalyOut,
+    BankruptcyModelsOut,
     CompositeOut,
+    CoverageOut,
     DimensionOut,
     MetricScore,
     MitigationOut,
     MitigationsOut,
+    PossibleRangeOut,
     PresetOut,
     ProgressOut,
     RankStabilityOut,
@@ -64,16 +74,36 @@ from backend.app.schemas.analyses import (
     TraceOut,
     WeightSensitivity,
 )
+from backend.app.schemas.counterfactuals import (
+    CounterfactualOptionsOut,
+    CounterfactualOut,
+    CounterfactualRequest,
+    MinimumInterventionOut,
+    MinimumInterventionRequest,
+)
+from backend.app.schemas.intelligence import AiExplanationOut, FindingsOut
 from backend.app.security import decode_access_token
-from backend.app.services.analyses import AnalysisRunner, AnalysisService, build_trace
+from backend.app.services.analyses import (
+    AnalysisRunner,
+    AnalysisService,
+    build_trace,
+    dataset_sha256,
+)
+from backend.app.services.audit import record_audit
 from backend.app.services.companies import CompanyService
+from backend.app.services.counterfactuals import analysis_dataset
+from backend.app.services.intelligence import build_facts, explain, specialist_findings
 from backend.app.timestamps import iso_utc, iso_utc_or_none
 from backend.core.errors import AppError, ErrorCode
+from backend.data_engine.storage import load_company
 from backend.database.models import Analysis, Scenario, User
 from backend.database.session import get_db
+from backend.ml_engine.supervised.inference import predict as predict_bankruptcy
 from backend.observability.run_progress import read_progress
 from backend.risk_engine.contracts import get_severity_label
+from backend.risk_engine.score_range import PossibleRange
 from backend.risk_engine.sensitivity import top_driver_group
+from backend.simulation import counterfactual
 from backend.simulation.scenarios import list_presets
 
 company_router = APIRouter(tags=["analyses"])
@@ -99,6 +129,17 @@ def _severity(score: float | None) -> str | None:
     return str(label) if label is not None else None
 
 
+def _range_out(found: PossibleRange | None) -> PossibleRangeOut | None:
+    return None if found is None else PossibleRangeOut.model_validate(found.as_dict())
+
+
+def _definite_severity(score: float | None, found: PossibleRange | None) -> str | None:
+    """No category is assigned when the possible range spans more than one."""
+    if found is not None and not found.category_determined:
+        return None
+    return _severity(score)
+
+
 def _iso(value: Any) -> str | None:
     return iso_utc_or_none(value)
 
@@ -107,12 +148,16 @@ def _status(service: AnalysisService, analysis: Analysis) -> AnalysisStatus:
     state = service.final_state(analysis)
     composite = state.composite if state is not None else None
     pending = service.pending_scenario(analysis)
+    found, _ = run_ranges(composite, state.dimension_scores if state is not None else {})
     return AnalysisStatus(
         id=str(analysis.id),
         company_id=str(analysis.company_id),
         status=analysis.status,
         composite_score=composite.score if composite is not None else None,
-        severity=_severity(composite.score) if composite is not None else None,
+        severity=(
+            _definite_severity(composite.score, found) if composite is not None else None
+        ),
+        possible_range=_range_out(found),
         engine_version=analysis.engine_version,
         registry_version=analysis.registry_version,
         graph_version=analysis.graph_version,
@@ -120,6 +165,18 @@ def _status(service: AnalysisService, analysis: Analysis) -> AnalysisStatus:
         finished_at=_iso(analysis.finished_at),
         error=analysis.error,
         pending_scenario_id=str(pending.id) if pending is not None else None,
+        indicators_missing_history=(
+            None
+            if composite is None or composite.coverage is None
+            else sum(len(c.insufficient_history) for c in composite.coverage.values())
+        ),
+        indicators_missing_input=(
+            None
+            if composite is None
+            or composite.coverage is None
+            or any(c.missing_input is None for c in composite.coverage.values())
+            else sum(len(c.missing_input or []) for c in composite.coverage.values())
+        ),
     )
 
 
@@ -237,6 +294,7 @@ def get_risks(
     if composite is None:
         raise AppError(ErrorCode.RUN_STATE_INVALID, "the run produced no risk scores")
     assessments = {row.dimension: row for row in service.risk_assessments(analysis)}
+    found, dimension_ranges = run_ranges(composite, state.dimension_scores)
     dimensions: dict[str, DimensionOut] = {}
     per_weight: list[WeightSensitivity] = []
     for name, dim in sorted(state.dimension_scores.items()):
@@ -245,7 +303,8 @@ def get_risks(
         by_id = {m["formula_id"]: m for m in detail.get("metrics", [])}
         dimensions[name] = DimensionOut(
             score=dim.score,
-            severity=_severity(dim.score) or "",
+            severity=_definite_severity(dim.score, dimension_ranges.get(name)) or "",
+            possible_range=_range_out(dimension_ranges.get(name)),
             metrics=[
                 MetricScore(
                     formula_id=formula_id,
@@ -282,7 +341,8 @@ def get_risks(
         dimensions=dimensions,
         composite=CompositeOut(
             score=composite.score,
-            severity=_severity(composite.score) or "",
+            severity=_definite_severity(composite.score, found) or "",
+            possible_range=_range_out(found),
             weights_used=composite.weights,
             weights_version=composite.weights_version,
             contributions=composite.contributions,
@@ -294,7 +354,34 @@ def get_risks(
         ),
         factors=factors,
         detail_available=bool(assessments),
+        coverage=(
+            None
+            if composite.coverage is None
+            else {
+                name: CoverageOut.model_validate(item.model_dump())
+                for name, item in composite.coverage.items()
+            }
+        ),
     )
+
+
+@analysis_router.get("/{analysis_id}/bankruptcy-models", response_model=BankruptcyModelsOut)
+def get_bankruptcy_models(
+    analysis_id: str,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> BankruptcyModelsOut:
+    """Run the experimental supervised models on the data this analysis used. Nothing is stored."""
+    analysis = service.owned_analysis(analysis_id, current_user.id)
+    _require_state(service, analysis)
+    dataset = load_company(service.session, analysis.company_id)
+    expected = (analysis.input_snapshot or {}).get("dataset_sha256")
+    if dataset is None or expected is None or dataset_sha256(dataset) != expected:
+        raise AppError(
+            ErrorCode.RUN_STATE_INVALID,
+            "the company's financial data changed after this analysis; start a new analysis",
+        )
+    return BankruptcyModelsOut.model_validate(predict_bankruptcy(dataset))
 
 
 @analysis_router.get("/{analysis_id}/anomalies", response_model=AnomaliesOut)
@@ -339,6 +426,98 @@ def get_anomalies(
             )
             for a in state.ml.anomalies
         ],
+    )
+
+
+@analysis_router.get("/{analysis_id}/findings", response_model=FindingsOut)
+def get_findings(
+    analysis_id: str,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> FindingsOut:
+    analysis = service.owned_analysis(analysis_id, current_user.id)
+    state = _require_state(service, analysis)
+    return specialist_findings(state, service.risk_assessments(analysis))
+
+
+@analysis_router.post("/{analysis_id}/ai-explanation", response_model=AiExplanationOut)
+def create_ai_explanation(
+    analysis_id: str,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> AiExplanationOut:
+    """Explain stored results on demand. Nothing about the analysis is changed or stored."""
+    analysis = service.owned_analysis(analysis_id, current_user.id)
+    state = _require_state(service, analysis)
+    if state.composite is None:
+        raise AppError(ErrorCode.RUN_STATE_INVALID, "the run produced no risk scores")
+    facts = build_facts(
+        state, service.risk_assessments(analysis), service.risk_factors(analysis)
+    )
+    result = explain(get_chat_model(), facts)
+    record_audit(
+        service.session,
+        actor=str(current_user.id),
+        action="analysis.ai_explanation",
+        object_type="analysis",
+        object_id=str(analysis.id),
+        payload={"source": result.source, "fallback_reason": result.fallback_reason},
+    )
+    service.session.commit()
+    return result
+
+
+@analysis_router.get("/{analysis_id}/counterfactuals", response_model=CounterfactualOptionsOut)
+def get_counterfactual_options(
+    analysis_id: str,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> CounterfactualOptionsOut:
+    analysis = service.owned_analysis(analysis_id, current_user.id)
+    dataset = analysis_dataset(service.session, analysis)
+    return CounterfactualOptionsOut.model_validate(counterfactual.options(dataset))
+
+
+@analysis_router.post("/{analysis_id}/counterfactuals", response_model=CounterfactualOut)
+def create_counterfactual(
+    analysis_id: str,
+    payload: CounterfactualRequest,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> CounterfactualOut:
+    analysis = service.owned_analysis(analysis_id, current_user.id)
+    dataset = analysis_dataset(service.session, analysis)
+    return CounterfactualOut.model_validate(
+        counterfactual.compare(
+            dataset, payload.changes, payload.horizon_months, payload.ramp_months
+        )
+    )
+
+
+@analysis_router.post(
+    "/{analysis_id}/minimum-intervention", response_model=MinimumInterventionOut
+)
+def create_minimum_intervention(
+    analysis_id: str,
+    payload: MinimumInterventionRequest,
+    current_user: User = Depends(get_current_user),
+    service: AnalysisService = Depends(get_analysis_service),
+) -> MinimumInterventionOut:
+    analysis = service.owned_analysis(analysis_id, current_user.id)
+    dataset = analysis_dataset(service.session, analysis)
+    goal = payload.goal
+    if goal.type == "target" and goal.value is None:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "a target goal needs a value")
+    return MinimumInterventionOut.model_validate(
+        counterfactual.minimum_intervention(
+            dataset,
+            counterfactual.Goal(
+                goal.type, tuple(goal.rules), goal.metric, float(goal.value or 0.0)
+            ),
+            payload.levers,
+            payload.horizon_months,
+            payload.ramp_months,
+        )
     )
 
 

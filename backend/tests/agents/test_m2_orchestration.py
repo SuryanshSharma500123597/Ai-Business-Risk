@@ -78,7 +78,9 @@ def test_m2_normal_path_completes_with_all_findings() -> None:
     state = outcome.state
     assert state is not None
     assert set(state.findings) == set(_ALL)
-    assert all(f.status == "ok" for f in state.findings.values())
+    # No macro series is connected, so that finding is degraded whatever the model says
+    # (agents.md §7 "degraded: no_data"); the other three have evidence and commentary.
+    assert {a for a, f in state.findings.items() if f.status != "ok"} == {"macro"}
     assert state.composite is not None
     assert len(state.dimension_scores) == 7
     assert state.ml is None  # ML disabled
@@ -137,7 +139,7 @@ def test_m2_specialist_malformed_output_degrades_only_that_specialist() -> None:
     assert state.findings["market"].status == "degraded"
     assert state.findings["financial"].status == "ok"
     assert state.findings["operational"].status == "ok"
-    assert state.findings["macro"].status == "ok"
+    assert state.findings["macro"].status == "degraded"  # no macro series (agents.md §7)
 
 
 def test_merge_findings_replaces_same_specialist_only() -> None:

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from backend.risk_engine import input_requirements, period_basis
 from backend.risk_engine.contracts import (
     AlignedSeries,
     DimensionResult,
@@ -179,24 +180,20 @@ class QuantitativeRiskEngine:
         dimension_metrics: dict[str, list[MetricResult]] = {}
         all_metrics: list[MetricResult] = []
 
-        dso_def = self.registry.get("dso")
-        dio_def = self.registry.get("dio")
-        dpo_def = self.registry.get("dpo")
-
-        dso_val = dso_def.calculator(latest_period).value if dso_def else None
-        dio_val = dio_def.calculator(latest_period).value if dio_def else None
-        dpo_val = dpo_def.calculator(latest_period).value if dpo_def else None
-
         for metric_def in self.registry.list_metrics():
             m_id = metric_def.metric_id
             dim = metric_def.dimension
+
+            # rate sensitivity may take total debt from its two parts (registry 3.0.0)
+            usable = input_requirements.with_derived_debt(m_id, periods)
 
             # Route calculator inputs cleanly based on metric requirements
             # Stage 5 (D18-D20): each listed/macro metric consumes its own typed
             # leg. FX data never reaches equity metrics; benchmark data never
             # becomes company VaR/ES; beta needs both legs (no same-series call).
-            if m_id in ("revenue_volatility", "receivable_trend"):
-                raw_res = metric_def.calculator(periods)
+            if m_id in period_basis.PERIOD_SENSITIVE:
+                # registry 2.0.0: flows on a twelve-month basis (period_basis.py)
+                raw_res = period_basis.calculate(m_id, usable, profile)
             elif m_id == "equity_volatility":
                 raw_res = metric_def.calculator(equity_returns)
             elif m_id == "fx_volatility":
@@ -206,18 +203,12 @@ class QuantitativeRiskEngine:
                 raw_res = metric_def.calculator(equity_returns)
             elif m_id == "beta":
                 raw_res = metric_def.calculator(equity_returns, benchmark_returns)
-            elif m_id == "cash_runway_months":
-                raw_res = metric_def.calculator(latest_period, history=periods)
-            elif m_id == "altman_z_distance":
-                raw_res = metric_def.calculator(latest_period, profile=profile)
             elif m_id == "merton_dd":
                 raw_res = metric_def.calculator(
                     latest_period.get("total_assets"),
                     latest_period.get("total_debt"),
                     None,
                 )
-            elif m_id == "ccc":
-                raw_res = metric_def.calculator(dso_val, dio_val, dpo_val)
             elif m_id == "inflation_passthrough":
                 raw_res = metric_def.calculator(margin_change, cpi_change)
             elif m_id == "rate_environment":
@@ -230,6 +221,9 @@ class QuantitativeRiskEngine:
                     raw_res = metric_def.calculator(sector, gdp_volatility)
             else:
                 raw_res = metric_def.calculator(latest_period)
+
+            # registry 3.0.0: an amount never entered cannot give a favourable result
+            raw_res = input_requirements.checked(m_id, usable, raw_res)
 
             # Score metric raw result
             scored_res = score_metric(raw_res, metric_def.anchors)

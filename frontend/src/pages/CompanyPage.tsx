@@ -3,7 +3,10 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { describeError } from "../api/client";
 import { useCompany, useCompanyAnalyses, useHealth, usePresets, useStartAnalysis } from "../api/queries";
 import type { AnalysisCreateInput, ScenarioSpec } from "../api/types";
-import { EmptyState, ErrorState, Loading, Notice, PageHead, SeverityBadge, Stat, StatusBadge } from "../components/ui";
+import { CompanySettings } from "../components/CompanySettings";
+import { EmptyState, ErrorState, Loading, Notice, PageHead, Stat, StatusBadge } from "../components/ui";
+import { LimitedData, leftOut, Category, isUndetermined } from "../components/Coverage";
+import { STRESS_MONTHS } from "../lib/financials";
 import { fmtDate, fmtDateTime, fmtPct, fmtScore, sectorLabel, titleCase } from "../lib/format";
 
 function StartAnalysis({ companyId }: { companyId: string }) {
@@ -81,8 +84,11 @@ function StartAnalysis({ companyId }: { companyId: string }) {
         <label htmlFor="a-ml">
           Include Isolation Forest anomaly detection <span className="badge">off by default</span>
           <div className="hint">
-            Experimental. On the recorded synthetic fixture it scored below the rule baseline, and it needs a
-            long monthly series. It never changes the composite risk score.
+            Experimental, off by default and tested on synthetic data only. An earlier one-company test favoured a
+            simple rule on PR-AUC. A later 90-company test found Isolation Forest better on F1 and PR-AUC, but the
+            rule had higher recall at both series lengths, and both methods flagged something in every series with no
+            injected anomaly. This is not evidence about real companies, and a flag is not proof of financial
+            distress. It needs a long monthly series and never changes the composite risk score.
           </div>
         </label>
       </div>
@@ -113,6 +119,8 @@ export function CompanyPage() {
   const c = company.data;
   const periods = showAllPeriods ? c.periods : c.periods.slice(0, 12);
   const coverage = c.coverage_report;
+  const manual = c.data_origin === "manual";
+  const awaitingData = manual && c.period_count === 0;
 
   return (
     <>
@@ -120,8 +128,25 @@ export function CompanyPage() {
         breadcrumbs={<Link to="/companies">Companies</Link>}
         title={c.name}
         subtitle={`${sectorLabel(c.sector)} · ${c.currency} · ${titleCase(c.data_origin)} data`}
+        actions={
+          manual ? (
+            <Link className="btn primary" to={`/companies/${c.id}/financials`}>
+              Add financial data
+            </Link>
+          ) : undefined
+        }
       />
       {c.description && <p className="muted">{c.description}</p>}
+      <CompanySettings key={c.id} company={c} />
+      {awaitingData && (
+        <Notice tone="info">No financial data yet. Add monthly figures before starting an analysis.</Notice>
+      )}
+      {c.period_count > 0 && c.period_count < STRESS_MONTHS && (
+        <Notice tone="info">
+          Scenario stress tests need at least {STRESS_MONTHS} monthly periods; this company has {c.period_count}. The risk
+          profile is still available.
+        </Notice>
+      )}
 
       <div className="grid cols-3" style={{ marginBottom: "1rem" }}>
         <div className="card">
@@ -143,7 +168,7 @@ export function CompanyPage() {
         </Notice>
       ))}
 
-      <StartAnalysis companyId={c.id} />
+      {!awaitingData && <StartAnalysis companyId={c.id} />}
 
       <section className="card" aria-labelledby="analysis-history">
         <h2 id="analysis-history">Analyses</h2>
@@ -152,10 +177,10 @@ export function CompanyPage() {
         ) : analyses.isError ? (
           <ErrorState error={analyses.error} onRetry={() => void analyses.refetch()} />
         ) : analyses.data.items.length === 0 ? (
-          <EmptyState title="No analyses yet">Start one above.</EmptyState>
+          <EmptyState title="No analyses yet">{awaitingData ? "Add financial data first." : "Start one above."}</EmptyState>
         ) : (
           <div className="table-wrap">
-            <table>
+            <table className="stack-sm">
               <thead>
                 <tr>
                   <th>Started</th>
@@ -168,12 +193,19 @@ export function CompanyPage() {
               <tbody>
                 {analyses.data.items.map((a) => (
                   <tr key={a.id}>
-                    <td className="small">{fmtDateTime(a.started_at)}</td>
-                    <td>
+                    <td className="small" data-label="Started">{fmtDateTime(a.started_at)}</td>
+                    <td data-label="Status">
                       <StatusBadge status={a.status} />
                     </td>
-                    <td className="num">{fmtScore(a.composite_score)}</td>
-                    <td>{a.severity ? <SeverityBadge severity={a.severity} /> : "—"}</td>
+                    <td className="num" data-label="Composite">
+                      {fmtScore(a.composite_score)}
+                      <LimitedData count={leftOut(a)} range={a.possible_range} />
+                    </td>
+                    <td data-label="Severity">{a.severity || isUndetermined(a.possible_range) ? (
+                        <Category severity={a.severity} range={a.possible_range} />
+                      ) : (
+                        "—"
+                      )}</td>
                     <td className="num">
                       <Link to={`/analyses/${a.id}`}>Open</Link>
                     </td>

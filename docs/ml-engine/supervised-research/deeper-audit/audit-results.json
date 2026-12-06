@@ -1,0 +1,882 @@
+{
+ "files_sha256": {
+  "train": "ea1fd9c3f06a137fb91922af9da9b8aae400d79ee789c63f6a61c40430e7f79c",
+  "validation": "49d3512ff9f397a5f7209fa271a38c366befffad0938f5dcfee553d17063b52e",
+  "test": "2ff89488a34485fd793cbc2319179b3393d6deb08d811edb9d1873ef2dc9771e",
+  "recent": "41b9469d2a64dd645e5d6aa188388f8edd605d09fb0823c2e34d1dcbaea191c4"
+ },
+ "exclusion_steps": [
+  {
+   "step": "all full rows",
+   "rows": 357510,
+   "companies": 14886
+  },
+  {
+   "step": "annual (FY) only",
+   "rows": 78449,
+   "removed": 279061,
+   "companies": 12920
+  },
+  {
+   "step": "filed 0 to 183 days after period end",
+   "rows": 77420,
+   "removed": 1029,
+   "companies": 12704
+  },
+  {
+   "step": "first filing per company and period",
+   "rows": 77420,
+   "removed": 0,
+   "companies": 12704
+  },
+  {
+   "step": "filed before any known bankruptcy",
+   "rows": 76327,
+   "removed": 1093,
+   "companies": 12620
+  },
+  {
+   "step": "full 365 days observable",
+   "rows": 71438,
+   "removed": 4889,
+   "companies": 12164
+  },
+  {
+   "step": "non-financial with a SIC code",
+   "rows": 51857,
+   "removed": 19581,
+   "companies": 8769
+  },
+  {
+   "step": "total assets positive",
+   "rows": 51117,
+   "removed": 740,
+   "companies": 8618
+  }
+ ],
+ "subset": {
+  "rows": 51117,
+  "companies": 8618,
+  "positive_rows": 368,
+  "positive_companies": 368,
+  "rate_pct": 0.72
+ },
+ "relabelled_against_publisher": {
+  "publisher_true_now_false": 0,
+  "publisher_false_now_true": 88
+ },
+ "splits": {
+  "A_temporal_only": {
+   "train": {
+    "rows": 20921,
+    "companies": 6146,
+    "positive_rows": 127,
+    "positive_companies": 127,
+    "rate_pct": 0.61,
+    "filed": [
+     "2010-01-22",
+     "2016-12-30"
+    ]
+   },
+   "validation": {
+    "rows": 6535,
+    "companies": 3767,
+    "positive_rows": 53,
+    "positive_companies": 53,
+    "rate_pct": 0.81,
+    "filed": [
+     "2018-01-16",
+     "2019-12-31"
+    ]
+   },
+   "test": {
+    "rows": 16739,
+    "companies": 4834,
+    "positive_rows": 133,
+    "positive_companies": 133,
+    "rate_pct": 0.79,
+    "filed": [
+     "2021-01-05",
+     "2025-03-31"
+    ]
+   },
+   "shared_companies": {
+    "train/validation": 3075,
+    "train/test": 2673,
+    "validation/test": 2923
+   }
+  },
+  "A_company_grouped": {
+   "train": {
+    "rows": 12813,
+    "companies": 3725,
+    "positive_rows": 68,
+    "positive_companies": 68,
+    "rate_pct": 0.53,
+    "filed": [
+     "2010-01-29",
+     "2016-12-30"
+    ]
+   },
+   "validation": {
+    "rows": 1234,
+    "companies": 713,
+    "positive_rows": 15,
+    "positive_companies": 15,
+    "rate_pct": 1.22,
+    "filed": [
+     "2018-01-19",
+     "2019-12-30"
+    ]
+   },
+   "test": {
+    "rows": 3428,
+    "companies": 994,
+    "positive_rows": 24,
+    "positive_companies": 24,
+    "rate_pct": 0.7,
+    "filed": [
+     "2021-01-22",
+     "2025-03-31"
+    ]
+   },
+   "shared_companies": {
+    "train/validation": 0,
+    "train/test": 0,
+    "validation/test": 0
+   }
+  },
+  "B_temporal_only": {
+   "train": {
+    "rows": 24492,
+    "companies": 6427,
+    "positive_rows": 142,
+    "positive_companies": 142,
+    "rate_pct": 0.58,
+    "filed": [
+     "2010-01-22",
+     "2017-12-29"
+    ]
+   },
+   "validation": {
+    "rows": 6587,
+    "companies": 3804,
+    "positive_rows": 72,
+    "positive_companies": 72,
+    "rate_pct": 1.09,
+    "filed": [
+     "2019-01-11",
+     "2020-12-30"
+    ]
+   },
+   "test": {
+    "rows": 13361,
+    "companies": 4570,
+    "positive_rows": 130,
+    "positive_companies": 130,
+    "rate_pct": 0.97,
+    "filed": [
+     "2022-01-12",
+     "2025-03-31"
+    ]
+   },
+   "shared_companies": {
+    "train/validation": 3101,
+    "train/test": 2650,
+    "validation/test": 3000
+   }
+  },
+  "B_company_grouped": {
+   "train": {
+    "rows": 14995,
+    "companies": 3887,
+    "positive_rows": 78,
+    "positive_companies": 78,
+    "rate_pct": 0.52,
+    "filed": [
+     "2010-01-29",
+     "2017-12-29"
+    ]
+   },
+   "validation": {
+    "rows": 1225,
+    "companies": 715,
+    "positive_rows": 15,
+    "positive_companies": 15,
+    "rate_pct": 1.22,
+    "filed": [
+     "2019-01-23",
+     "2020-12-29"
+    ]
+   },
+   "test": {
+    "rows": 2734,
+    "companies": 933,
+    "positive_rows": 23,
+    "positive_companies": 23,
+    "rate_pct": 0.84,
+    "filed": [
+     "2022-01-28",
+     "2025-03-31"
+    ]
+   },
+   "shared_companies": {
+    "train/validation": 0,
+    "train/test": 0,
+    "validation/test": 0
+   }
+  }
+ },
+ "health": {
+  "rows_with_all_four_signals": {
+   "rows": 39626,
+   "companies": 7579,
+   "positive_rows": 295,
+   "positive_companies": 295,
+   "rate_pct": 0.74
+  },
+  "positive": {
+   "loss": 90.17,
+   "negative_equity": 43.73,
+   "current_liabilities_exceed_current_assets": 45.42,
+   "negative_operating_cash_flow": 66.78,
+   "number_of_signals_0_to_4": {
+    "0": 2.03,
+    "1": 15.25,
+    "2": 36.95,
+    "3": 26.1,
+    "4": 19.66
+   }
+  },
+  "negative": {
+   "loss": 46.17,
+   "negative_equity": 13.55,
+   "current_liabilities_exceed_current_assets": 21.21,
+   "negative_operating_cash_flow": 36.03,
+   "number_of_signals_0_to_4": {
+    "0": 40.81,
+    "1": 21.26,
+    "2": 25.24,
+    "3": 5.53,
+    "4": 7.15
+   }
+  },
+  "positive_rate_by_number_of_signals": {
+   "0": {
+    "rows": 16058,
+    "positives": 6,
+    "rate_pct": 0.04
+   },
+   "1": {
+    "rows": 8406,
+    "positives": 45,
+    "rate_pct": 0.54
+   },
+   "2": {
+    "rows": 10038,
+    "positives": 109,
+    "rate_pct": 1.09
+   },
+   "3": {
+    "rows": 2253,
+    "positives": 77,
+    "rate_pct": 3.42
+   },
+   "4": {
+    "rows": 2871,
+    "positives": 58,
+    "rate_pct": 2.02
+   }
+  },
+  "negatives_with_no_later_filing": {
+   "rows": 47396,
+   "no_later_filing": 3165,
+   "pct": 6.68
+  },
+  "positive_rows_beyond_365_days": 2514
+ },
+ "missing_and_sector": {
+  "fields": {
+   "total_assets": {
+    "missing_pos_pct": 0.0,
+    "missing_neg_pct": 0.0,
+    "rate_when_missing_pct": null,
+    "rate_when_present_pct": 0.72
+   },
+   "total_liabilities": {
+    "missing_pos_pct": 18.48,
+    "missing_neg_pct": 25.85,
+    "rate_when_missing_pct": 0.52,
+    "rate_when_present_pct": 0.79
+   },
+   "stockholders_equity": {
+    "missing_pos_pct": 2.99,
+    "missing_neg_pct": 3.39,
+    "rate_when_missing_pct": 0.64,
+    "rate_when_present_pct": 0.72
+   },
+   "current_assets": {
+    "missing_pos_pct": 0.82,
+    "missing_neg_pct": 3.13,
+    "rate_when_missing_pct": 0.19,
+    "rate_when_present_pct": 0.74
+   },
+   "current_liabilities": {
+    "missing_pos_pct": 1.09,
+    "missing_neg_pct": 3.8,
+    "rate_when_missing_pct": 0.21,
+    "rate_when_present_pct": 0.74
+   },
+   "revenue": {
+    "missing_pos_pct": 12.77,
+    "missing_neg_pct": 12.59,
+    "rate_when_missing_pct": 0.73,
+    "rate_when_present_pct": 0.72
+   },
+   "net_income": {
+    "missing_pos_pct": 0.54,
+    "missing_neg_pct": 0.56,
+    "rate_when_missing_pct": 0.7,
+    "rate_when_present_pct": 0.72
+   },
+   "cash_and_equivalents": {
+    "missing_pos_pct": 3.26,
+    "missing_neg_pct": 2.84,
+    "rate_when_missing_pct": 0.83,
+    "rate_when_present_pct": 0.72
+   },
+   "retained_earnings": {
+    "missing_pos_pct": 4.89,
+    "missing_neg_pct": 6.83,
+    "rate_when_missing_pct": 0.52,
+    "rate_when_present_pct": 0.73
+   },
+   "operating_income": {
+    "missing_pos_pct": 5.43,
+    "missing_neg_pct": 10.68,
+    "rate_when_missing_pct": 0.37,
+    "rate_when_present_pct": 0.76
+   },
+   "accounts_receivable": {
+    "missing_pos_pct": 18.75,
+    "missing_neg_pct": 22.86,
+    "rate_when_missing_pct": 0.59,
+    "rate_when_present_pct": 0.76
+   },
+   "inventory": {
+    "missing_pos_pct": 41.85,
+    "missing_neg_pct": 43.88,
+    "rate_when_missing_pct": 0.69,
+    "rate_when_present_pct": 0.75
+   },
+   "accounts_payable": {
+    "missing_pos_pct": 10.33,
+    "missing_neg_pct": 11.02,
+    "rate_when_missing_pct": 0.67,
+    "rate_when_present_pct": 0.73
+   },
+   "interest_expense": {
+    "missing_pos_pct": 36.14,
+    "missing_neg_pct": 44.07,
+    "rate_when_missing_pct": 0.59,
+    "rate_when_present_pct": 0.82
+   },
+   "operating_cash_flow": {
+    "missing_pos_pct": 16.58,
+    "missing_neg_pct": 16.63,
+    "rate_when_missing_pct": 0.72,
+    "rate_when_present_pct": 0.72
+   },
+   "cost_of_revenue": {
+    "missing_pos_pct": 47.28,
+    "missing_neg_pct": 40.37,
+    "rate_when_missing_pct": 0.84,
+    "rate_when_present_pct": 0.64
+   },
+   "gross_profit": {
+    "missing_pos_pct": 59.51,
+    "missing_neg_pct": 53.75,
+    "rate_when_missing_pct": 0.8,
+    "rate_when_present_pct": 0.63
+   },
+   "capex": {
+    "missing_pos_pct": 19.29,
+    "missing_neg_pct": 17.74,
+    "rate_when_missing_pct": 0.78,
+    "rate_when_present_pct": 0.71
+   },
+   "long_term_debt": {
+    "missing_pos_pct": 53.8,
+    "missing_neg_pct": 62.15,
+    "rate_when_missing_pct": 0.62,
+    "rate_when_present_pct": 0.88
+   },
+   "income_tax_expense": {
+    "missing_pos_pct": 21.47,
+    "missing_neg_pct": 21.9,
+    "rate_when_missing_pct": 0.71,
+    "rate_when_present_pct": 0.72
+   },
+   "depreciation_amortization": {
+    "missing_pos_pct": 8.42,
+    "missing_neg_pct": 12.75,
+    "rate_when_missing_pct": 0.48,
+    "rate_when_present_pct": 0.76
+   },
+   "dividends_paid": {
+    "missing_pos_pct": 89.13,
+    "missing_neg_pct": 70.7,
+    "rate_when_missing_pct": 0.91,
+    "rate_when_present_pct": 0.27
+   },
+   "free_cash_flow": {
+    "missing_pos_pct": 32.88,
+    "missing_neg_pct": 31.56,
+    "rate_when_missing_pct": 0.75,
+    "rate_when_present_pct": 0.71
+   },
+   "ticker": {
+    "missing_pos_pct": 88.59,
+    "missing_neg_pct": 40.14,
+    "rate_when_missing_pct": 1.58,
+    "rate_when_present_pct": 0.14
+   }
+  },
+  "rank_auc_of_missing_count": 0.512,
+  "rank_auc_of_ticker_missing": 0.742,
+  "rank_auc_of_total_assets_small": 0.535,
+  "by_missing_core_count": {
+   "0": {
+    "rows": 31013,
+    "companies": 5748,
+    "positive_rows": 256,
+    "positive_companies": 256,
+    "rate_pct": 0.83
+   },
+   "1": {
+    "rows": 16040,
+    "companies": 3636,
+    "positive_rows": 91,
+    "positive_companies": 91,
+    "rate_pct": 0.57
+   },
+   "2": {
+    "rows": 3170,
+    "companies": 1122,
+    "positive_rows": 19,
+    "positive_companies": 19,
+    "rate_pct": 0.6
+   },
+   "3": {
+    "rows": 814,
+    "companies": 320,
+    "positive_rows": 2,
+    "positive_companies": 2,
+    "rate_pct": 0.25
+   },
+   "4": {
+    "rows": 58,
+    "companies": 35,
+    "positive_rows": 0,
+    "positive_companies": 0,
+    "rate_pct": 0.0
+   },
+   "5": {
+    "rows": 19,
+    "companies": 12,
+    "positive_rows": 0,
+    "positive_companies": 0,
+    "rate_pct": 0.0
+   },
+   "6": {
+    "rows": 3,
+    "companies": 3,
+    "positive_rows": 0,
+    "positive_companies": 0,
+    "rate_pct": 0.0
+   }
+  },
+  "by_sector": {
+   "agriculture": {
+    "rows": 326,
+    "companies": 85,
+    "positive_rows": 1,
+    "positive_companies": 1,
+    "rate_pct": 0.31
+   },
+   "mining and oil": {
+    "rows": 3788,
+    "companies": 813,
+    "positive_rows": 81,
+    "positive_companies": 81,
+    "rate_pct": 2.14
+   },
+   "construction": {
+    "rows": 756,
+    "companies": 113,
+    "positive_rows": 3,
+    "positive_companies": 3,
+    "rate_pct": 0.4
+   },
+   "manufacturing": {
+    "rows": 25077,
+    "companies": 4015,
+    "positive_rows": 159,
+    "positive_companies": 159,
+    "rate_pct": 0.63
+   },
+   "transport and utilities": {
+    "rows": 5130,
+    "companies": 787,
+    "positive_rows": 38,
+    "positive_companies": 38,
+    "rate_pct": 0.74
+   },
+   "wholesale": {
+    "rows": 1653,
+    "companies": 292,
+    "positive_rows": 8,
+    "positive_companies": 8,
+    "rate_pct": 0.48
+   },
+   "retail": {
+    "rows": 3095,
+    "companies": 545,
+    "positive_rows": 30,
+    "positive_companies": 30,
+    "rate_pct": 0.97
+   },
+   "services": {
+    "rows": 11237,
+    "companies": 2347,
+    "positive_rows": 48,
+    "positive_companies": 48,
+    "rate_pct": 0.43
+   },
+   "other": {
+    "rows": 55,
+    "companies": 21,
+    "positive_rows": 0,
+    "positive_companies": 0,
+    "rate_pct": 0.0
+   }
+  },
+  "top_sic_major_groups_by_positives": {
+   "28": {
+    "positives": 71,
+    "rate_pct": 0.8
+   },
+   "13": {
+    "positives": 69,
+    "rate_pct": 2.72
+   },
+   "73": {
+    "positives": 25,
+    "rate_pct": 0.34
+   },
+   "38": {
+    "positives": 21,
+    "rate_pct": 0.56
+   },
+   "36": {
+    "positives": 19,
+    "rate_pct": 0.53
+   },
+   "49": {
+    "positives": 14,
+    "rate_pct": 0.57
+   },
+   "48": {
+    "positives": 12,
+    "rate_pct": 0.9
+   },
+   "37": {
+    "positives": 11,
+    "rate_pct": 0.85
+   }
+  },
+  "by_filing_year": {
+   "2010": {
+    "rows": 431,
+    "companies": 430,
+    "positive_rows": 0,
+    "positive_companies": 0,
+    "rate_pct": 0.0
+   },
+   "2011": {
+    "rows": 1264,
+    "companies": 1264,
+    "positive_rows": 4,
+    "positive_companies": 4,
+    "rate_pct": 0.32
+   },
+   "2012": {
+    "rows": 4085,
+    "companies": 4080,
+    "positive_rows": 21,
+    "positive_companies": 21,
+    "rate_pct": 0.51
+   },
+   "2013": {
+    "rows": 3623,
+    "companies": 3603,
+    "positive_rows": 11,
+    "positive_companies": 11,
+    "rate_pct": 0.3
+   },
+   "2014": {
+    "rows": 3915,
+    "companies": 3915,
+    "positive_rows": 21,
+    "positive_companies": 21,
+    "rate_pct": 0.54
+   },
+   "2015": {
+    "rows": 3924,
+    "companies": 3922,
+    "positive_rows": 28,
+    "positive_companies": 28,
+    "rate_pct": 0.71
+   },
+   "2016": {
+    "rows": 3679,
+    "companies": 3678,
+    "positive_rows": 42,
+    "positive_companies": 42,
+    "rate_pct": 1.14
+   },
+   "2017": {
+    "rows": 3571,
+    "companies": 3570,
+    "positive_rows": 15,
+    "positive_companies": 15,
+    "rate_pct": 0.42
+   },
+   "2018": {
+    "rows": 3299,
+    "companies": 3298,
+    "positive_rows": 21,
+    "positive_companies": 21,
+    "rate_pct": 0.64
+   },
+   "2019": {
+    "rows": 3236,
+    "companies": 3235,
+    "positive_rows": 32,
+    "positive_companies": 32,
+    "rate_pct": 0.99
+   },
+   "2020": {
+    "rows": 3351,
+    "companies": 3348,
+    "positive_rows": 40,
+    "positive_companies": 40,
+    "rate_pct": 1.19
+   },
+   "2021": {
+    "rows": 3378,
+    "companies": 3375,
+    "positive_rows": 3,
+    "positive_companies": 3,
+    "rate_pct": 0.09
+   },
+   "2022": {
+    "rows": 3725,
+    "companies": 3723,
+    "positive_rows": 24,
+    "positive_companies": 24,
+    "rate_pct": 0.64
+   },
+   "2023": {
+    "rows": 3644,
+    "companies": 3644,
+    "positive_rows": 52,
+    "positive_companies": 52,
+    "rate_pct": 1.43
+   },
+   "2024": {
+    "rows": 3248,
+    "companies": 3247,
+    "positive_rows": 35,
+    "positive_companies": 35,
+    "rate_pct": 1.08
+   },
+   "2025": {
+    "rows": 2744,
+    "companies": 2744,
+    "positive_rows": 19,
+    "positive_companies": 19,
+    "rate_pct": 0.69
+   }
+  },
+  "by_total_assets_quintile": {
+   "q1": {
+    "rows": 10224,
+    "companies": 3270,
+    "positive_rows": 68,
+    "positive_companies": 68,
+    "rate_pct": 0.67
+   },
+   "q2": {
+    "rows": 10223,
+    "companies": 2615,
+    "positive_rows": 86,
+    "positive_companies": 86,
+    "rate_pct": 0.84
+   },
+   "q3": {
+    "rows": 10223,
+    "companies": 2457,
+    "positive_rows": 101,
+    "positive_companies": 101,
+    "rate_pct": 0.99
+   },
+   "q4": {
+    "rows": 10223,
+    "companies": 1987,
+    "positive_rows": 72,
+    "positive_companies": 72,
+    "rate_pct": 0.7
+   },
+   "q5": {
+    "rows": 10224,
+    "companies": 1308,
+    "positive_rows": 41,
+    "positive_companies": 41,
+    "rate_pct": 0.4
+   }
+  }
+ },
+ "quality": {
+  "checks": {
+   "assets_differ_from_liabilities_plus_equity_over_1pct": {
+    "rows": 4868,
+    "of": 36937,
+    "pct": 13.18
+   },
+   "assets_differ_from_liabilities_plus_equity_over_10pct": {
+    "rows": 1762,
+    "of": 36937,
+    "pct": 4.77
+   },
+   "current_assets_exceed_total_assets": {
+    "rows": 6,
+    "of": 49524,
+    "pct": 0.01
+   },
+   "cash_exceeds_current_assets": {
+    "rows": 5,
+    "of": 48210,
+    "pct": 0.01
+   },
+   "current_liabilities_exceed_total_liabilities": {
+    "rows": 35,
+    "of": 36109,
+    "pct": 0.1
+   },
+   "gross_profit_identity_off_over_1pct": {
+    "rows": 642,
+    "of": 21807,
+    "pct": 2.94
+   },
+   "negative_revenue": {
+    "rows": 20,
+    "of": 44681,
+    "pct": 0.04
+   },
+   "zero_revenue": {
+    "rows": 954,
+    "of": 44681,
+    "pct": 2.14
+   },
+   "total_assets_under_100k_usd": {
+    "rows": 1971,
+    "of": 51117,
+    "pct": 3.86
+   },
+   "total_assets_changed_100x_or_more_year_on_year": {
+    "rows": 306,
+    "of": 42499,
+    "pct": 0.72
+   },
+   "total_debt_equals_long_term_debt": {
+    "rows": 19378,
+    "of": 19378,
+    "pct": 100.0
+   },
+   "capex_negative": {
+    "rows": 295,
+    "of": 42044,
+    "pct": 0.7
+   },
+   "negative_accounts_receivable": {
+    "rows": 3,
+    "of": 39445,
+    "pct": 0.01
+   },
+   "negative_inventory": {
+    "rows": 0,
+    "of": 28695,
+    "pct": 0.0
+   },
+   "negative_total_liabilities": {
+    "rows": 7,
+    "of": 37928,
+    "pct": 0.02
+   },
+   "negative_current_assets": {
+    "rows": 1,
+    "of": 49524,
+    "pct": 0.0
+   }
+  },
+  "stored_ratios": {
+   "current_ratio": {
+    "p1": 0.007694978029233077,
+    "median": 1.8811866101581969,
+    "p99": 29.484857932772243,
+    "max_abs": 98882.38775510204
+   },
+   "debt_to_equity": {
+    "p1": -17.422113268041343,
+    "median": 0.4981751824817518,
+    "p99": 17.914774564113536,
+    "max_abs": 2198.1428571428573
+   },
+   "roa": {
+    "p1": -61.78200978611325,
+    "median": 0.008406432748538011,
+    "p99": 0.3917948640986691,
+    "max_abs": 288196.7
+   },
+   "gross_margin": {
+    "p1": -0.7568963279635345,
+    "median": 0.36190220495096925,
+    "p99": 0.9490677565812641,
+    "max_abs": 2809.55
+   },
+   "net_margin": {
+    "p1": -215.79131196843772,
+    "median": 0.022533506656506344,
+    "p99": 0.592309252507012,
+    "max_abs": 82133.284
+   }
+  },
+  "complete_core_seven": {
+   "all": {
+    "rows": 31013,
+    "companies": 5748,
+    "positive_rows": 256,
+    "positive_companies": 256,
+    "rate_pct": 0.83
+   },
+   "incomplete": {
+    "rows": 20104,
+    "companies": 4406,
+    "positive_rows": 112,
+    "positive_companies": 112,
+    "rate_pct": 0.56
+   }
+  }
+ }
+}
