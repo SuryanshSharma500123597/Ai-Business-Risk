@@ -399,9 +399,9 @@ class _Outputs extends StatelessWidget {
         ),
         row(
           Icons.model_training,
-          'Supervised ML prediction',
-          'Not available',
-          const MlScreen(),
+          'Bankruptcy filing models',
+          'Supervised ML, experimental',
+          MlScreen(analysisId: analysisId),
         ),
         row(
           Icons.description_outlined,

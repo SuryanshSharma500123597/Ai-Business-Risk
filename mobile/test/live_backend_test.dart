@@ -134,6 +134,10 @@ void main() {
       expect(manualDone.hasResults, isTrue);
       expect(manualDone.score, isNotNull);
       expect((await repo.anomalies(manualRun)).status, 'not_requested');
+      // this manual form holds no capex or long-term debt: no model may be fed it
+      final withheld = await repo.bankruptcyModels(manualRun);
+      expect(withheld.status, 'insufficient_inputs');
+      expect(withheld.models, isEmpty);
       await expectLater(
         repo.report(manualRun),
         throwsA(
@@ -158,6 +162,13 @@ void main() {
       expect(risks.contributions, isNotEmpty);
       expect(risks.factors, isNotEmpty);
       expect(risks.sensitivity, isNotEmpty);
+
+      // the experimental models answer on their own and leave the risk score as it was
+      final bankruptcy = await repo.bankruptcyModels(id);
+      expect(bankruptcy.limitations, isNotEmpty);
+      expect(['scored', 'unavailable'], contains(bankruptcy.status));
+      expect(bankruptcy.models.length, 4);
+      expect((await repo.risks(id)).score, risks.score);
 
       final anomalies = await repo.anomalies(id);
       expect(anomalies.status, isNot('not_requested'));

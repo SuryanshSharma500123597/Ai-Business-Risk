@@ -27,7 +27,7 @@ screen -> Repository -> ApiClient -> FastAPI /api/v1
 
 Splash, sign in and register, dashboard, companies, company detail, add and edit company,
 monthly financial data with review, run assessment and progress, results, Isolation Forest
-anomaly detection, supervised ML (unavailable), explanation and findings, report, Digital Twin
+anomaly detection, experimental bankruptcy models, explanation and findings, report, Digital Twin
 with what-if, scenarios, stress testing, history, settings and profile.
 
 ## Design
@@ -132,15 +132,17 @@ flutter test test/live_backend_test.dart --dart-define=LIVE_API=http://127.0.0.1
 
 ## What has been verified (2026-12-06)
 
-- `flutter analyze` clean; 21 tests pass, including the live contract test against the real
-  backend (on a copy of the demo database).
+- `flutter analyze` clean; 23 offline tests pass, and the live contract test passes against the real
+  backend (on a throwaway database).
+- The experimental bankruptcy-model screen and the anomaly opt-in state were checked on the emulator
+  with synthetic data.
 - Debug and release APKs build, install fresh and launch with no crash on an Android 15 emulator.
 - A thin-data company shows "Not determined" with its possible range on the dashboard and in the
   results. Most of the screen checks below ran before that last change.
 - By hand on the emulator with the release APK: register, wrong password, sign in, session kept
   after restart, synthetic and manual company, monthly data entry with review and save, edit and
   delete company, assessment with anomaly detection and a scenario, results, anomaly screen,
-  supervised ML screen, explanation (no AI provider), digital twin and minimum-change search,
+  supervised ML screen (then a placeholder), explanation (no AI provider), digital twin and minimum-change search,
   scenario creation, stress test, report, history, settings, light theme, airplane mode and
   recovery, 320 dp phone with 1.3x text, tablet size.
 
@@ -156,8 +158,9 @@ E:\dev\Android\Sdk\emulator\emulator.exe -avd abr_test
 
 ## Known limitations
 
-- **Supervised ML:** not integrated; the app says so and shows no prediction
-  (`docs/ml-engine/final-ml-completion/integration-decision.md`).
+- **Supervised ML is experimental** (`docs/ml-engine/supervised-integration.md`): it was added at
+  the owner's instruction against the research recommendation. The server computes it; the model
+  files are not distributed, so on another machine each model reports itself unavailable.
 - **Engine:** the Stage 4 re-audit (`docs/audits/STAGE4_GATE_AUDIT.md`, registry 3.0.0) closed the
   three High defects but passes only with limits. One that affects what the app shows: an
   operating loss with no interest expense scores as fully covered (M1). That engine work was

@@ -288,6 +288,43 @@ class Anomalies {
   final int unscored;
 }
 
+/// One experimental supervised model's own output. The score is not a probability.
+class BankruptcyModel {
+  BankruptcyModel.fromJson(Json j)
+    : name = '${j['name']}',
+      chosen = j['chosen'] == true,
+      // anything but a complete scored answer is unavailable, never "not flagged"
+      scored = j['status'] == 'scored' && j['flagged'] is bool,
+      flagged = j['flagged'] == true,
+      score = asDouble(j['model_score']),
+      threshold = asDouble(j['flag_threshold']),
+      recall = asDouble(j['recall']),
+      precision = asDouble(j['precision']),
+      error = asString(j['error']);
+  final String name;
+  final bool chosen, scored, flagged;
+  final double? score, threshold, recall, precision;
+  final String? error;
+}
+
+/// The supervised bankruptcy-filing models, separate from the risk score and anomaly detection.
+class BankruptcyModels {
+  BankruptcyModels.fromJson(Json j)
+    : status = asString(j['status']) ?? 'unavailable',
+      task = asString(j['task']) ?? '',
+      reason = asString(j['reason']) ?? '',
+      missingInputs = asStrings(j['missing_inputs']),
+      periodEnd = asString(j['period_end']) ?? '',
+      warnings = asStrings(j['warnings']),
+      limitations = asStrings(j['limitations']),
+      models = [
+        for (final m in asMaps(j['models'])) BankruptcyModel.fromJson(m),
+      ];
+  final String status, task, reason, periodEnd;
+  final List<String> missingInputs, warnings, limitations;
+  final List<BankruptcyModel> models;
+}
+
 class Mitigation {
   Mitigation.fromJson(Json j)
     : action = '${j['action']}',

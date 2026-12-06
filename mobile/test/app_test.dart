@@ -7,9 +7,12 @@ import 'package:ai_business_risk/core/format.dart';
 import 'package:ai_business_risk/core/session.dart';
 import 'package:ai_business_risk/core/theme.dart';
 import 'package:ai_business_risk/data/models.dart';
+import 'package:ai_business_risk/data/repository.dart';
+import 'package:ai_business_risk/features/analysis/ml_screen.dart';
 import 'package:ai_business_risk/features/auth/login_screen.dart';
 import 'package:ai_business_risk/features/financials/rules.dart';
 import 'package:ai_business_risk/features/simulation/scenario_screen.dart';
+import 'package:ai_business_risk/shared/scope.dart';
 import 'package:ai_business_risk/shared/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -107,7 +110,106 @@ Future<Session> _session(
   return session;
 }
 
+Future<void> _openModels(WidgetTester tester, http.Response response) async {
+  tester.view.physicalSize = const Size(1080, 6000);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+  final api = ApiClient(
+    client: MockClient((_) async => response),
+    baseUrl: 'http://127.0.0.1:8000',
+  );
+  await tester.pumpWidget(
+    AppScope(
+      session: Session(api: api, store: MemoryStore()),
+      repo: Repository(api),
+      child: MaterialApp(
+        theme: buildTheme(Brightness.dark),
+        home: const MlScreen(analysisId: 'a1'),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+Map<String, Object?> _models(String status, List<Object> models) => {
+  'status': status,
+  'task': 'Would the company file within 365 days?',
+  'reason': 'required amounts are missing',
+  'missing_inputs': status == 'insufficient_inputs' ? ['capex'] : <String>[],
+  'period_end': '2025-12-31',
+  'warnings': ['This company is synthetic.'],
+  'limitations': ['No independent test exists yet.'],
+  'models': models,
+};
+
 void main() {
+  group('experimental bankruptcy models', () {
+    testWidgets(
+      'shows each model apart, and an unavailable one without a result',
+      (tester) async {
+        await _openModels(
+          tester,
+          _json(
+            _models('scored', [
+              {
+                'name': 'CatBoost',
+                'chosen': true,
+                'status': 'unavailable',
+                'error': 'model file is not installed',
+              },
+              {
+                'name': 'Random Forest',
+                'status': 'scored',
+                'flagged': false,
+                'model_score': 0.0123,
+                'flag_threshold': 0.05,
+                'recall': 0.32,
+                'precision': 0.041,
+              },
+            ]),
+          ),
+        );
+        expect(find.text('Experimental research output'), findsOneWidget);
+        expect(
+          find.text('Unavailable: model file is not installed'),
+          findsOneWidget,
+        );
+        expect(find.text('Not flagged'), findsOneWidget);
+        expect(find.text('0.0123'), findsOneWidget);
+        expect(
+          find.textContaining('4.1% of its flags were right'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('missing inputs give no prediction and name what is needed', (
+      tester,
+    ) async {
+      await _openModels(tester, _json(_models('insufficient_inputs', [])));
+      expect(find.text('No prediction'), findsOneWidget);
+      expect(find.textContaining('Capex'), findsOneWidget);
+      expect(find.textContaining('flagged'), findsNothing);
+    });
+
+    testWidgets('an older server or changed data is explained, not predicted', (
+      tester,
+    ) async {
+      await _openModels(tester, _error(404, 'NOT_FOUND', 'not found'));
+      expect(find.text('Not available on this server'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await _openModels(
+        tester,
+        _error(
+          409,
+          'RUN_STATE_INVALID',
+          'the data changed; start a new analysis',
+        ),
+      );
+      expect(find.textContaining('start a new analysis'), findsOneWidget);
+    });
+  });
+
   group('server address', () {
     test('strips slashes and the API prefix', () {
       expect(

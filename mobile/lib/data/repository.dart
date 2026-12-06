@@ -105,6 +105,12 @@ class Repository {
   Future<Anomalies> anomalies(String id) async =>
       Anomalies.fromJson(await api.get('/analyses/$id/anomalies') as Json);
 
+  /// Computed by the server on request; nothing is stored.
+  Future<BankruptcyModels> bankruptcyModels(String id) async =>
+      BankruptcyModels.fromJson(
+        await api.get('/analyses/$id/bankruptcy-models') as Json,
+      );
+
   Future<List<Mitigation>> mitigations(String id) async =>
       _items(await api.get('/analyses/$id/mitigations'), Mitigation.fromJson);
 

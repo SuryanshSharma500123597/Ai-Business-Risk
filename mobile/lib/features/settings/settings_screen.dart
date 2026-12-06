@@ -57,8 +57,9 @@ class SettingsScreen extends StatelessWidget {
             children: [
               Text(
                 'AI Business Risk is an academic project. Scores come from the backend: a '
-                'deterministic risk engine, with Isolation Forest anomaly detection (experimental) '
-                'reported separately. The app calculates no risk of its own.\n\n'
+                'deterministic risk engine. Isolation Forest anomaly detection and supervised '
+                'bankruptcy models are experimental and reported separately. The app calculates '
+                'no risk of its own.\n\n'
                 'Decision support, not financial advice.',
               ),
             ],
