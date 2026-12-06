@@ -1,0 +1,1324 @@
+{
+ "synthetic": true,
+ "identical_across_processes": true,
+ "fallbacks_used_1002": [
+  "base_rate"
+ ],
+ "runs": [
+  {
+   "seed": 1001,
+   "scenario": "Normal operating conditions",
+   "changes": {},
+   "baseline_final_cash": 12758915.532346614,
+   "stressed_final_cash": 12758915.532346614,
+   "stressed_min_cash": 12687848.32105764,
+   "baseline_min_dscr": 0.6967903677484731,
+   "stressed_min_dscr": 0.6967903677484731,
+   "stressed_lowest_ebitda": 580869.4207879326,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": true,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "81c323261c16f86fc85fb76596715f76dfa30b4721a689241295d1a772da0bc2"
+  },
+  {
+   "seed": 1001,
+   "scenario": "Revenue decline",
+   "changes": {
+    "revenue_change_pct": -20
+   },
+   "baseline_final_cash": 12758915.532346614,
+   "stressed_final_cash": 13726215.027369358,
+   "stressed_min_cash": 13726215.027369358,
+   "baseline_min_dscr": 0.6967903677484731,
+   "stressed_min_dscr": -1.7664019407266727,
+   "stressed_lowest_ebitda": -554759.6413649765,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "ccda08b1a5c082e250659c3a308b0a72f67c068230d5df642d95769e6c9f66a4"
+  },
+  {
+   "seed": 1001,
+   "scenario": "Cost increases",
+   "changes": {
+    "cogs_change_pct": 12,
+    "opex_change_pct": 8
+   },
+   "baseline_final_cash": 12758915.532346614,
+   "stressed_final_cash": 5599438.468808126,
+   "stressed_min_cash": 5599438.468808126,
+   "baseline_min_dscr": 0.6967903677484731,
+   "stressed_min_dscr": -0.18246624365983807,
+   "stressed_lowest_ebitda": -57305.70464177802,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "8397bd2a5b5e7756a361578cbc858b18ddbf937b04c2b4107050e8c761268dc8"
+  },
+  {
+   "seed": 1001,
+   "scenario": "Cash-flow deterioration",
+   "changes": {
+    "ar_days_change": 45,
+    "revenue_change_pct": -10
+   },
+   "baseline_final_cash": 12758915.532346614,
+   "stressed_final_cash": 11842589.172291687,
+   "stressed_min_cash": 6141432.86178025,
+   "baseline_min_dscr": 0.6967903677484731,
+   "stressed_min_dscr": -0.8999321461794827,
+   "stressed_lowest_ebitda": -282634.44641708257,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "runway_below_6_months",
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "29427a75d27d3bf311bf239f1133fcabc1d1936473528d800ade3ac80ad91ec0"
+  },
+  {
+   "seed": 1001,
+   "scenario": "Liquidity stress",
+   "changes": {
+    "supplier_disruption_pct": 60,
+    "ar_days_change": 30
+   },
+   "baseline_final_cash": 12758915.532346614,
+   "stressed_final_cash": 8784608.453742977,
+   "stressed_min_cash": 8784608.453742977,
+   "baseline_min_dscr": 0.6967903677484731,
+   "stressed_min_dscr": -0.4871965508839214,
+   "stressed_lowest_ebitda": -153009.89973518124,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "d09d7c16944d860feb9fab128a7e6143d92e036fd9654c3dedd23659789b7745"
+  },
+  {
+   "seed": 1001,
+   "scenario": "Debt-service pressure",
+   "changes": {
+    "interest_rate_change_pp": 5,
+    "revenue_change_pct": -15
+   },
+   "baseline_final_cash": 12758915.532346614,
+   "stressed_final_cash": 13859686.77823116,
+   "stressed_min_cash": 13859686.77823116,
+   "baseline_min_dscr": 0.6967903677484731,
+   "stressed_min_dscr": -1.3331183845564707,
+   "stressed_lowest_ebitda": -461140.90900027973,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "622265acdd3c1099c830e4f0e23b308abe07bce53e703a74eaa359b962fa1926"
+  },
+  {
+   "seed": 1001,
+   "scenario": "Combined stress",
+   "changes": {
+    "revenue_change_pct": -20,
+    "cogs_change_pct": 10,
+    "interest_rate_change_pp": 2,
+    "commodity_price_change_pct": 15,
+    "ar_days_change": 10
+   },
+   "baseline_final_cash": 12758915.532346614,
+   "stressed_final_cash": 11165824.169733264,
+   "stressed_min_cash": 11165824.169733264,
+   "baseline_min_dscr": 0.6967903677484731,
+   "stressed_min_dscr": -1.8266701957147613,
+   "stressed_lowest_ebitda": -596959.0163031265,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "a8459573a06978b9447fca57df4d9fe20d443c69a03be3471fabfdb9e830d8dc"
+  },
+  {
+   "seed": 1001,
+   "scenario": "Severe combined stress",
+   "changes": {
+    "revenue_change_pct": -50,
+    "cogs_change_pct": 50,
+    "opex_change_pct": 50,
+    "interest_rate_change_pp": 5,
+    "ar_days_change": 60
+   },
+   "baseline_final_cash": 12758915.532346614,
+   "stressed_final_cash": 4284794.450041046,
+   "stressed_min_cash": 4284794.450041046,
+   "baseline_min_dscr": 0.6967903677484731,
+   "stressed_min_dscr": -2.9040522091391057,
+   "stressed_lowest_ebitda": -1630664.115305804,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "runway_below_6_months",
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "659796fa388ba0afdd6ab455cdd9cd8b6f739728450eccaf0b2cebe54a2dd763"
+  },
+  {
+   "seed": 1002,
+   "scenario": "Normal operating conditions",
+   "changes": {},
+   "baseline_final_cash": 14660696.638912711,
+   "stressed_final_cash": 14660696.638912711,
+   "stressed_min_cash": 14107653.077567868,
+   "baseline_min_dscr": 0.5969692197454938,
+   "stressed_min_dscr": 0.5969692197454938,
+   "stressed_lowest_ebitda": 1189519.9261901008,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": true,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "ac9493b3562673fbc006b9c0aea2e2b19443bd1d407807eec003163b9debf989"
+  },
+  {
+   "seed": 1002,
+   "scenario": "Revenue decline",
+   "changes": {
+    "revenue_change_pct": -20
+   },
+   "baseline_final_cash": 14660696.638912711,
+   "stressed_final_cash": 20595767.84268998,
+   "stressed_min_cash": 19285402.559303828,
+   "baseline_min_dscr": 0.5969692197454938,
+   "stressed_min_dscr": 0.11349876840671638,
+   "stressed_lowest_ebitda": 83586.07115873604,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "81ca5a0409566694edd420a578d0e34d998b2cc19d6b806a87392d9890a82c52"
+  },
+  {
+   "seed": 1002,
+   "scenario": "Cost increases",
+   "changes": {
+    "cogs_change_pct": 12,
+    "opex_change_pct": 8
+   },
+   "baseline_final_cash": 14660696.638912711,
+   "stressed_final_cash": 8140404.822761617,
+   "stressed_min_cash": 8140404.822761617,
+   "baseline_min_dscr": 0.5969692197454938,
+   "stressed_min_dscr": 0.27618476352559806,
+   "stressed_lowest_ebitda": 550325.3244176661,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "0a5f843e3c172828402ce4af4cdfb418cf189cd6da92fa6df4b3e2bd7baf4f4b"
+  },
+  {
+   "seed": 1002,
+   "scenario": "Cash-flow deterioration",
+   "changes": {
+    "ar_days_change": 45,
+    "revenue_change_pct": -10
+   },
+   "baseline_final_cash": 14660696.638912711,
+   "stressed_final_cash": 17408720.934352607,
+   "stressed_min_cash": 8499437.582306076,
+   "baseline_min_dscr": 0.5969692197454938,
+   "stressed_min_dscr": 0.44095795962145184,
+   "stressed_lowest_ebitda": 343529.6142361874,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "runway_below_6_months",
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "c594b52d34f2fddefd9b71abad57d00972d47a2183a8bad4db66ce5a2d60e656"
+  },
+  {
+   "seed": 1002,
+   "scenario": "Liquidity stress",
+   "changes": {
+    "supplier_disruption_pct": 60,
+    "ar_days_change": 30
+   },
+   "baseline_final_cash": 14660696.638912711,
+   "stressed_final_cash": 14121749.891256955,
+   "stressed_min_cash": 14121749.891256955,
+   "baseline_min_dscr": 0.5969692197454938,
+   "stressed_min_dscr": 0.24453291832867913,
+   "stressed_lowest_ebitda": 487255.90757491655,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "09ea0ba83f59ffb130f116611fea39c8d1445828f2c316abbee0be969d0adebe"
+  },
+  {
+   "seed": 1002,
+   "scenario": "Debt-service pressure",
+   "changes": {
+    "interest_rate_change_pp": 5,
+    "revenue_change_pct": -15
+   },
+   "baseline_final_cash": 14660696.638912711,
+   "stressed_final_cash": 20178498.35503577,
+   "stressed_min_cash": 18528936.540480547,
+   "baseline_min_dscr": 0.5969692197454938,
+   "stressed_min_dscr": 0.22097172548903368,
+   "stressed_lowest_ebitda": 173013.97214364388,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "0cd826396c786adecda8e371df16c48eee863fdbd633ad6ad393715c56ddfd37"
+  },
+  {
+   "seed": 1002,
+   "scenario": "Combined stress",
+   "changes": {
+    "revenue_change_pct": -20,
+    "cogs_change_pct": 10,
+    "interest_rate_change_pp": 2,
+    "commodity_price_change_pct": 15,
+    "ar_days_change": 10
+   },
+   "baseline_final_cash": 14660696.638912711,
+   "stressed_final_cash": 17962299.035224773,
+   "stressed_min_cash": 16615262.243035287,
+   "baseline_min_dscr": 0.5969692197454938,
+   "stressed_min_dscr": 0.05428251144884866,
+   "stressed_lowest_ebitda": 40986.39121738999,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "3efc9ceb2191a6a1ada2dbff8bb5d93c5261f8b9336ae2f296c5d77177b6f222"
+  },
+  {
+   "seed": 1002,
+   "scenario": "Severe combined stress",
+   "changes": {
+    "revenue_change_pct": -50,
+    "cogs_change_pct": 50,
+    "opex_change_pct": 50,
+    "interest_rate_change_pp": 5,
+    "ar_days_change": 60
+   },
+   "baseline_final_cash": 14660696.638912711,
+   "stressed_final_cash": 14948924.377843704,
+   "stressed_min_cash": 14201978.987826668,
+   "baseline_min_dscr": 0.5969692197454938,
+   "stressed_min_dscr": -0.40981577359845883,
+   "stressed_lowest_ebitda": -842949.6356202515,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "38cc7fcb05157a3cf028127cf5233051b25f32e19bcbd3f8ceb4e30f9b910e6d"
+  },
+  {
+   "seed": 1003,
+   "scenario": "Normal operating conditions",
+   "changes": {},
+   "baseline_final_cash": 15691267.115282921,
+   "stressed_final_cash": 15691267.115282921,
+   "stressed_min_cash": 14777926.65748367,
+   "baseline_min_dscr": 0.7807263537422193,
+   "stressed_min_dscr": 0.7807263537422193,
+   "stressed_lowest_ebitda": 950594.7582503338,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": true,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "bb80dce3554d75718747ab47b582c24c7831d9d0c31338e920177d173f1de263"
+  },
+  {
+   "seed": 1003,
+   "scenario": "Revenue decline",
+   "changes": {
+    "revenue_change_pct": -20
+   },
+   "baseline_final_cash": 15691267.115282921,
+   "stressed_final_cash": 19281603.539858162,
+   "stressed_min_cash": 19114324.555650856,
+   "baseline_min_dscr": 0.7807263537422193,
+   "stressed_min_dscr": -1.1505691692898492,
+   "stressed_lowest_ebitda": -540774.6495173628,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "c945f98f30967c1f1004ab24b6feea908508ca8dcf69bad3eddb1f8e13df9c51"
+  },
+  {
+   "seed": 1003,
+   "scenario": "Cost increases",
+   "changes": {
+    "cogs_change_pct": 12,
+    "opex_change_pct": 8
+   },
+   "baseline_final_cash": 15691267.115282921,
+   "stressed_final_cash": 8219456.456271017,
+   "stressed_min_cash": 8219456.456271017,
+   "baseline_min_dscr": 0.7807263537422193,
+   "stressed_min_dscr": 0.22831311356519415,
+   "stressed_lowest_ebitda": 277988.8855481711,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "3f13340a5492dde6f33bde9136973c197c41e88379cd460ef458a96b02502a24"
+  },
+  {
+   "seed": 1003,
+   "scenario": "Cash-flow deterioration",
+   "changes": {
+    "ar_days_change": 45,
+    "revenue_change_pct": -10
+   },
+   "baseline_final_cash": 15691267.115282921,
+   "stressed_final_cash": 16755839.66701085,
+   "stressed_min_cash": 8016873.124809204,
+   "baseline_min_dscr": 0.7807263537422193,
+   "stressed_min_dscr": -0.3692404174371387,
+   "stressed_lowest_ebitda": -173545.28754708136,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "runway_below_6_months",
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "b42b1cca7e9ecb3b625f238aff6b23071b0c4cec73f31ac2e7704f2e06c9e7ba"
+  },
+  {
+   "seed": 1003,
+   "scenario": "Liquidity stress",
+   "changes": {
+    "supplier_disruption_pct": 60,
+    "ar_days_change": 30
+   },
+   "baseline_final_cash": 15691267.115282921,
+   "stressed_final_cash": 12535180.573267601,
+   "stressed_min_cash": 12535180.573267601,
+   "baseline_min_dscr": 0.7807263537422193,
+   "stressed_min_dscr": -0.03207933276393812,
+   "stressed_lowest_ebitda": -15077.485469975509,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "c9cbe1da78cf2fd7f0c9bbc623cabeecf510fbbd7a9a3d2614429042a38c07e6"
+  },
+  {
+   "seed": 1003,
+   "scenario": "Debt-service pressure",
+   "changes": {
+    "interest_rate_change_pp": 5,
+    "revenue_change_pct": -15
+   },
+   "baseline_final_cash": 15691267.115282921,
+   "stressed_final_cash": 19204642.44664788,
+   "stressed_min_cash": 18276482.24290574,
+   "baseline_min_dscr": 0.7807263537422193,
+   "stressed_min_dscr": -0.800273716748428,
+   "stressed_lowest_ebitda": -414437.40477478364,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "6033a8738ab4adaf8db9ec675c328278c3ab2d1219a31d1b15cd55795d9a63d7"
+  },
+  {
+   "seed": 1003,
+   "scenario": "Combined stress",
+   "changes": {
+    "revenue_change_pct": -20,
+    "cogs_change_pct": 10,
+    "interest_rate_change_pp": 2,
+    "commodity_price_change_pct": 15,
+    "ar_days_change": 10
+   },
+   "baseline_final_cash": 15691267.115282921,
+   "stressed_final_cash": 16469130.773814293,
+   "stressed_min_cash": 16314620.646772878,
+   "baseline_min_dscr": 0.7807263537422193,
+   "stressed_min_dscr": -1.1982506819840948,
+   "stressed_lowest_ebitda": -586126.179518484,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "8ee03d9be06f64c8635f8ad31ea6e5b20040012cfda4d19f2ebe0a1e7f6594ef"
+  },
+  {
+   "seed": 1003,
+   "scenario": "Severe combined stress",
+   "changes": {
+    "revenue_change_pct": -50,
+    "cogs_change_pct": 50,
+    "opex_change_pct": 50,
+    "interest_rate_change_pp": 5,
+    "ar_days_change": 60
+   },
+   "baseline_final_cash": 15691267.115282921,
+   "stressed_final_cash": 8700685.557365017,
+   "stressed_min_cash": 8700685.557365017,
+   "baseline_min_dscr": 0.7807263537422193,
+   "stressed_min_dscr": -1.9650416290406907,
+   "stressed_lowest_ebitda": -1536296.7321246222,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "64829aa31e14236fc32fdbadd9af1fc9bfcc41b30156b23dafe03cfd85ee84df"
+  },
+  {
+   "seed": 1004,
+   "scenario": "Normal operating conditions",
+   "changes": {},
+   "baseline_final_cash": 11733504.225993183,
+   "stressed_final_cash": 11733504.225993183,
+   "stressed_min_cash": 11733504.225993183,
+   "baseline_min_dscr": 0.5526233232788704,
+   "stressed_min_dscr": 0.5526233232788704,
+   "stressed_lowest_ebitda": 744875.6171436606,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": true,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "1fa7af05d071e46ed3bb9771585f10e2b6ecf1e0f637786cd86902e9a609d653"
+  },
+  {
+   "seed": 1004,
+   "scenario": "Revenue decline",
+   "changes": {
+    "revenue_change_pct": -20
+   },
+   "baseline_final_cash": 11733504.225993183,
+   "stressed_final_cash": 22136191.604105826,
+   "stressed_min_cash": 17693423.3174132,
+   "baseline_min_dscr": 0.5526233232788704,
+   "stressed_min_dscr": 0.10945268037638596,
+   "stressed_lowest_ebitda": 53836.04726891754,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "2f412a16a7f7d8136e76db0351a5352973941e19212060936b5015bc2018bddc"
+  },
+  {
+   "seed": 1004,
+   "scenario": "Cost increases",
+   "changes": {
+    "cogs_change_pct": 12,
+    "opex_change_pct": 8
+   },
+   "baseline_final_cash": 11733504.225993183,
+   "stressed_final_cash": 4079892.4577466925,
+   "stressed_min_cash": 4079892.4577466925,
+   "baseline_min_dscr": 0.5526233232788704,
+   "stressed_min_dscr": 0.05796151040099386,
+   "stressed_lowest_ebitda": 78125.75765777449,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "f79827c75d68723baf3dd208921208b678afc79f0d3abeccbf3de0f09c90754c"
+  },
+  {
+   "seed": 1004,
+   "scenario": "Cash-flow deterioration",
+   "changes": {
+    "ar_days_change": 45,
+    "revenue_change_pct": -10
+   },
+   "baseline_final_cash": 11733504.225993183,
+   "stressed_final_cash": 17360536.04757303,
+   "stressed_min_cash": 6959284.326505863,
+   "baseline_min_dscr": 0.5526233232788704,
+   "stressed_min_dscr": 0.4117379667999503,
+   "stressed_lowest_ebitda": 221260.26853470458,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "runway_below_6_months",
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "355cdf13e8389acd4b2ff021d27a000d8e190dd79067abfb15e8999069c9d200"
+  },
+  {
+   "seed": 1004,
+   "scenario": "Liquidity stress",
+   "changes": {
+    "supplier_disruption_pct": 60,
+    "ar_days_change": 30
+   },
+   "baseline_final_cash": 11733504.225993183,
+   "stressed_final_cash": 14717879.822407898,
+   "stressed_min_cash": 14717879.822407898,
+   "baseline_min_dscr": 0.5526233232788704,
+   "stressed_min_dscr": 0.22104932931146057,
+   "stressed_lowest_ebitda": 297950.24685734615,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "777557a025f9ca7500232f31682a169ec55889033bff6dcd7d05f0c810766feb"
+  },
+  {
+   "seed": 1004,
+   "scenario": "Debt-service pressure",
+   "changes": {
+    "interest_rate_change_pp": 5,
+    "revenue_change_pct": -15
+   },
+   "baseline_final_cash": 11733504.225993183,
+   "stressed_final_cash": 21234025.025980376,
+   "stressed_min_cash": 16838987.78191542,
+   "baseline_min_dscr": 0.5526233232788704,
+   "stressed_min_dscr": 0.21216825906480047,
+   "stressed_lowest_ebitda": 111434.6954391126,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "32ba1d54dbb5c1cf2f6edc1aaaafd6335bfca623542c510af86cb9b0697a2765"
+  },
+  {
+   "seed": 1004,
+   "scenario": "Combined stress",
+   "changes": {
+    "revenue_change_pct": -20,
+    "cogs_change_pct": 10,
+    "interest_rate_change_pp": 2,
+    "commodity_price_change_pct": 15,
+    "ar_days_change": 10
+   },
+   "baseline_final_cash": 11733504.225993183,
+   "stressed_final_cash": 19442388.871708836,
+   "stressed_min_cash": 14921266.762273472,
+   "baseline_min_dscr": 0.5526233232788704,
+   "stressed_min_dscr": 0.018181105410003697,
+   "stressed_lowest_ebitda": 9185.221263584084,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "256b34b05e404afdb1cf7ebcb05dd2c0c34078de5a4a2eeddeba4aa9e44462e0"
+  },
+  {
+   "seed": 1004,
+   "scenario": "Severe combined stress",
+   "changes": {
+    "revenue_change_pct": -50,
+    "cogs_change_pct": 50,
+    "opex_change_pct": 50,
+    "interest_rate_change_pp": 5,
+    "ar_days_change": 60
+   },
+   "baseline_final_cash": 11733504.225993183,
+   "stressed_final_cash": 17841588.766079567,
+   "stressed_min_cash": 13115928.568788756,
+   "baseline_min_dscr": 0.5526233232788704,
+   "stressed_min_dscr": -0.8051089182783234,
+   "stressed_lowest_ebitda": -1123576.9063197733,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "d52ef8621fc5f02fee822ad21ad823ef9a76fe011f5677af70ff26639047652c"
+  },
+  {
+   "seed": 1005,
+   "scenario": "Normal operating conditions",
+   "changes": {},
+   "baseline_final_cash": 17348239.78054742,
+   "stressed_final_cash": 17348239.78054742,
+   "stressed_min_cash": 17348239.78054742,
+   "baseline_min_dscr": 0.5942559543081187,
+   "stressed_min_dscr": 0.5942559543081187,
+   "stressed_lowest_ebitda": 979992.985974824,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": true,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "455e03437d79c3f6029d9b5adcde745576f760c1bff322095218ee6057fc451e"
+  },
+  {
+   "seed": 1005,
+   "scenario": "Revenue decline",
+   "changes": {
+    "revenue_change_pct": -20
+   },
+   "baseline_final_cash": 17348239.78054742,
+   "stressed_final_cash": 24853764.478293505,
+   "stressed_min_cash": 24351920.583534833,
+   "baseline_min_dscr": 0.5942559543081187,
+   "stressed_min_dscr": -1.0869306759890445,
+   "stressed_lowest_ebitda": -655657.8048499121,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "0c6029c9d8fd10406840e0719c4a431fce5cffbcc7f3ab6bde1f6eb3dfe93a9a"
+  },
+  {
+   "seed": 1005,
+   "scenario": "Cost increases",
+   "changes": {
+    "cogs_change_pct": 12,
+    "opex_change_pct": 8
+   },
+   "baseline_final_cash": 17348239.78054742,
+   "stressed_final_cash": 7603161.802009699,
+   "stressed_min_cash": 7603161.802009699,
+   "baseline_min_dscr": 0.5942559543081187,
+   "stressed_min_dscr": 0.09233075930662442,
+   "stressed_lowest_ebitda": 152263.50843311264,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "95a9833f75c68bf1ee61516d3affd74683ed592c0c77bde2d1fee219d446cc59"
+  },
+  {
+   "seed": 1005,
+   "scenario": "Cash-flow deterioration",
+   "changes": {
+    "ar_days_change": 45,
+    "revenue_change_pct": -10
+   },
+   "baseline_final_cash": 17348239.78054742,
+   "stressed_final_cash": 20952550.506113216,
+   "stressed_min_cash": 10893969.071006712,
+   "baseline_min_dscr": 0.5942559543081187,
+   "stressed_min_dscr": -0.4250929592096866,
+   "stressed_lowest_ebitda": -256424.37245499692,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "runway_below_6_months",
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "1d49574f25cb802261783096356ff9b6101a89576745707e6521f598bf301377"
+  },
+  {
+   "seed": 1005,
+   "scenario": "Liquidity stress",
+   "changes": {
+    "supplier_disruption_pct": 60,
+    "ar_days_change": 30
+   },
+   "baseline_final_cash": 17348239.78054742,
+   "stressed_final_cash": 15866831.06532768,
+   "stressed_min_cash": 15866831.06532768,
+   "baseline_min_dscr": 0.5942559543081187,
+   "stressed_min_dscr": -0.10285290125416587,
+   "stressed_lowest_ebitda": -62042.87812319584,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "676d4c741bda08258314f2ba3c8d77f11234a6b486b3accd38ac1b6452f44bf4"
+  },
+  {
+   "seed": 1005,
+   "scenario": "Debt-service pressure",
+   "changes": {
+    "interest_rate_change_pp": 5,
+    "revenue_change_pct": -15
+   },
+   "baseline_final_cash": 17348239.78054742,
+   "stressed_final_cash": 24728525.114055376,
+   "stressed_min_cash": 23275440.61084313,
+   "baseline_min_dscr": 0.5942559543081187,
+   "stressed_min_dscr": -0.8160493780017001,
+   "stressed_lowest_ebitda": -518310.2583811792,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 1.5064749237084533e-16,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "b529869aaace9f1029da06820246f558a12b88e893807d88f0f7a224cb1a5650"
+  },
+  {
+   "seed": 1005,
+   "scenario": "Combined stress",
+   "changes": {
+    "revenue_change_pct": -20,
+    "cogs_change_pct": 10,
+    "interest_rate_change_pp": 2,
+    "commodity_price_change_pct": 15,
+    "ar_days_change": 10
+   },
+   "baseline_final_cash": 17348239.78054742,
+   "stressed_final_cash": 21876403.01046576,
+   "stressed_min_cash": 20976988.34506266,
+   "baseline_min_dscr": 0.5942559543081187,
+   "stressed_min_dscr": -1.143741097030613,
+   "stressed_lowest_ebitda": -704533.0746440862,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "540884ab3e96f04f9cb200c11fdb5feeca7155d87c38c1e1b5f39639251a0b26"
+  },
+  {
+   "seed": 1005,
+   "scenario": "Severe combined stress",
+   "changes": {
+    "revenue_change_pct": -50,
+    "cogs_change_pct": 50,
+    "opex_change_pct": 50,
+    "interest_rate_change_pp": 5,
+    "ar_days_change": 60
+   },
+   "baseline_final_cash": 17348239.78054742,
+   "stressed_final_cash": 13071720.86492356,
+   "stressed_min_cash": 13071720.86492356,
+   "baseline_min_dscr": 0.5942559543081187,
+   "stressed_min_dscr": -1.9277708010125774,
+   "stressed_lowest_ebitda": -1957353.5316937729,
+   "revolver_draws": 0.0,
+   "funding_gap_months": 0,
+   "breaches": [
+    "dscr_below_1_2",
+    "interest_coverage_below_1_5"
+   ],
+   "reproduced": true,
+   "input_unchanged": true,
+   "invariants_hold": true,
+   "independent_cash_gap": 0.0,
+   "normal_equals_baseline": null,
+   "versions": [
+    "2.0.0",
+    "1.0.0",
+    "1.0.0",
+    "1.0.0"
+   ],
+   "result_hash": "3c639309bd4606740cdccdc01477a515ff49ee2956fb9fa84fe37418b610a98b"
+  }
+ ],
+ "boundaries": {
+  "exactly 12 months": "accepted: 12 months, final cash 14,660,697, funding-gap months 0",
+  "11 months": "rejected: InsufficientHistoryError - twin derivation needs >= 12 monthly periods (simulation.md \u00a71 trailing-window rules); got 11. Annual and quarterly sources are not monthlyized by Phase 6.",
+  "12 quarters": "rejected: InsufficientHistoryError - stress testing needs monthly periods; the latest periods are quarterly",
+  "annual periods": "rejected: InsufficientHistoryError - stress testing needs monthly periods; the latest periods are annual",
+  "one quarter among months": "rejected: InsufficientHistoryError - stress testing needs monthly periods; the latest periods are monthly, quarterly",
+  "a month missing in the last 12": "rejected: InsufficientHistoryError - stress testing needs 12 consecutive months; there is a gap, overlap or part month among the latest periods",
+  "revenue blank in one month": "rejected: ValueError - twin derivation requires 'revenue' for every trailing period; missing in period ending 2024-08-31",
+  "total debt missing in latest month": "rejected: ValueError - twin initial state requires total_debt in the period ending 2024-12-31; missing inputs are never imputed",
+  "cash missing in latest month": "rejected: ValueError - twin initial state requires cash in the period ending 2024-12-31; missing inputs are never imputed",
+  "negative opening cash": "rejected: ValidationError - 1 validation error for SimulationInitialState",
+  "zero debt": "accepted: 12 months, final cash 26,887,188, funding-gap months 0",
+  "no D&A, capex, tax, schedule or working capital": "accepted: 12 months, final cash 26,796,870, funding-gap months 0",
+  "revenue -50% (limit)": "accepted: 12 months, final cash 18,473,186, funding-gap months 0",
+  "revenue -60% (within 1.25x, clamped)": "accepted: 12 months, final cash 18,473,186, funding-gap months 0",
+  "revenue -70% (beyond 1.25x)": "rejected: SCENARIO_OUT_OF_BOUNDS - scenario field 'revenue_change_pct' below allowed range",
+  "one-off cost far above cash": "accepted: 12 months, final cash -999,940,572,260, funding-gap months 12",
+  "negative one-off cost": "rejected: SCENARIO_OUT_OF_BOUNDS - scenario field 'one_off_cost' below allowed range",
+  "not-a-number shock": "rejected: VALIDATION_ERROR - scenario field 'revenue_change_pct' must be finite",
+  "unknown parameter": "rejected: VALIDATION_ERROR - scenario schema violation: 1 validation error for ScenarioParams\nsurprise_pct\n  Extra inputs are not permitted [type=extra_forbidden, input_value=5, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/extra_forbidden",
+  "horizon 36": "accepted: 36 months, final cash 21,768,569, funding-gap months 0",
+  "horizon 37": "rejected: VALIDATION_ERROR - scenario schema violation: 1 validation error for ScenarioParams\nhorizon_months\n  Input should be less than or equal to 36 [type=less_than_equal, input_value=37, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/less_than_equal",
+  "horizon 0": "rejected: VALIDATION_ERROR - scenario schema violation: 1 validation error for ScenarioParams\nhorizon_months\n  Input should be greater than or equal to 1 [type=greater_than_equal, input_value=0, input_type=int]\n    For further information visit https://errors.pydantic.dev/2.13/v/greater_than_equal"
+ }
+}

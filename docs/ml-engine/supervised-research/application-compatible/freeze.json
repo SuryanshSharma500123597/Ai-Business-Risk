@@ -1,0 +1,20 @@
+{
+ "frozen_at_utc": "2026-12-05T19:12:23+00:00",
+ "versions": {
+  "python": "3.12.10",
+  "scikit-learn": "1.9.1",
+  "numpy": "2.5.3",
+  "pandas": "3.0.6",
+  "catboost": "1.2.10",
+  "joblib": "1.6.0"
+ },
+ "sha256": {
+  "docs/ml-engine/supervised-research/application-compatible/protocol.md": "cbc1f7ffc9de44503fd6651a78f91f8c88be77b816b9f505a0611775a4ede6e6",
+  "docs/ml-engine/supervised-research/application-compatible/run.py": "3e09f8cdcb3bfa84d0478613a0fe019a1eb4ccf1dc6e2ed98672888a34e6b6a3",
+  "docs/ml-engine/supervised-research/application-compatible/app_model.py": "dbb741aedfb3592f8fe0ad2ef28d6d1430becf8482a56a0e57e3c741c0ff4fb6",
+  "docs/ml-engine/supervised-research/application-compatible/build_app_dataset.py": "26ed91601b9e048fda75cf078f9c0cb276b79f893d65752ebf8fe239f08fa991",
+  "docs/ml-engine/supervised-research/final-model/freeze.json": "54a4c6603dd969a061d0659fcfa685fce5a0c33cbec365f46b49a9e20a7dea90",
+  "data/processed/supervised/application-compatible-v1/model-dataset.parquet": "1a0b2aa52295824f5eb5f1f23c82de5c84f2884e20620accdfac83f38d73677b",
+  "data/processed/supervised/application-compatible-v1/future-cohort.parquet": "f8d28c3dd0e74bf9550289658d24f372e7608a7fe069a6f12f4bc8080e170cd9"
+ }
+}

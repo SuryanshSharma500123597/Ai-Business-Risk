@@ -1,0 +1,1386 @@
+{
+  "provenance": {
+    "commit": "d5f1057b0b0fd7ee96a565c8ddab4703062092af",
+    "file_sha256": {
+      "docs/05_ml_engine/shap-check-2-protocol.md": "db76d5016c515d4d224c0b77e4888ca20d452629bca630f87bc63139456f788b",
+      "scripts/check_shap_attributions_v2.py": "d0baf067d9f5465d3e3f3d79614f0b500f24bd8fa835ed4a7164e0bae050876c",
+      "scripts/check_shap_attributions.py": "dc3c50b812e74d758a9abf50e4d599aaec183ef4d1e0598d9fc70fbacaadb3f8",
+      "backend/ml_engine/explain.py": "d399fe2e719f6b124f0635b28c1a134d9b78a208b9619ca3a9ca1ce7a3c66e36",
+      "backend/ml_engine/models.py": "8272d158e3b5f0a5820b5cad8854531b4590e6191b483d858e1f61efd859908e",
+      "backend/ml_engine/features.py": "215c71e1ae48d290bdb4cceae07e7311807043d60aadf4e01655b77bf88b254a",
+      "backend/agents/nodes/orchestration.py": "84752e3881158805bea93dcbf44fa5b3023c4895d5e5bc06cb516171d76eea7e",
+      "backend/data_engine/ingest/synthetic.py": "ff1e692a852d26a3ce2649f81e604f6b9d4b2c1a86ad969c7f4c07bad5377f41"
+    },
+    "versions": {
+      "numpy": "2.5.3",
+      "scikit-learn": "1.9.1",
+      "shap": "0.52.0"
+    }
+  },
+  "summary": {
+    "series": 18,
+    "series_skipped_by_design": [],
+    "months": 54,
+    "minimum_months": 40,
+    "months_passed": 54,
+    "failed_top3": 0,
+    "failed_signs": 0,
+    "failed_difference": 0,
+    "largest_difference_share": 0.03614873743209566,
+    "largest_reference_error_share": 0.0015550563969872618,
+    "errors": [],
+    "verdict": "PASS"
+  },
+  "months": [
+    {
+      "seed": 50001,
+      "variant": "clean",
+      "period": "2023-08-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.008628066910004437,
+      "passed": true,
+      "reference_max_error_share": 0.0006384304065988935,
+      "application_top5": [
+        "dso_rollvol",
+        "gross_margin_delta",
+        "net_margin_rollvol",
+        "roa_rollvol",
+        "current_ratio_delta"
+      ],
+      "reference_top5": [
+        "dso_rollvol",
+        "gross_margin_delta",
+        "net_margin_rollvol",
+        "roa_rollvol",
+        "current_ratio_delta"
+      ]
+    },
+    {
+      "seed": 50001,
+      "variant": "clean",
+      "period": "2024-03-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.020186721616485326,
+      "passed": true,
+      "reference_max_error_share": 0.0012283918952228912,
+      "application_top5": [
+        "dso",
+        "operating_margin_delta",
+        "gross_margin_rollvol",
+        "current_ratio_rollvol",
+        "ccc"
+      ],
+      "reference_top5": [
+        "dso",
+        "operating_margin_delta",
+        "gross_margin_rollvol",
+        "current_ratio_rollvol",
+        "ccc"
+      ]
+    },
+    {
+      "seed": 50001,
+      "variant": "clean",
+      "period": "2024-07-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.023021333693211125,
+      "passed": true,
+      "reference_max_error_share": 0.0010117282171819442,
+      "application_top5": [
+        "st_obligation_coverage",
+        "quick_ratio",
+        "current_ratio",
+        "net_margin_delta",
+        "gross_margin_delta"
+      ],
+      "reference_top5": [
+        "st_obligation_coverage",
+        "quick_ratio",
+        "current_ratio",
+        "net_margin_delta",
+        "gross_margin_delta"
+      ]
+    },
+    {
+      "seed": 50001,
+      "variant": "margin_collapse",
+      "period": "2024-04-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.023215504570311383,
+      "passed": true,
+      "reference_max_error_share": 0.001119398741959251,
+      "application_top5": [
+        "debt_to_ebitda",
+        "net_margin",
+        "operating_margin",
+        "operating_margin_delta",
+        "gross_margin_delta"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "net_margin",
+        "gross_margin_delta",
+        "operating_margin",
+        "operating_margin_delta"
+      ]
+    },
+    {
+      "seed": 50001,
+      "variant": "margin_collapse",
+      "period": "2024-05-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.012772843134963236,
+      "passed": true,
+      "reference_max_error_share": 0.0006447432759993433,
+      "application_top5": [
+        "debt_to_ebitda",
+        "roe",
+        "debt_to_equity",
+        "gross_margin",
+        "net_margin"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "roe",
+        "debt_to_equity",
+        "gross_margin",
+        "net_margin"
+      ]
+    },
+    {
+      "seed": 50001,
+      "variant": "margin_collapse",
+      "period": "2024-07-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.009082009273025103,
+      "passed": true,
+      "reference_max_error_share": 0.0007067671137331535,
+      "application_top5": [
+        "net_margin_delta",
+        "gross_margin_delta",
+        "operating_margin_delta",
+        "quick_ratio",
+        "roa_delta"
+      ],
+      "reference_top5": [
+        "net_margin_delta",
+        "gross_margin_delta",
+        "operating_margin_delta",
+        "quick_ratio",
+        "roa_delta"
+      ]
+    },
+    {
+      "seed": 50002,
+      "variant": "clean",
+      "period": "2023-10-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.009201546774021794,
+      "passed": true,
+      "reference_max_error_share": 0.0006969905232430067,
+      "application_top5": [
+        "gross_margin_rollvol",
+        "net_margin",
+        "operating_margin",
+        "roe",
+        "operating_margin_delta"
+      ],
+      "reference_top5": [
+        "gross_margin_rollvol",
+        "net_margin",
+        "operating_margin",
+        "operating_margin_delta",
+        "roe"
+      ]
+    },
+    {
+      "seed": 50002,
+      "variant": "clean",
+      "period": "2024-02-29",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.02942948601419301,
+      "passed": true,
+      "reference_max_error_share": 0.0015550563969872618,
+      "application_top5": [
+        "roa_delta",
+        "roe",
+        "net_margin_delta",
+        "roa_rollvol",
+        "net_margin"
+      ],
+      "reference_top5": [
+        "roa_delta",
+        "roe",
+        "net_margin_delta",
+        "roa_rollvol",
+        "net_margin"
+      ]
+    },
+    {
+      "seed": 50002,
+      "variant": "clean",
+      "period": "2024-12-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.016481542079971385,
+      "passed": true,
+      "reference_max_error_share": 0.0009682035581147475,
+      "application_top5": [
+        "current_ratio_rollvol",
+        "current_ratio_delta",
+        "cash_ratio",
+        "net_margin_rollvol",
+        "roa_rollvol"
+      ],
+      "reference_top5": [
+        "current_ratio_rollvol",
+        "current_ratio_delta",
+        "cash_ratio",
+        "net_margin_rollvol",
+        "roa_rollvol"
+      ]
+    },
+    {
+      "seed": 50002,
+      "variant": "receivable_spike",
+      "period": "2024-04-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.015081696283090825,
+      "passed": true,
+      "reference_max_error_share": 0.0012095197541484328,
+      "application_top5": [
+        "ccc",
+        "dso",
+        "dso_delta",
+        "net_margin",
+        "net_margin_delta"
+      ],
+      "reference_top5": [
+        "ccc",
+        "dso",
+        "dso_delta",
+        "net_margin",
+        "operating_margin_delta"
+      ]
+    },
+    {
+      "seed": 50002,
+      "variant": "receivable_spike",
+      "period": "2024-05-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.010803418704840903,
+      "passed": true,
+      "reference_max_error_share": 0.0007936540919406147,
+      "application_top5": [
+        "quick_ratio",
+        "ccc",
+        "dso",
+        "current_ratio",
+        "st_obligation_coverage"
+      ],
+      "reference_top5": [
+        "quick_ratio",
+        "ccc",
+        "dso",
+        "current_ratio",
+        "st_obligation_coverage"
+      ]
+    },
+    {
+      "seed": 50002,
+      "variant": "receivable_spike",
+      "period": "2024-06-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.013283331269389523,
+      "passed": true,
+      "reference_max_error_share": 0.0006315324253611988,
+      "application_top5": [
+        "ccc",
+        "dso",
+        "operating_margin",
+        "quick_ratio",
+        "debt_to_equity"
+      ],
+      "reference_top5": [
+        "ccc",
+        "dso",
+        "operating_margin",
+        "quick_ratio",
+        "debt_to_equity"
+      ]
+    },
+    {
+      "seed": 50003,
+      "variant": "clean",
+      "period": "2024-04-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.03614873743209566,
+      "passed": true,
+      "reference_max_error_share": 0.0013964203008168426,
+      "application_top5": [
+        "roe",
+        "net_margin_delta",
+        "current_ratio_delta",
+        "roa",
+        "dso"
+      ],
+      "reference_top5": [
+        "roe",
+        "net_margin_delta",
+        "current_ratio_delta",
+        "roa",
+        "dso"
+      ]
+    },
+    {
+      "seed": 50003,
+      "variant": "clean",
+      "period": "2024-05-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.015017902813565099,
+      "passed": true,
+      "reference_max_error_share": 0.0012618845530194644,
+      "application_top5": [
+        "roe",
+        "roa_rollvol",
+        "gross_margin_delta",
+        "cash_ratio",
+        "net_margin_rollvol"
+      ],
+      "reference_top5": [
+        "roe",
+        "roa_rollvol",
+        "gross_margin_delta",
+        "cash_ratio",
+        "net_margin_rollvol"
+      ]
+    },
+    {
+      "seed": 50003,
+      "variant": "clean",
+      "period": "2024-09-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.017445983814975464,
+      "passed": true,
+      "reference_max_error_share": 0.0010897514959832002,
+      "application_top5": [
+        "cash_ratio",
+        "current_ratio",
+        "quick_ratio",
+        "st_obligation_coverage",
+        "gross_margin_delta"
+      ],
+      "reference_top5": [
+        "cash_ratio",
+        "current_ratio",
+        "quick_ratio",
+        "st_obligation_coverage",
+        "gross_margin_delta"
+      ]
+    },
+    {
+      "seed": 50003,
+      "variant": "cost_explosion",
+      "period": "2024-04-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.014392281211967152,
+      "passed": true,
+      "reference_max_error_share": 0.0011233382857312832,
+      "application_top5": [
+        "operating_margin",
+        "net_margin",
+        "roe",
+        "debt_to_ebitda",
+        "net_margin_delta"
+      ],
+      "reference_top5": [
+        "operating_margin",
+        "net_margin",
+        "debt_to_ebitda",
+        "roe",
+        "net_margin_delta"
+      ]
+    },
+    {
+      "seed": 50003,
+      "variant": "cost_explosion",
+      "period": "2024-05-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.025354953782039277,
+      "passed": true,
+      "reference_max_error_share": 0.001098535456762244,
+      "application_top5": [
+        "debt_to_ebitda",
+        "net_margin",
+        "operating_margin",
+        "roe",
+        "roa"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "net_margin",
+        "operating_margin",
+        "roe",
+        "roa"
+      ]
+    },
+    {
+      "seed": 50003,
+      "variant": "cost_explosion",
+      "period": "2024-06-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.008139358781004176,
+      "passed": true,
+      "reference_max_error_share": 0.0006399099757019993,
+      "application_top5": [
+        "operating_margin",
+        "debt_to_ebitda",
+        "roe",
+        "net_margin",
+        "roa"
+      ],
+      "reference_top5": [
+        "operating_margin",
+        "debt_to_ebitda",
+        "roe",
+        "net_margin",
+        "roa"
+      ]
+    },
+    {
+      "seed": 50004,
+      "variant": "clean",
+      "period": "2024-06-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.009067330628227031,
+      "passed": true,
+      "reference_max_error_share": 0.0006055190543936104,
+      "application_top5": [
+        "current_ratio_rollvol",
+        "ccc",
+        "current_ratio_delta",
+        "dso",
+        "st_obligation_coverage"
+      ],
+      "reference_top5": [
+        "current_ratio_rollvol",
+        "ccc",
+        "current_ratio_delta",
+        "dso",
+        "st_obligation_coverage"
+      ]
+    },
+    {
+      "seed": 50004,
+      "variant": "clean",
+      "period": "2024-07-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.006576733662209715,
+      "passed": true,
+      "reference_max_error_share": 0.00040259344597618033,
+      "application_top5": [
+        "ccc",
+        "dso",
+        "quick_ratio",
+        "current_ratio",
+        "cash_ratio"
+      ],
+      "reference_top5": [
+        "ccc",
+        "dso",
+        "quick_ratio",
+        "current_ratio",
+        "cash_ratio"
+      ]
+    },
+    {
+      "seed": 50004,
+      "variant": "clean",
+      "period": "2024-09-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.01604871219741425,
+      "passed": true,
+      "reference_max_error_share": 0.0008916218898278917,
+      "application_top5": [
+        "debt_to_ebitda",
+        "current_ratio_rollvol",
+        "gross_margin",
+        "debt_to_equity",
+        "gross_margin_delta"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "current_ratio_rollvol",
+        "gross_margin",
+        "debt_to_equity",
+        "operating_margin"
+      ]
+    },
+    {
+      "seed": 50004,
+      "variant": "margin_collapse",
+      "period": "2024-04-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.02520909495810972,
+      "passed": true,
+      "reference_max_error_share": 0.0011927718674866665,
+      "application_top5": [
+        "debt_to_equity",
+        "debt_to_ebitda",
+        "operating_margin_delta",
+        "gross_margin",
+        "gross_margin_delta"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "debt_to_equity",
+        "operating_margin_delta",
+        "gross_margin",
+        "gross_margin_delta"
+      ]
+    },
+    {
+      "seed": 50004,
+      "variant": "margin_collapse",
+      "period": "2024-06-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.015280905847044172,
+      "passed": true,
+      "reference_max_error_share": 0.0011107269262787714,
+      "application_top5": [
+        "roe",
+        "debt_to_ebitda",
+        "debt_to_equity",
+        "operating_margin",
+        "gross_margin"
+      ],
+      "reference_top5": [
+        "roe",
+        "debt_to_ebitda",
+        "debt_to_equity",
+        "operating_margin",
+        "gross_margin"
+      ]
+    },
+    {
+      "seed": 50004,
+      "variant": "margin_collapse",
+      "period": "2024-07-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.009352670348157916,
+      "passed": true,
+      "reference_max_error_share": 0.00047940734982750084,
+      "application_top5": [
+        "ccc",
+        "net_margin_delta",
+        "gross_margin_delta",
+        "operating_margin_delta",
+        "roa_delta"
+      ],
+      "reference_top5": [
+        "ccc",
+        "net_margin_delta",
+        "gross_margin_delta",
+        "operating_margin_delta",
+        "roa_delta"
+      ]
+    },
+    {
+      "seed": 50005,
+      "variant": "clean",
+      "period": "2023-09-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.01202784595124438,
+      "passed": true,
+      "reference_max_error_share": 0.0010907307682048223,
+      "application_top5": [
+        "debt_to_equity",
+        "gross_margin_rollvol",
+        "net_margin_rollvol",
+        "debt_to_ebitda",
+        "roe"
+      ],
+      "reference_top5": [
+        "debt_to_equity",
+        "gross_margin_rollvol",
+        "net_margin_rollvol",
+        "debt_to_ebitda",
+        "roe"
+      ]
+    },
+    {
+      "seed": 50005,
+      "variant": "clean",
+      "period": "2023-10-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.003944433717728007,
+      "passed": true,
+      "reference_max_error_share": 0.00035040745984939273,
+      "application_top5": [
+        "dso_rollvol",
+        "gross_margin_rollvol",
+        "dso",
+        "gross_margin_delta",
+        "gross_margin"
+      ],
+      "reference_top5": [
+        "dso_rollvol",
+        "gross_margin_rollvol",
+        "dso",
+        "gross_margin_delta",
+        "gross_margin"
+      ]
+    },
+    {
+      "seed": 50005,
+      "variant": "clean",
+      "period": "2024-08-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.020441204635912185,
+      "passed": true,
+      "reference_max_error_share": 0.0007240866720636267,
+      "application_top5": [
+        "roe",
+        "net_margin",
+        "operating_margin",
+        "gross_margin_rollvol",
+        "roa"
+      ],
+      "reference_top5": [
+        "roe",
+        "net_margin",
+        "gross_margin_rollvol",
+        "operating_margin",
+        "roa"
+      ]
+    },
+    {
+      "seed": 50005,
+      "variant": "receivable_spike",
+      "period": "2024-04-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.009788050035884661,
+      "passed": true,
+      "reference_max_error_share": 0.0004953517812377689,
+      "application_top5": [
+        "ccc",
+        "dso_delta",
+        "dso",
+        "gross_margin_rollvol",
+        "quick_ratio"
+      ],
+      "reference_top5": [
+        "ccc",
+        "dso_delta",
+        "dso",
+        "gross_margin_rollvol",
+        "quick_ratio"
+      ]
+    },
+    {
+      "seed": 50005,
+      "variant": "receivable_spike",
+      "period": "2024-05-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.01502442701632399,
+      "passed": true,
+      "reference_max_error_share": 0.0007023281861509805,
+      "application_top5": [
+        "dso",
+        "ccc",
+        "operating_margin_delta",
+        "operating_margin",
+        "quick_ratio"
+      ],
+      "reference_top5": [
+        "dso",
+        "ccc",
+        "operating_margin_delta",
+        "operating_margin",
+        "quick_ratio"
+      ]
+    },
+    {
+      "seed": 50005,
+      "variant": "receivable_spike",
+      "period": "2024-08-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.010647417682908148,
+      "passed": true,
+      "reference_max_error_share": 0.0007469773998716436,
+      "application_top5": [
+        "roe",
+        "gross_margin_rollvol",
+        "net_margin",
+        "roa",
+        "operating_margin"
+      ],
+      "reference_top5": [
+        "roe",
+        "net_margin",
+        "gross_margin_rollvol",
+        "operating_margin",
+        "roa"
+      ]
+    },
+    {
+      "seed": 50006,
+      "variant": "clean",
+      "period": "2023-08-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.0035484009953740676,
+      "passed": true,
+      "reference_max_error_share": 0.0003049127166606333,
+      "application_top5": [
+        "debt_to_ebitda",
+        "net_margin",
+        "roe",
+        "operating_margin_rollvol",
+        "net_margin_delta"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "net_margin",
+        "roe",
+        "operating_margin_rollvol",
+        "net_margin_delta"
+      ]
+    },
+    {
+      "seed": 50006,
+      "variant": "clean",
+      "period": "2023-09-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.025161318984326476,
+      "passed": true,
+      "reference_max_error_share": 0.001334496952274465,
+      "application_top5": [
+        "gross_margin_rollvol",
+        "roa_delta",
+        "net_margin_delta",
+        "roe",
+        "cash_ratio"
+      ],
+      "reference_top5": [
+        "gross_margin_rollvol",
+        "net_margin_delta",
+        "roa_delta",
+        "roe",
+        "cash_ratio"
+      ]
+    },
+    {
+      "seed": 50006,
+      "variant": "clean",
+      "period": "2023-10-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.01313436729352313,
+      "passed": true,
+      "reference_max_error_share": 0.0007187598801428282,
+      "application_top5": [
+        "quick_ratio",
+        "current_ratio",
+        "current_ratio_delta",
+        "st_obligation_coverage",
+        "cash_ratio"
+      ],
+      "reference_top5": [
+        "quick_ratio",
+        "current_ratio",
+        "current_ratio_delta",
+        "st_obligation_coverage",
+        "cash_ratio"
+      ]
+    },
+    {
+      "seed": 50006,
+      "variant": "cost_explosion",
+      "period": "2024-04-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.008369535705188186,
+      "passed": true,
+      "reference_max_error_share": 0.00045762980407042356,
+      "application_top5": [
+        "debt_to_ebitda",
+        "roa_delta",
+        "operating_margin",
+        "net_margin_delta",
+        "roe"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "roa_delta",
+        "operating_margin",
+        "net_margin_delta",
+        "roe"
+      ]
+    },
+    {
+      "seed": 50006,
+      "variant": "cost_explosion",
+      "period": "2024-05-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.005709122528648567,
+      "passed": true,
+      "reference_max_error_share": 0.00037332152013563,
+      "application_top5": [
+        "debt_to_ebitda",
+        "net_margin",
+        "roe",
+        "operating_margin",
+        "roa"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "net_margin",
+        "roe",
+        "operating_margin",
+        "roa"
+      ]
+    },
+    {
+      "seed": 50006,
+      "variant": "cost_explosion",
+      "period": "2024-06-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.010885461714202705,
+      "passed": true,
+      "reference_max_error_share": 0.0005713421794510944,
+      "application_top5": [
+        "debt_to_ebitda",
+        "roe",
+        "operating_margin",
+        "roa",
+        "net_margin"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "roe",
+        "operating_margin",
+        "roa",
+        "net_margin"
+      ]
+    },
+    {
+      "seed": 50007,
+      "variant": "clean",
+      "period": "2024-01-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.01490963450676639,
+      "passed": true,
+      "reference_max_error_share": 0.0007465038490132563,
+      "application_top5": [
+        "dso",
+        "dio",
+        "net_margin",
+        "ccc",
+        "net_margin_rollvol"
+      ],
+      "reference_top5": [
+        "dso",
+        "dio",
+        "net_margin",
+        "ccc",
+        "net_margin_rollvol"
+      ]
+    },
+    {
+      "seed": 50007,
+      "variant": "clean",
+      "period": "2024-10-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.01661455050986099,
+      "passed": true,
+      "reference_max_error_share": 0.0008203025737898911,
+      "application_top5": [
+        "operating_margin_delta",
+        "roa_delta",
+        "current_ratio",
+        "current_ratio_rollvol",
+        "operating_margin"
+      ],
+      "reference_top5": [
+        "operating_margin_delta",
+        "roa_delta",
+        "current_ratio",
+        "current_ratio_rollvol",
+        "debt_to_equity"
+      ]
+    },
+    {
+      "seed": 50007,
+      "variant": "clean",
+      "period": "2024-11-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.015446819750982638,
+      "passed": true,
+      "reference_max_error_share": 0.0011205982740016894,
+      "application_top5": [
+        "net_margin_rollvol",
+        "roe",
+        "roa_rollvol",
+        "net_margin",
+        "roa"
+      ],
+      "reference_top5": [
+        "net_margin_rollvol",
+        "roe",
+        "roa_rollvol",
+        "net_margin",
+        "roa"
+      ]
+    },
+    {
+      "seed": 50007,
+      "variant": "margin_collapse",
+      "period": "2024-04-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.009661366468974458,
+      "passed": true,
+      "reference_max_error_share": 0.0008561942947206403,
+      "application_top5": [
+        "debt_to_ebitda",
+        "gross_margin",
+        "net_margin_delta",
+        "operating_margin_delta",
+        "roe"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "gross_margin",
+        "net_margin_delta",
+        "operating_margin_delta",
+        "roe"
+      ]
+    },
+    {
+      "seed": 50007,
+      "variant": "margin_collapse",
+      "period": "2024-05-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.017337555018842023,
+      "passed": true,
+      "reference_max_error_share": 0.0007028904365129973,
+      "application_top5": [
+        "debt_to_ebitda",
+        "gross_margin",
+        "operating_margin",
+        "roe",
+        "debt_to_equity"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "gross_margin",
+        "operating_margin",
+        "roe",
+        "debt_to_equity"
+      ]
+    },
+    {
+      "seed": 50007,
+      "variant": "margin_collapse",
+      "period": "2024-06-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.011373255855986458,
+      "passed": true,
+      "reference_max_error_share": 0.0007644213223404781,
+      "application_top5": [
+        "debt_to_ebitda",
+        "dpo",
+        "gross_margin",
+        "roe",
+        "operating_margin"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "dpo",
+        "gross_margin",
+        "roe",
+        "operating_margin"
+      ]
+    },
+    {
+      "seed": 50008,
+      "variant": "clean",
+      "period": "2023-08-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.010885341120457198,
+      "passed": true,
+      "reference_max_error_share": 0.0007861039320607245,
+      "application_top5": [
+        "operating_margin",
+        "current_ratio_rollvol",
+        "net_margin_rollvol",
+        "debt_to_equity",
+        "roa_rollvol"
+      ],
+      "reference_top5": [
+        "operating_margin",
+        "current_ratio_rollvol",
+        "net_margin_rollvol",
+        "debt_to_equity",
+        "roa_rollvol"
+      ]
+    },
+    {
+      "seed": 50008,
+      "variant": "clean",
+      "period": "2024-05-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.008112115510797746,
+      "passed": true,
+      "reference_max_error_share": 0.0006938610850175975,
+      "application_top5": [
+        "net_margin",
+        "current_ratio_delta",
+        "roa",
+        "roe",
+        "quick_ratio"
+      ],
+      "reference_top5": [
+        "net_margin",
+        "current_ratio_delta",
+        "roa",
+        "roe",
+        "quick_ratio"
+      ]
+    },
+    {
+      "seed": 50008,
+      "variant": "clean",
+      "period": "2024-12-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.014698958019946789,
+      "passed": true,
+      "reference_max_error_share": 0.0009244136177528138,
+      "application_top5": [
+        "current_ratio_delta",
+        "roa_rollvol",
+        "gross_margin_rollvol",
+        "net_margin_rollvol",
+        "current_ratio"
+      ],
+      "reference_top5": [
+        "current_ratio_delta",
+        "roa_rollvol",
+        "gross_margin_rollvol",
+        "net_margin_rollvol",
+        "dso_rollvol"
+      ]
+    },
+    {
+      "seed": 50008,
+      "variant": "receivable_spike",
+      "period": "2024-04-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.012263829112613056,
+      "passed": true,
+      "reference_max_error_share": 0.0006991057924829859,
+      "application_top5": [
+        "ccc",
+        "dso",
+        "dso_delta",
+        "operating_margin_delta",
+        "current_ratio_rollvol"
+      ],
+      "reference_top5": [
+        "ccc",
+        "dso",
+        "dso_delta",
+        "operating_margin_delta",
+        "current_ratio_rollvol"
+      ]
+    },
+    {
+      "seed": 50008,
+      "variant": "receivable_spike",
+      "period": "2024-05-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.007492169033439821,
+      "passed": true,
+      "reference_max_error_share": 0.0013655999974247753,
+      "application_top5": [
+        "ccc",
+        "quick_ratio",
+        "dso",
+        "net_margin",
+        "roe"
+      ],
+      "reference_top5": [
+        "ccc",
+        "quick_ratio",
+        "dso",
+        "net_margin",
+        "roe"
+      ]
+    },
+    {
+      "seed": 50008,
+      "variant": "receivable_spike",
+      "period": "2024-06-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.012318426553406814,
+      "passed": true,
+      "reference_max_error_share": 0.001049601430987787,
+      "application_top5": [
+        "ccc",
+        "dso",
+        "quick_ratio",
+        "current_ratio",
+        "operating_margin"
+      ],
+      "reference_top5": [
+        "ccc",
+        "dso",
+        "quick_ratio",
+        "current_ratio",
+        "operating_margin"
+      ]
+    },
+    {
+      "seed": 50009,
+      "variant": "clean",
+      "period": "2023-10-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.010081050896257023,
+      "passed": true,
+      "reference_max_error_share": 0.000941611887685503,
+      "application_top5": [
+        "current_ratio_rollvol",
+        "current_ratio_delta",
+        "current_ratio",
+        "cash_ratio",
+        "net_margin_rollvol"
+      ],
+      "reference_top5": [
+        "current_ratio_rollvol",
+        "current_ratio_delta",
+        "current_ratio",
+        "cash_ratio",
+        "net_margin_rollvol"
+      ]
+    },
+    {
+      "seed": 50009,
+      "variant": "clean",
+      "period": "2023-11-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.007382850785053406,
+      "passed": true,
+      "reference_max_error_share": 0.0009103502656295345,
+      "application_top5": [
+        "dso_rollvol",
+        "net_margin_delta",
+        "net_margin",
+        "current_ratio_rollvol",
+        "roa_rollvol"
+      ],
+      "reference_top5": [
+        "dso_rollvol",
+        "net_margin_delta",
+        "net_margin",
+        "current_ratio_rollvol",
+        "roa_rollvol"
+      ]
+    },
+    {
+      "seed": 50009,
+      "variant": "clean",
+      "period": "2024-02-29",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.003816271667841775,
+      "passed": true,
+      "reference_max_error_share": 0.0002832365241062085,
+      "application_top5": [
+        "roe",
+        "debt_to_equity",
+        "operating_margin",
+        "roa_rollvol",
+        "roa"
+      ],
+      "reference_top5": [
+        "roe",
+        "debt_to_equity",
+        "operating_margin",
+        "roa_rollvol",
+        "roa"
+      ]
+    },
+    {
+      "seed": 50009,
+      "variant": "cost_explosion",
+      "period": "2024-04-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.010700181065546002,
+      "passed": true,
+      "reference_max_error_share": 0.0006855917398391811,
+      "application_top5": [
+        "debt_to_ebitda",
+        "net_margin_delta",
+        "net_margin",
+        "operating_margin",
+        "cash_ratio"
+      ],
+      "reference_top5": [
+        "debt_to_ebitda",
+        "net_margin_delta",
+        "net_margin",
+        "operating_margin",
+        "cash_ratio"
+      ]
+    },
+    {
+      "seed": 50009,
+      "variant": "cost_explosion",
+      "period": "2024-05-31",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.01235965506665643,
+      "passed": true,
+      "reference_max_error_share": 0.0007944150562990349,
+      "application_top5": [
+        "operating_margin",
+        "debt_to_ebitda",
+        "cash_ratio",
+        "net_margin",
+        "current_ratio"
+      ],
+      "reference_top5": [
+        "operating_margin",
+        "debt_to_ebitda",
+        "cash_ratio",
+        "net_margin",
+        "current_ratio"
+      ]
+    },
+    {
+      "seed": 50009,
+      "variant": "cost_explosion",
+      "period": "2024-06-30",
+      "explainer": "shap_permutation",
+      "top3_in_reference_top5": true,
+      "top5_signs_match": true,
+      "max_difference_share": 0.009983143847221754,
+      "passed": true,
+      "reference_max_error_share": 0.0006629751187564438,
+      "application_top5": [
+        "operating_margin",
+        "debt_to_ebitda",
+        "net_margin",
+        "current_ratio",
+        "cash_ratio"
+      ],
+      "reference_top5": [
+        "operating_margin",
+        "debt_to_ebitda",
+        "net_margin",
+        "current_ratio",
+        "cash_ratio"
+      ]
+    }
+  ]
+}

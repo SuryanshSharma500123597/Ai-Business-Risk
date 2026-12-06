@@ -1,0 +1,17 @@
+{
+ "registered_on": "2026-12-06",
+ "evaluate_not_before": "2027-06-01",
+ "sha256": {
+  "data/processed/supervised/final-v1/future-cohort.parquet": "c6900fd39100bff8a094de305103f69099ccc292f856727a450dd460f3ab2fee",
+  "data/processed/supervised/final-v1/future-cohort-predictions.csv": "40d09e6e9bf16f51f071d5aadaa196d4ef374af502f1459cbf7825dc3a6671cf",
+  "data/processed/supervised/application-compatible-v1/future-cohort.parquet": "f8d28c3dd0e74bf9550289658d24f372e7608a7fe069a6f12f4bc8080e170cd9",
+  "data/processed/supervised/application-compatible-v1/future-cohort-predictions.csv": "114b58e3ffe01ff55eb54355ea2b6b5e1b275a5639918341a34e7317491942d2",
+  "data/models/supervised/final-v1/model.joblib": "79b312a724e86f618f92ce2ff0f02b94cd2d76cedea389c409ea66fe94f6403d",
+  "data/models/supervised/application-compatible-v1/CatBoost.joblib": "2a05e7e93d6e2d49b9a636f4ad555d4d44a4e9edc6c2d890c0844bee9c037fc7",
+  "data/models/supervised/application-compatible-v1/HGB.joblib": "acf064f5f8653845d0997181dd613c7fb2cc958b5f5e7ca70d4ecc3fd034694a",
+  "data/models/supervised/application-compatible-v1/RandomForest.joblib": "d89519212a738dcd2c243e2f4c58e155f9ad2d4e0d0363df183f20d8294be8ae",
+  "data/models/supervised/application-compatible-v1/LogisticRegression.joblib": "109fa87a78d604d12fa1bb855dfe1784f481bb13461413fe3474f5a69df450f0",
+  "docs/ml-engine/supervised-research/final-model/future-test-plan.md": "0280b457fc5f4bc4d2e909187065a5737a7ebcb2ac56882bc2d7c950fb75cdaf",
+  "docs/ml-engine/supervised-research/application-compatible/README.md": "30391e6f3a12e76597f6767072e4614092f73fd27883f061b0906fa108c36488"
+ }
+}

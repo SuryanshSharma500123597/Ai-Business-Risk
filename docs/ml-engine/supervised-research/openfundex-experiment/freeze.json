@@ -1,0 +1,18 @@
+{
+ "frozen_at_utc": "2026-12-05T14:13:46+00:00",
+ "versions": {
+  "python": "3.12.10",
+  "scikit-learn": "1.9.1",
+  "numpy": "2.5.3",
+  "pandas": "3.0.6",
+  "catboost": "1.2.10"
+ },
+ "sha256": {
+  "docs/ml-engine/supervised-research/openfundex-experiment/protocol-frozen.md": "5a64b3d572c0cabf98b23ec33d21975e9782002aaf56882c8497794b9425db5f",
+  "docs/ml-engine/supervised-research/openfundex-experiment/experiment.py": "2b9110ec6a82fd5908a1628170fba36f8299c948fce59f7fa9715ede9726f75c",
+  "docs/ml-engine/supervised-research/deeper-audit/audit_openfundex.py": "839e4ca492f994e42405408b193bcebc5b63e99e1bd3ef631d5eefffe6eb627c",
+  "docs/ml-engine/supervised-research/deeper-audit/sec-verification-all.csv": "ad73885457be85063b86d08cda49b156ba263218aed4e82b0ee8f9eac4ffed16",
+  "docs/ml-engine/supervised-research/deeper-audit/audit-results.json": "e94d1163ccad1314d5d595190ea53e6f5a9bb11d564690a9d320415e0c567a52",
+  "docs/ml-engine/supervised-research/deeper-audit/training-protocol-draft-2.md": "08559a7b35019351a85a777659d2a504d6547329fcea6720331afb1fa7d790eb"
+ }
+}

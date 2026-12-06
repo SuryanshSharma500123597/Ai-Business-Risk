@@ -1,0 +1,22 @@
+{
+ "frozen_at_utc": "2026-12-05T18:20:16+00:00",
+ "versions": {
+  "python": "3.12.10",
+  "scikit-learn": "1.9.1",
+  "numpy": "2.5.3",
+  "pandas": "3.0.6",
+  "catboost": "1.2.10",
+  "joblib": "1.6.0"
+ },
+ "sha256": {
+  "docs/ml-engine/supervised-research/final-model/protocol.md": "6c5d63091139c496ff4362eeaf9925f4675d1ba7d715a98f0124bb9ef6a237a3",
+  "docs/ml-engine/supervised-research/final-model/train.py": "a0c776043be46d0616ea7e42117d89aa04c0c48d403ece3fa9f452748ebef37b",
+  "docs/ml-engine/supervised-research/final-model/distress_features.py": "5cb6372a345cf0c9aa58e89e5aeded4488b0107dcedf9beabfbfa48e2e781045",
+  "docs/ml-engine/supervised-research/final-model/distress_model.py": "2d599e12c2d74a761c9fc84257cc341b03c4b7b7a94dceba820fa14399a21732",
+  "docs/ml-engine/supervised-research/final-model/build_dataset.py": "27cd947e2d28dac86da130180c0fb06cd8e7ea2c8de8729a7c25ec910781614d",
+  "docs/ml-engine/supervised-research/final-model/label_updates.py": "271ebadcf73a46b9b38b1b5d21de0c771e39456a4e0e0dc1eccabb4cd72fd84a",
+  "data/processed/supervised/final-v1/model-dataset.parquet": "c475d3c814eae3b83c551f39a3da73047484169f9c1c62b082d32ff8ec09659c",
+  "data/processed/supervised/final-v1/future-cohort.parquet": "c6900fd39100bff8a094de305103f69099ccc292f856727a450dd460f3ab2fee",
+  "data/processed/supervised/final-v1/label-register-v2.csv": "6db91818d60c89bfae4d5da13ba336de71b295ab3944bcaeb730a5b674b7a566"
+ }
+}
