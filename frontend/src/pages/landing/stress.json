@@ -1,0 +1,237 @@
+{
+ "source": "AI Business Risk stress engine 1.0.0, twin 1.1.0, canonical synthetic fixture seed 1004, run in memory on 2026-12-23",
+ "company": "Ellingsen Software",
+ "currency": "INR",
+ "baseline": {
+  "cash": [
+   14191879,
+   12964446,
+   11744899,
+   11935105,
+   12127940,
+   12323403,
+   12521494,
+   12722214,
+   12925563,
+   13131540,
+   13340145,
+   13551379
+  ],
+  "ebitda": 16182888,
+  "breaches": {
+   "runway": 0,
+   "dscr": 3,
+   "interest": 0
+  }
+ },
+ "scenarios": [
+  {
+   "id": "recession",
+   "name": "Recession",
+   "shock": "Revenue −15%, customers pay 10 days later",
+   "cash": [
+    13064796,
+    12458026,
+    11377427,
+    11285281,
+    10834780,
+    10078909,
+    9062893,
+    7825335,
+    6399186,
+    4812572,
+    3274237,
+    3274237
+   ],
+   "ebitda": -4754391,
+   "borrowed": 2024692,
+   "breaches": {
+    "runway": 1,
+    "dscr": 12,
+    "interest": 11
+   }
+  },
+  {
+   "id": "demand_collapse",
+   "name": "Demand collapse",
+   "shock": "Revenue −30%, customers pay 15 days later",
+   "cash": [
+    13410805,
+    13175024,
+    11835623,
+    11125425,
+    9868195,
+    8227472,
+    6318214,
+    4221231,
+    3274237,
+    3274237,
+    3274237,
+    3274237
+   ],
+   "ebitda": -12560364,
+   "borrowed": 8461085,
+   "breaches": {
+    "runway": 4,
+    "dscr": 12,
+    "interest": 12
+   }
+  },
+  {
+   "id": "combined_stress",
+   "name": "Combined stress",
+   "shock": "Revenue −20%, costs, rates and commodities up",
+   "cash": [
+    13388871,
+    12643312,
+    11266678,
+    10787333,
+    9896871,
+    8676932,
+    7193103,
+    5498076,
+    3634179,
+    3274237,
+    3274237,
+    3274237
+   ],
+   "ebitda": -9230464,
+   "borrowed": 5968404,
+   "breaches": {
+    "runway": 3,
+    "dscr": 12,
+    "interest": 12
+   }
+  },
+  {
+   "id": "inflation",
+   "name": "Inflation",
+   "shock": "Cost of goods +12%, operating costs +8%",
+   "cash": [
+    13955645,
+    12345451,
+    10743142,
+    10550586,
+    10360658,
+    10173359,
+    9988688,
+    9806646,
+    9627233,
+    9450448,
+    9276291,
+    9104763
+   ],
+   "ebitda": 10058700,
+   "borrowed": 0,
+   "breaches": {
+    "runway": 0,
+    "dscr": 12,
+    "interest": 0
+   }
+  },
+  {
+   "id": "supplier_disruption",
+   "name": "Supplier disruption",
+   "shock": "40% supplier disruption",
+   "cash": [
+    16242625,
+    14040009,
+    11847906,
+    11068186,
+    10291969,
+    9519258,
+    8750051,
+    7984349,
+    7222151,
+    6463458,
+    5708270,
+    4956587
+   ],
+   "ebitda": 1912380,
+   "borrowed": 0,
+   "breaches": {
+    "runway": 0,
+    "dscr": 12,
+    "interest": 12
+   }
+  },
+  {
+   "id": "commodity_shock",
+   "name": "Commodity shock",
+   "shock": "Commodity prices +25%",
+   "cash": [
+    14177806,
+    12880093,
+    11590265,
+    11710190,
+    11832744,
+    11957926,
+    12085736,
+    12216175,
+    12349243,
+    12484939,
+    12623264,
+    12764217
+   ],
+   "ebitda": 15058392,
+   "borrowed": 0,
+   "breaches": {
+    "runway": 0,
+    "dscr": 3,
+    "interest": 0
+   }
+  },
+  {
+   "id": "fx_shock",
+   "name": "Currency shock",
+   "shock": "Exchange rate +10%",
+   "cash": [
+    14208480,
+    12968010,
+    11726406,
+    11885572,
+    12038422,
+    12184990,
+    12325313,
+    12459428,
+    12587369,
+    12709174,
+    12824878,
+    12934516
+   ],
+   "ebitda": 14852265,
+   "borrowed": 0,
+   "breaches": {
+    "runway": 0,
+    "dscr": 3,
+    "interest": 0
+   }
+  },
+  {
+   "id": "rate_shock",
+   "name": "Rate shock",
+   "shock": "Interest rates +2 points",
+   "cash": [
+    14167464,
+    12916911,
+    11675537,
+    11845210,
+    12017943,
+    12193736,
+    12372589,
+    12554501,
+    12739473,
+    12927505,
+    13118597,
+    13312749
+   ],
+   "ebitda": 16182888,
+   "borrowed": 0,
+   "breaches": {
+    "runway": 0,
+    "dscr": 3,
+    "interest": 0
+   }
+  }
+ ]
+}

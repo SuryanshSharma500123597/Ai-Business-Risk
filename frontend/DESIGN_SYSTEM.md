@@ -7,6 +7,11 @@ For `frontend/` only. The Android app has its own guide (see `../CLAUDE.md`). Va
 still use the older tokens in `src/styles.css` (teal accent, Libre Franklin, rounded cards) until
 each is converted, on request.
 
+The public landing page (`/welcome`) uses the same faces and palette at marketing scale. It has its own
+stylesheet, `src/pages/landing.css`, scoped to `.lp`; its copy is in `src/pages/landing/content.ts`. Its
+stress figures (`stress.json`) are saved engine output for the synthetic company with seed 1004; update
+them if the engine changes.
+
 ## Idea
 
 The site should read like a well-set financial statement or rating report, not a card dashboard:
